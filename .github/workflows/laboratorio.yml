@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "recorrido-ensayo-publico", "recorrido-servicio", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "con-la-ladrona", "con-la-ladrona-de-casa", "con-la-ladrona-ya-cobro", "con-la-ladrona-puesto", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
+        que: ${{ fromJSON(inputs.solo && format('["{0}"]', inputs.solo) || '["contratos", "cuentas", "trampas", "pantallas", "recorrido", "recorrido-real", "recorrido-copia", "recorrido-sin-empresa", "recorrido-sin-empresa-ni-cuentas", "recorrido-decisiones", "recorrido-cambio-modelo", "recorrido-gastar", "recorrido-contesta", "recorrido-contestar-abierto", "recorrido-prueba-cerrada", "recorrido-apertura", "recorrido-ensayo-publico", "recorrido-servicio", "servidor", "servidores-virtuales", "mejora-entrenar", "mejora-enjambre", "mejora-relevo", "mejora-demas", "carreras-solas", "carreras-seguidas", "ensenar", "semana-ensenada", "mejora-semanal", "nota-sola", "relevo", "con-la-ladrona", "con-la-ladrona-de-casa", "con-la-ladrona-ya-cobro", "con-la-ladrona-puesto", "con-la-ladrona-puesto-primero", "dos-a-la-vez", "cada-semana", "nacer", "sin-nosotros", "encadenar", "ataques", "apagon", "apagon-solo-puerta"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.que == 'apagon-despacio' && 200 || matrix.que == 'relevo' && 110 || 60 }}
     steps:
@@ -66,6 +66,7 @@ jobs:
           python3 -m pip install --user --break-system-packages coincurve pycryptodome
           python3 pruebas/diferencial.py 6000 100000
           python3 pruebas/diferencial.py seguidas 40 1 160
+          python3 pruebas/diferencial.py turnos 20000 1
       - name: Recorrido completo
         if: matrix.que == 'recorrido'
         env:
@@ -199,10 +200,10 @@ jobs:
         run: |
           ent=/root/herr/venv-entrenar/bin/python; gra=/root/herr/venv-grande/bin/python
           case $QUE in
-            carreras-solas) $ent pruebas/carreras_solas.py --dir "$SITIO";;
+            carreras-solas) $ent pruebas/carreras_solas.py --dir "$SITIO" && $ent pruebas/carreras_solas.py --se-adelanta --dir "$SITIO/se-adelanta" && $ent pruebas/carreras_solas.py --perdida --dir "$SITIO/perdida";;
             carreras-seguidas) $ent pruebas/carreras_seguidas.py --conservar --dir "$SITIO";;
             ensenar) $ent pruebas/ensenar.py --dir "$SITIO";;
-            semana-ensenada) $ent pruebas/semana_ensenada.py --oficial --conservar --dir "$SITIO";;
+            semana-ensenada) $ent pruebas/semana_ensenada.py --oficial --dia 6 --conservar --dir "$SITIO";;  # con semanas de 21 s, a la segunda carrera no le da tiempo a hacer nada en la suya
             mejora-semanal) $ent pruebas/mejora_semanal.py --conservar --dir "$SITIO";;
             nota-sola) $ent pruebas/nota_sola.py --conservar --dir "$SITIO";;
             relevo | con-la-ladrona*)  # los exámenes los contestan las propias IA, con el motor de siempre (interno/descarga/motores.go)
@@ -232,6 +233,7 @@ jobs:
           path: |
             ${{ runner.temp }}/recorrido/**/*.log
             ${{ runner.temp }}/recorrido/*.txt
+            ${{ runner.temp }}/recorrido/*/*.txt
             ${{ runner.temp }}/recorrido/**/registro.txt
             ${{ runner.temp }}/recorrido/*.png
           if-no-files-found: ignore

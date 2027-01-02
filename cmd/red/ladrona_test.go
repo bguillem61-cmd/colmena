@@ -26,7 +26,8 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 )
 
-// A qué carrera se va depende de quién enseñaba ya, y cuánto. Sale de las cuentas pagadas que hay en este ordenador, con la misma cuenta que hacen los puestos para elegir cuál se examina.
+// A qué carrera se va depende de quién enseñaba ya, y cuánto. Sale de las cuentas pagadas que hay en este ordenador, con la misma cuenta que hacen los puestos para elegir cuál se examina: la última semana de cada puesto y, mientras falten
+// puestos por abrir la primera, la lista con la que nació la red.
 func TestLaGenteConocidaSaleDeLasCuentasGuardadas(t *testing.T) {
 	d := func(n int) string { return fmt.Sprintf("0x%040x", n) }
 	red := perfil.Red{}
@@ -43,13 +44,14 @@ func TestLaGenteConocidaSaleDeLasCuentasGuardadas(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cobran := func(e, a, b int) string { // esas dos, por enseñar, y la 7, por otra cosa
+	cobran := func(e, a, b, puesto int) string { // esas dos, por enseñar, y la 7, por otra cosa
 		sha := func(c string) string { return strings.Repeat(c, 64) }
-		return fmt.Sprintf("rv1/resumen e=%d red=%s u=10 uso=0 meta=9 ref=-\nn %s %s %s 4210 30 10\ne %s 10\ne %s 20\np %s 0 57 0\np %s 0 113 0\np %s 5 0 0\n", e, d(9), sha("a"), sha("b"), sha("c"), d(a), d(b), d(a), d(b), d(7))
+		return fmt.Sprintf("rv1/resumen e=%d red=%s u=10 uso=0 meta=9 ref=-\nn %s %s %s 4210 30 10 %d\ne %s 10\ne %s 20\np %s 0 57 0\np %s 0 113 0\np %s 5 0 0\n", e, d(9), sha("a"), sha("b"), sha("c"), puesto, d(a), d(b), d(a), d(b), d(7))
 	}
-	pon(4, cobran(4, 1, 2))
-	pon(5, cobran(5, 2, 3))
-	pon(8, fmt.Sprintf("rv1/resumen e=8 red=%s u=1 uso=0 meta=9 ref=-\nn %s %s - 0 30 0\ne %s 30\np %s 0 17 0\n", d(9), strings.Repeat("a", 64), strings.Repeat("b", 64), d(8), d(6))) // enseñó la 8, ella sola, y no cobró
+	pon(2, cobran(2, 7, 8, 3)) // del mismo puesto que la 5: no cuenta
+	pon(4, cobran(4, 1, 2, 1))
+	pon(5, cobran(5, 2, 3, 3))
+	pon(8, fmt.Sprintf("rv1/resumen e=8 red=%s u=1 uso=0 meta=9 ref=-\nn %s %s - 0 30 0 1\ne %s 30\np %s 0 17 0\n", d(9), strings.Repeat("a", 64), strings.Repeat("b", 64), d(8), d(6))) // enseñó la 8, ella sola, y no cobró
 	pon(9, "esto no son unas cuentas")
 	ve := conocidosDe(datos, red, nil)
 	mira := func(que string, quiere map[int]int64) {
@@ -62,11 +64,36 @@ func TestLaGenteConocidaSaleDeLasCuentasGuardadas(t *testing.T) {
 			t.Errorf("%s: %v, y son %v", que, hay, l)
 		}
 	}
-	mira("de lo guardado, la media de las dos", map[int]int64{1: 5, 2: 15, 3: 10})
-	pon(13, cobran(13, 4, 5))
+	mira("de lo guardado, la media de la última de cada puesto", map[int]int64{1: 5, 2: 15, 3: 10})
+	pon(13, cobran(13, 4, 5, 9))
 	mira("con una semana más", map[int]int64{1: 3, 2: 10, 3: 6, 4: 3, 5: 6})
-	pon(14, cobran(14, 6, 6)) // los puestos no la cuentan hasta la semana que viene: puede no estar cerrada en todos
+	pon(14, cobran(14, 6, 6, 2)) // los puestos no la cuentan hasta la semana que viene: puede no estar cerrada en todos
 	mira("una demasiado nueva no cuenta", map[int]int64{1: 3, 2: 10, 3: 6, 4: 3, 5: 6})
+	// Con la lista con la que nació: faltan seis puestos, y a la lista le quedan 32 semanas. La normal es 30: 30·6·32/(52·3) = 36,9 entre sus dos cuentas, 10 a 30.
+	b, err := libro.EscribirInicial(map[string]int64{d(1): 10, d(10): 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apagada, pedidas := true, 0
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if pedidas++; apagada {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(b)
+	}))
+	defer s.Close()
+	red.Historia = sobre.ID(b)
+	ve = conocidosDe(datos, red, func() []string { return []string{s.URL} })
+	mira("si ninguna puerta da la lista, lo que hay", map[int]int64{1: 3, 2: 10, 3: 6, 4: 3, 5: 6})
+	apagada = false
+	ve = conocidosDe(datos, red, func() []string { return []string{s.URL} })
+	for range 2 {
+		mira("con la lista", map[int]int64{1: 3 + 10, 2: 10, 3: 6, 4: 3, 5: 6, 10: 28})
+	}
+	if pedidas != 2 {
+		t.Errorf("ha pedido la lista %d veces", pedidas)
+	}
 }
 
 // Mientras nadie haya cobrado por enseñar, la gente conocida es la lista con la que nació la red. Si aquí no se sabe si ha cobrado alguien, no se sabe de nadie: con la lista de hace meses se iría a otra carrera que los demás.

@@ -12,11 +12,11 @@ import (
 )
 
 // Lo que ha aprendido una carrera se le pide a las mesas anunciadas, y se anuncia quien quiere. Muchas que no contesten no pueden parar la vuelta de la que sale el examen de la IA de la red: se les pregunta a
-// varias a la vez, y a lo de una aspirante se le dedica un rato y no más.
+// varias a la vez, un rato y no más, y por otro orden cada vez.
 func TestLasMesasLentasNoParanElExamen(t *testing.T) {
-	antes, rato := carreras.LimitesNormales.Peticion, ratoDeAspirante
-	carreras.LimitesNormales.Peticion, ratoDeAspirante = 500*time.Millisecond, 700*time.Millisecond
-	defer func() { carreras.LimitesNormales.Peticion, ratoDeAspirante = antes, rato }()
+	antes, rato := carreras.LimitesNormales.Peticion, ratoDeMesas
+	carreras.LimitesNormales.Peticion, ratoDeMesas = 500*time.Millisecond, 700*time.Millisecond
+	defer func() { carreras.LimitesNormales.Peticion, ratoDeMesas = antes, rato }()
 	b := nuevoTribunal(t, 600)
 	g := b.g[0]
 	g.s.bajadas = &vigencias.Bajadas{HTTP: http.DefaultClient, Puertas: func() []string { return nil }}
@@ -34,13 +34,11 @@ func TestLasMesasLentasNoParanElExamen(t *testing.T) {
 		defer lenta.Close()
 		g.s.o.mesas = append(g.s.o.mesas, lenta.URL)
 	}
-	for que, tope := range map[string]time.Duration{"": 7 * time.Second, "una aspirante": 2 * time.Second} {
-		ini := time.Now()
-		if _, err := g.loAprendido(t.Context(), b.e.Carrera, b.e.Apunte, b.e.Huella, que != ""); err == nil {
-			t.Fatal("no lo tenía nadie")
-		}
-		if d := time.Since(ini); d > tope {
-			t.Errorf("«%s»: con 24 mesas lentas tarda %s", que, d)
-		}
+	ini := time.Now()
+	if _, err := g.loAprendido(t.Context(), b.e.Carrera, b.e.Apunte, b.e.Huella); err == nil {
+		t.Fatal("no lo tenía nadie")
+	}
+	if d := time.Since(ini); d > 2*time.Second {
+		t.Errorf("con 24 mesas lentas tarda %s", d)
 	}
 }

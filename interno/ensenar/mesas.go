@@ -53,6 +53,7 @@ type Buscador struct {
 	// Presento dice si se enseña a una aspirante, y qué cuenta la presentó, si se sabe. Las carreras de la IA de la red las abren los puestos; las de una aspirante, cualquiera. nil = no se mira.
 	Presento  func(context.Context) (quien string, aspira bool)
 	Conocidos func() map[common.Address]int64 // la gente conocida de esta semana, con lo que enseñaba (libro.Conocida); nil = no se sabe de nadie
+	Orden     *Orden                          // el de los puestos en cada semana: entre varias de la IA de la red, manda él. nil = no se sabe
 	Red       string                          // la de este ordenador, por su contrato liquidador: en una carrera abierta para otra no se entra. Vacío = no se mira
 
 	http     *http.Client
@@ -157,6 +158,7 @@ type Mesa struct {
 	carpeta    string   // donde está esa copia
 	dentro     []string // las cuentas que dice que han entrado
 	mia        bool     // la lleva este ordenador, que es quien la abrió, o está enseñando en ella: de quién está dentro sabe él
+	va         vez      // cuándo le toca, si se ha mirado (Orden)
 	orden      int      // de dónde se conoce: 0 lo dice la persona, 1 red.json, 2 una puerta, 3 el Registro
 	copia      bool     // es la que guarda este ordenador, que ha comprobado cada paso
 }
@@ -209,7 +211,7 @@ func (b *Buscador) buscar(ctx context.Context, aqui ...Mesa) ([]Mesa, tipos.Mani
 			}
 			ms, fs := b.preguntar(ctx, i+1, l)
 			hay, fallos = append(hay, ms...), append(fallos, fs...)
-			if _, _, err := b.elegir(ctx, hay); err == nil {
+			if _, _, err := b.elegir(ctx, hay); err == nil && (i > 0 || !b.conOrden()) { // las de red.json pueden no conocer la del puesto que va antes: entonces se pregunta también a las puertas
 				break
 			}
 		}
@@ -242,8 +244,8 @@ func (b *Buscador) Conocidas(ctx context.Context) []string {
 	return l[:min(len(l), maxMesas)]
 }
 
-// elegir se queda con una carrera abierta, en marcha y del modelo que conoce este programa. Si hay varias, una que se pague, la de más confianza y,
-// después, la que tiene más equipos: lo que se hace en una carrera sin nadie más no lo comprueba nadie.
+// elegir se queda con una carrera abierta, en marcha y del modelo que conoce este programa. Si hay varias que se pagarían, la del puesto que va antes esa semana (Orden) o, si es de una aspirante, la que tiene más apoyo. De las que no se
+// pagan, la de más confianza y, después, la que tiene más equipos: lo que se hace en una carrera sin nadie más no lo comprueba nadie.
 func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifiesto, error) {
 	todas := map[string][]Mesa{}
 	for _, m := range hay {
@@ -264,7 +266,7 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 			}
 		}
 		for _, m := range l {
-			m.Abre, m.Abrio, m.Dados = abre, abrio, dados
+			m.Abre, m.Abrio, m.Dados, m.va = abre, abrio, dados, vez{}
 			if m.Fin || m.Perdida || !m.copia && m.Hasta > 0 && time.Now().UnixMilli() > m.Hasta { // acabó a su hora, lo diga o no
 				continue
 			}
@@ -305,20 +307,13 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 		})
 	}
 	por = b.sinCerradas(por)
-	b.lasDeMasApoyo(ctx, por)
-	tope := 0 // los pasos que lleva, de las que se pagan, la que más
-	for _, l := range por {
-		if b.Paga != nil && l[0].NoPaga == "" {
-			tope = max(tope, l[0].Dados)
-		}
+	if !b.porOrden(ctx, por) {
+		b.lasDeMasApoyo(ctx, por)
+		b.sinAtrasadas(por)
 	}
 	var mejor []Mesa
 	for _, c := range slices.Sorted(maps.Keys(por)) {
-		l := por[c]
-		if b.Paga != nil && l[0].NoPaga == "" && tope > 2*l[0].Dados+4 {
-			continue // de cada semana se paga una, en la que más se enseñó: una que se ha quedado atrás ya no lo será
-		}
-		if mejor == nil || b.antes(l, mejor) {
+		if l := por[c]; mejor == nil || b.antes(l, mejor) {
 			mejor = l
 		}
 	}
@@ -335,9 +330,50 @@ func (b *Buscador) elegir(ctx context.Context, hay []Mesa) ([]Mesa, tipos.Manifi
 	return nil, tipos.Manifiesto{}, ErrNinguna
 }
 
+// conOrden dice si entre las carreras a las que se enseña ahora manda el orden de los puestos: son las de la IA de la red, y no las de una aspirante.
+func (b *Buscador) conOrden() bool {
+	return b.Orden != nil && (b.Orden.Aspira == nil || !b.Orden.Aspira())
+}
+
+// porOrden apunta en cada carrera que se pagaría cuándo le toca. Es falso si no manda el orden o no se consigue el azar del que sale: entonces se elige por el apoyo, como en las de una aspirante. Con una sola no hay nada que mirar.
+func (b *Buscador) porOrden(ctx context.Context, por map[string][]Mesa) bool {
+	n := 0
+	for _, l := range por {
+		if l[0].NoPaga == "" {
+			n++
+		}
+	}
+	if b.Paga == nil || n < 2 || !b.conOrden() {
+		return false
+	}
+	for _, l := range por {
+		if l[0].NoPaga == "" {
+			var err error
+			if l[0].va, err = b.Orden.vez(ctx, l[0]); err != nil {
+				for _, l := range por {
+					l[0].va = vez{}
+				}
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// sinAtrasadas quita, de las que se pagarían, las que llevan menos de la mitad de pasos que otra. Los pasos los dice su mesa: cuando manda el orden no se mira, que con decir que lleva muchos un puesto malo echaría a la buena.
+func (b *Buscador) sinAtrasadas(por map[string][]Mesa) {
+	tope := 0
+	for _, l := range por {
+		if b.Paga != nil && l[0].NoPaga == "" {
+			tope = max(tope, l[0].Dados)
+		}
+	}
+	maps.DeleteFunc(por, func(_ string, l []Mesa) bool { return b.Paga != nil && l[0].NoPaga == "" && tope > 2*l[0].Dados+4 })
+}
+
 // lasDeMasApoyo deja, de las carreras que se pagarían, las que tienen más apoyo de la gente conocida (libro.Conocida): lo que enseñaba la que está en cada una. Si empatan, las que abrió quien presentó a la aspirante. Entre las que
-// quedan se elige como siempre. La de una aspirante la abre cualquiera: con cinco cuentas suyas y sin tarjeta, un desconocido cierra su primer paso antes que nadie, y se llevaba a todos a una en la que no se enseñaba nada. La de la IA de la
-// red la abre un puesto, y uno malo podía hacer lo mismo a mitad de semana, con fecha de antes y pasos inventados.
+// quedan se elige como siempre. La de una aspirante la abre cualquiera: con cinco cuentas suyas y sin tarjeta, un desconocido cierra su primer paso antes que nadie, y se llevaba a todos a una en la que no se enseñaba nada. Con la IA de la
+// red solo se usa si no se sabe el orden de los puestos: quien tuviera más de la mitad del peso se los llevaría a todos, siempre.
 // Contra la de quien la presentó, que puede tener solo gente nueva, no basta con alguna cuenta conocida. De la otra no se cuenta a la que más pesa, que con una sola que ya hubiera cobrado se los llevaba; y las demás tienen que pesar más que lo que
 // hay en la de quien la presentó, y la décima parte de toda la gente conocida, que dos cuentas que enseñaran lo mínimo las tiene cualquiera.
 func (b *Buscador) lasDeMasApoyo(ctx context.Context, por map[string][]Mesa) {
@@ -504,6 +540,9 @@ func (b *Buscador) leerCadena(ctx context.Context, m Mesa, x *conGente, tope int
 // antes dice si conviene más la primera de dos carreras.
 func (b *Buscador) antes(l, m []Mesa) bool {
 	if b.Paga != nil && l[0].NoPaga == "" && m[0].NoPaga == "" { // de cada semana se paga una: todos tienen que ir a la misma, y esto lo ven todos igual
+		if l[0].va != (vez{}) {
+			return l[0].va.antes(m[0].va)
+		}
 		return l[0].abiertaAntes(m[0])
 	}
 	return cmp.Or(cmp.Compare(min(1, len(l[0].NoPaga)), min(1, len(m[0].NoPaga))), cmp.Compare(l[0].orden, m[0].orden), cmp.Compare(m[0].Equipos, l[0].Equipos),

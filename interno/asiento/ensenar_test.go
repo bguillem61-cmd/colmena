@@ -13,9 +13,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/libro/redfalsa"
@@ -36,13 +38,21 @@ type aula struct {
 	limites carreras.Limites
 	mesas   [9][]string
 	g       [9]*carreras.Guarda
-	malas   map[string]bool // aportes con una nota falsa, para quien comprueba
-	no      error           // lo que dice quien comprueba de todas las carreras
+	malas   map[string]bool                 // aportes con una nota falsa, para quien comprueba
+	no      error                           // lo que dice quien comprueba de todas las carreras
+	guardas func(i int, c *carreras.Config) // para cambiar con qué los guarda cada puesto
+	mira    bool                            // si entre dos cadenas de una aspirante los puestos miran cuál se examinó, como en un servidor de verdad
+	avisa   func(id string)                 // a quien se le dice cada carrera que se comprueba; puede faltar
 }
 
 func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula {
 	t.Helper()
-	x := &aula{malas: map[string]bool{}, limites: carreras.LimitesNormales}
+	return (&aula{}).empieza(t, cambiar, ops...)
+}
+
+func (x *aula) empieza(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula {
+	t.Helper()
+	x.malas, x.limites = map[string]bool{}, carreras.LimitesNormales
 	x.limites.Libre = 0 // que la prueba no dependa de lo lleno que esté este disco
 	p := perfilPrueba()
 	p.MinNodosPago, p.Ensenar = 2, perfil.Ensenar{Parte: 700, Meta: 1000}
@@ -52,7 +62,7 @@ func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula 
 	x.banco = nuevoBanco(t, append([]opcion{func(o *redfalsa.Opciones, b *banco) {
 		o.Perfil = p
 		b.conf = func(i int, c *Config) {
-			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Reservada: Reservada(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora, Limites: &x.limites,
+			cf := carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("carreras%d", i)), Local: true, Interesa: Interesa(c.Reglas), Reservada: Reservada(c.Reglas), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora, Limites: &x.limites,
 				Mesas: func(context.Context) []string { return x.mesas[i] }, Comprobar: x.comprobar, Registro: b.reg,
 				Puestos: func() (l []string) {
 					for j := range b.srv {
@@ -61,7 +71,11 @@ func nuevaAula(t *testing.T, cambiar func(*perfil.Perfil), ops ...opcion) *aula 
 						}
 					}
 					return l
-				}})
+				}}
+			if x.guardas != nil {
+				x.guardas(i, &cf)
+			}
+			g, err := carreras.Nueva(cf)
 			if err != nil {
 				b.t.Fatal(err)
 			}
@@ -79,7 +93,11 @@ func (x *aula) comprobar(_ context.Context, carpeta string, desde, hasta int64) 
 	if err != nil {
 		return r, fmt.Errorf("%w: %w", carreras.ErrNoCuadra, err)
 	}
+	if x.avisa != nil {
+		x.avisa(y.Conf.ID)
+	}
 	r = carreras.Comprobada{Carrera: y.Conf.ID, Ultimo: y.Ultimo()}
+	r.Pocos, r.Pronto = falsa.Tomada(y)
 	for _, z := range y.Escritos(desde, hasta) {
 		if x.malas[z.Aporte] {
 			r.Malas = append(r.Malas, carreras.Mala{Nombre: z.Aporte})
@@ -185,6 +203,89 @@ func TestUnaSemanaPagaTambienPorEnsenar(t *testing.T) {
 	x.desdeFuera(c.ID)
 }
 
+// sinSillas es una cadena que no dice quién ocupa cada puesto mientras calla.
+type sinSillas struct {
+	cadena.Cadena
+	calla atomic.Bool
+}
+
+func (c *sinSillas) Cambios(ctx context.Context) ([]cadena.CambioSilla, error) {
+	if c.calla.Load() {
+		return nil, errors.New("la cadena no contesta")
+	}
+	return c.Cadena.Cambios(ctx)
+}
+
+// Las cuentas dicen qué puesto abrió la carrera que se paga: el que ocupaba entonces quien cerró su primer paso. No el que ocupe cuando se cierran, ni el de quien se sentó después en el mismo. Una que no abrió ninguno de los nueve, y se paga
+// por su nota, y una semana sin carrera, no dicen ninguno. Los puestos escriben todos lo mismo, también uno que al encenderse no consiguió leer quién los ocupa, y desde fuera sale igual.
+func TestLasCuentasDicenQuePuestoAbrioLaCarrera(t *testing.T) {
+	sorda := &sinSillas{}
+	x := nuevaAula(t, nil, func(o *redfalsa.Opciones, b *banco) {
+		carreras := b.conf
+		b.conf = func(i int, c *Config) { // cada puesto, sus reglas: lo que sabe uno no lo sabe otro
+			if c.Reglas = b.reglasNuevas(); i == 8 {
+				sorda.Cadena, c.Cadena = c.Cadena, sorda
+			}
+			carreras(i, c)
+		}
+	})
+	ctx, p := t.Context(), &publicos{m: map[string][]byte{}}
+	x.conNotas(p)
+	sentar := func(i int, quien *ecdsa.PrivateKey) { // y su programa no se vuelve a encender
+		t.Helper()
+		if err := x.mem.Sentar(ctx, i, redfalsa.Dir(quien)); err != nil {
+			t.Fatal(err)
+		}
+		x.apagado[i].Store(true)
+	}
+	tercero, nueva := x.r.Puestos[2], x.alumno("la que llega al puesto 3")
+	x.reloj.en(x.ms(0, 0.5)/1000, 0)
+	sentar(2, nueva) // la suya sigue, con otro paso después
+	x.reloj.en(x.ms(1, 0.9)/1000, 0)
+	sentar(5, tercero) // vuelve, y a otro puesto
+	_, u0 := x.carrera("la del tercero", tercero, 0, 100)
+	_, u1 := x.carrera("la de quien llega después", nueva, 1, 100)
+	_, u2 := x.carrera("la del tercero, que ya ocupa el 6", tercero, 2, 100)
+	deNadie, u3 := x.carrera("una que no abre ningún puesto", x.alumno("cualquiera"), 3, 100)
+	x.todas(u0, u1, u2, u3)
+	x.reloj.en(x.r.Reglas.FinEpoca(3)+1, 0)
+	x.pasos(2, time.Second)
+	x.aprobarNota(p, 3, deNadie, 5000, 0, 0)
+	x.madurar(4)
+	// El 9 se vuelve a encender, y la cadena no le dice quién los ocupa: solo sabe de los nueve primeros. Hasta que lo sepa no dice cuál se paga.
+	x.cerrar(8)
+	sorda.calla.Store(true)
+	x.abrir(8)
+	x.as[8].c.Red.Contratos.Registro, x.as[8].c.Traer = x.as[0].c.Red.Contratos.Registro, p.traer
+	x.as[8].c.Carreras.Paso(ctx)
+	if l, err := x.as[8].elegir(ctx, 2); err == nil || !strings.Contains(err.Error(), "quién ocupaba cada puesto") {
+		t.Errorf("sin saber quién los ocupaba, dice que la abrió el %d (%v)", l.de, err)
+	}
+	if e, err := x.as[8].ParaExaminar(ctx, 2, x.r.Reglas.FinEpoca(2)+x.r.Red.Perfil.Dia); e != nil || !errors.Is(err, ErrTodavia) || !strings.Contains(err.Error(), "quién ocupaba cada puesto") {
+		t.Errorf("y examina %+v (%v)", e, err)
+	}
+	sorda.calla.Store(false)
+	if l, err := x.as[8].elegir(ctx, 2); err != nil || l.de != 6 {
+		t.Errorf("en cuanto se lo dice la cadena, le sale que la abrió el %d (%v), y fue el 6", l.de, err)
+	}
+	var quedan []string
+	for i := range x.srv {
+		if !x.apagado[i].Load() {
+			quedan = append(quedan, x.srv[i].URL)
+		}
+	}
+	for e, puesto := range []string{"3", "3", "6", "-", "-"} {
+		x.hastaPagada(uint32(e), 60)
+		x.iguales(uint32(e))
+		_, b := x.get(0, fmt.Sprintf("/v1/epocas/%d/resumen", e))
+		i := strings.Index(string(b), "\nn ") + 1
+		if n := strings.Fields(strings.SplitN(string(b[i:]), "\n", 2)[0]); i == 0 || len(n) != 8 || n[7] != puesto || (n[1] == "-") != (e == 4) {
+			t.Errorf("la semana %d la abrió el puesto %s, y las cuentas dicen %v", e, puesto, n)
+		}
+		x.igualDesdeFuera(p, uint32(e), quedan...)
+	}
+}
+
 // Un servidor con el disco casi lleno no guarda carreras, y sus puestos no firman lo que se paga por enseñar. Eso se dice; y cuando vuelve a haber sitio, se quita.
 func TestSinDiscoParaCarrerasSeAvisa(t *testing.T) {
 	x := nuevaAula(t, nil)
@@ -215,7 +316,7 @@ func (x *aula) fuera(no error, puestos ...string) *Comprobador {
 	c := x.comprobador(puestos...)
 	c.Traer = func(context.Context, string, string) ([]byte, error) { return nil, errors.New("no está") }
 	c.Carreras = func(d string) (*carreras.Guarda, error) {
-		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Comprobar: func(ctx context.Context, d string, desde, hasta int64) (carreras.Comprobada, error) {
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Ahora: x.reloj.ahora, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Comprobar: func(ctx context.Context, d string, desde, hasta int64) (carreras.Comprobada, error) {
 			if no != nil {
 				return carreras.Comprobada{}, no
 			}
@@ -289,7 +390,7 @@ func TestSiNoCabeAQuienCompruebaSeDice(t *testing.T) {
 	c.Carreras = func(d string) (*carreras.Guarda, error) {
 		l := carreras.LimitesNormales
 		l.Libre = 1 << 62 // ningún disco tiene tanto
-		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Limites: &l, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Comprobar: x.comprobar})
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Ahora: x.reloj.ahora, Limites: &l, Interesa: Interesa(c.Reglas), Cobra: Cobra(c.Reglas), Comprobar: x.comprobar})
 	}
 	r, err := c.Epoca(t.Context(), 0)
 	if err != nil {
@@ -321,8 +422,9 @@ func cadenaPresupuesto(b *banco, e uint32) *big.Int {
 func TestQueCarreraSePaga(t *testing.T) {
 	x := nuevaAula(t, nil)
 	ctx := context.Background()
-	c, u := x.carrera("una", x.r.Puestos[0], 0, 100)
-	pequena, u2 := x.carrera("pequeña", x.r.Puestos[1], 0, 10)
+	va := x.porSitio(0)
+	c, u := x.carrera("una", x.r.Puestos[va[3]], 0, 100)
+	detras, u2 := x.carrera("la de uno que va detrás, con más trabajo", x.r.Puestos[va[4]], 0, 10_000)
 	deNadie, u3 := x.carrera("de nadie", x.alumno("listo"), 0, 100_000)
 	x.todas(u, u2, u3)
 	x.epoca(0, x.nodos(3))
@@ -356,7 +458,7 @@ func TestQueCarreraSePaga(t *testing.T) {
 		{"la buena", buena, 200, ""},
 		{"ninguna", nil, 409, codRegistros},
 		{"sin el último paso", &tipos.Ensenado{Carrera: c.ID, Ultimo: corto}, 409, codRegistros},
-		{"otra más pequeña", &tipos.Ensenado{Carrera: pequena.ID, Ultimo: pequena.Ultimo()}, 409, codRegistros},
+		{"otra que va detrás", &tipos.Ensenado{Carrera: detras.ID, Ultimo: detras.Ultimo()}, 409, codRegistros},
 		{"una que no abrió ningún puesto", &tipos.Ensenado{Carrera: deNadie.ID, Ultimo: deNadie.Ultimo()}, 409, "ensenado"},
 		{"una que no enseña nadie", &tipos.Ensenado{Carrera: strings.Repeat("a", 64), Ultimo: c.Ultimo()}, 503, "registros"},
 		{"con una nota que no existe", &tipos.Ensenado{Carrera: c.ID, Ultimo: c.Ultimo(), Nota: strings.Repeat("a", 64)}, 409, "nota"},

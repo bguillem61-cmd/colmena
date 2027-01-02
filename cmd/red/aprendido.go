@@ -20,6 +20,7 @@ import (
 
 	"colmena/interno/acciones"
 	"colmena/interno/aprendido"
+	"colmena/interno/asiento"
 	"colmena/interno/cadena"
 	"colmena/interno/carreras"
 	"colmena/interno/ensenar"
@@ -56,10 +57,8 @@ func (s *servidor) loQueSeExamina() (l []string) {
 	if s.examenes == nil {
 		return nil
 	}
-	for _, g := range s.examenes.Guardas() {
-		for _, x := range g.Todas() {
-			l = append(l, x.Encargo.Despues, x.Encargo.Antes, x.Encargo.Usa, x.Encargo.DeLaRed)
-		}
+	for _, e := range s.examenes.Encargos() {
+		l = append(l, e.Despues, e.Antes, e.Usa, e.DeLaRed)
 	}
 	return l
 }
@@ -72,12 +71,10 @@ func (s *servidor) partidas() map[string][]string {
 	}
 	c, fin := context.WithTimeout(context.Background(), 20*time.Second)
 	defer fin()
-	for _, g := range s.examenes.Guardas() {
-		for _, x := range g.Todas() {
-			if e := x.Encargo; e.Aspirante != "" && e.Antes != "" && e.PartidaEs == "" {
-				if a, err := s.aspirante(c, e.Aspirante); err == nil && a.ParteDe == e.Antes {
-					l[e.Antes] = a.Fuentes
-				}
+	for _, e := range s.examenes.Encargos() {
+		if e.Aspirante != "" && e.Antes != "" && e.PartidaEs == "" {
+			if a, err := s.aspirante(c, e.Aspirante); err == nil && a.ParteDe == e.Antes {
+				l[e.Antes] = a.Fuentes
 			}
 		}
 	}
@@ -214,9 +211,27 @@ func (s *servidor) basta(ctx context.Context, e uint32) error {
 	if err != nil || h == nil {
 		return err
 	}
-	x, err := p.ParaExaminar(ctx, e, examenes.PlazosDe(s.o.red, e).Abre)
+	nota, err := s.notaDe(ctx, e)
 	if err != nil {
 		return err
+	}
+	// Cuál valía lo dice lo que acordaron examinar los nueve: una que se enseñe después, aunque vaya antes, no cambia nada. Si aquí ya no está, la que saldría ahora.
+	var x *asiento.Examinable
+	acordado := ""
+	if s.examenes != nil {
+		q, _ := s.examenes.De(e)
+		acordado = q.Encargo.Carrera
+	}
+	if hora := examenes.PlazosDe(s.o.red, e).Abre; nota != nil && nota.Carrera == acordado {
+		x, err = p.Examinar(ctx, e, hora, nota.Carrera, nota.Apunte)
+	} else {
+		x, err = p.ParaExaminar(ctx, e, hora)
+	}
+	if err != nil {
+		return err
+	}
+	if nota != nil && (x == nil || nota.Carrera != cmp.Or(acordado, x.Carrera)) {
+		return fmt.Errorf("la nota de la semana %d es de otra carrera que la que valía por su orden: la decidieron personas, y que la red pase a usar lo que se aprendió en ella lo tienen que decidir también", e)
 	}
 	if x == nil || examenes.Poca(x.Unidades, h.De) {
 		return acciones.ErrPocaGente
@@ -406,15 +421,19 @@ func (s *servidor) pasoComprobado(ctx context.Context, carrera, apunte string) (
 	return v, nil
 }
 
-// paraSeguir da la carrera de la que puede partir la siguiente, con la huella y el número de su último paso. Si ok es falso, se parte de lo que usa la red: porque no hay ninguna, o porque
-// lleva dentro algo que tres puestos no quisieron sumarle al modelo, o no se sabe.
+// paraSeguir da la carrera de la que puede partir la siguiente, con la huella y el número de su último paso: la que la mesa de este servidor llevó hasta el final, si es de la última semana, o la que vale (asiento.ParaSeguir). Si ok es falso, se parte de
+// lo que usa la red: porque no hay ninguna, o porque lleva dentro algo que tres puestos no quisieron sumarle al modelo, o no se sabe.
 func (s *servidor) paraSeguir(ctx context.Context) (carrera, huella string, paso int, ok bool) {
 	p := s.gestor.uno()
 	if p == nil {
 		return "", "", 0, false
 	}
-	semana := ensenar.Semana{Genesis: s.o.red.Contratos.Genesis, Dura: s.o.red.Perfil.Epoca()}.De(time.Now().Unix())
-	if carrera, huella, paso, ok = p.ParaSeguir(ctx, uint32(semana)); !ok {
+	semana := ensenar.Semana{Genesis: s.o.red.Contratos.Genesis, Dura: s.o.red.Perfil.Epoca()}
+	var suya []string
+	if x := ensenar.UltimaAcabada(s.carpetaRed(), s.sePaga(semana)); x != nil {
+		suya = append(suya, x.Carrera)
+	}
+	if carrera, huella, paso, ok = p.ParaSeguir(ctx, uint32(semana.De(time.Now().Unix())), suya...); !ok {
 		return "", "", 0, false
 	}
 	paradas, oficial, err := s.paradas(ctx)

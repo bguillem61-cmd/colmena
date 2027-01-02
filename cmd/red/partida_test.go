@@ -111,7 +111,7 @@ func TestQuePartidasTraeUnPuesto(t *testing.T) {
 		}
 		e := b.e
 		e.Carrera, e.Despues, e.Aspirante, e.Antes, e.PartidaEs = strings.Repeat("8", 64), strings.Repeat("3", 64), a.ID(), x.antes, x.partidaEs
-		if err := s.examenes.Para(a.ID()).Poner(e, sha256.Sum256([]byte("azar")), map[common.Address]int64{common.HexToAddress(cuentaDe("equipo0")): 1}); err != nil {
+		if err := s.examenes.Para(a.ID()).Poner(e, sha256.Sum256([]byte("azar")), nil, map[common.Address]int64{common.HexToAddress(cuentaDe("equipo0")): 1}); err != nil {
 			t.Fatal(err)
 		}
 		if l := s.partidas(); (len(l) == 1 && slices.Equal(l[a.ParteDe], a.Fuentes)) != x.trae || !x.trae && len(l) != 0 {

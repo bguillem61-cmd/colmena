@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"math/rand/v2"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -59,12 +60,20 @@ type ensenanza struct {
 	Carrera  *string          `json:"carrera"`
 	Ultimo   *string          `json:"ultimo"`
 	Nota     *string          `json:"nota"`
+	Puesto   *int             `json:"puesto"`          // cuál de los nueve abrió la carrera, de 1 a 9; null = ninguno, o no se dice
+	Abrio    *abrio           `json:"abrio,omitempty"` // y si no se dice, de dónde sale: cada programa lo mira por su cuenta
 	Mejora   int64            `json:"mejora"`
 	Unidades map[string]int64 `json:"unidades"`
 	// Aspirantes son las que superan a la IA de la red. Si no hubo carrera de la red, la carrera y el último apunte de arriba son null.
 	Aspirantes []aspirante `json:"aspirantes,omitempty"`
 	Historia   *[3]any     `json:"historia_e,omitempty"` // de qué semanas sale quién enseñaba ya, la más nueva y cuántas, y lo de cada cuenta
 	Ya         int64       `json:"ya_pagado,omitempty"`  // los puntos por encima de la IA de la red que ya se habían pagado, antes de restar lo que mejora ella esta semana
+}
+
+// abrio es quién cerró el primer paso de una carrera y cuándo, en milésimas.
+type abrio struct {
+	Quien string `json:"quien"`
+	Ms    int64  `json:"ms"`
 }
 
 type aspirante struct {
@@ -162,6 +171,27 @@ func ensenar(z *rand.Rand, nodos []*redfalsa.Nodo, semilla string) (*ensenanza, 
 		poner(redfalsa.Dir(redfalsa.Clave(fmt.Sprintf("%s/enseña/%d", semilla, i))))
 	}
 	return x, k
+}
+
+// laAbre inventa quién abrió la carrera de una semana y cuándo: uno de los que han ocupado o van a ocupar un puesto, a veces justo cuando cambia de manos, o cualquiera. Sin nota solo se paga la que abrió quien entonces ocupaba uno.
+func laAbre(z *rand.Rand, r *redfalsa.Red, e uint32, sillas [9][]titular, conNota bool) (x *abrio, puesto int) {
+	for {
+		l := sillas[z.IntN(9)]
+		q := l[z.IntN(len(l))]
+		quien, ms := redfalsa.Dir(q.k), 1000*r.Reglas.InicioEpoca(e)+z.Int64N(1000*r.Red.Perfil.Epoca())
+		if t := []int64{q.desde, q.hasta}[z.IntN(2)]; t < libro.SinFin && z.IntN(3) == 0 {
+			ms = 1000*t - z.Int64N(2)
+		}
+		if z.IntN(9) == 0 {
+			quien = redfalsa.Dir(redfalsa.Clave(r.Semilla + "/la abre cualquiera"))
+		}
+		if i, si := r.Reglas.Sillas().De(quien, ms/1000); si || conNota {
+			if si {
+				puesto = i + 1
+			}
+			return &abrio{sobre.Dir(quien), ms}, puesto
+		}
+	}
 }
 
 type vigencia struct {
@@ -265,6 +295,14 @@ func main() {
 	n, _ := strconv.Atoi(os.Args[1])
 	base, _ := strconv.Atoi(os.Args[2])
 	w := json.NewEncoder(os.Stdout)
+	if slices.Contains(os.Args[3:], "turnos") { // semanas con varias carreras: … n base turnos
+		for i := range n {
+			if err := w.Encode(turnos(base + i)); err != nil {
+				panic(err)
+			}
+		}
+		return
+	}
 	if len(os.Args) > 4 { // n redes, con esas semanas seguidas cada una: … n base semanas seguidas
 		cuantas, _ := strconv.Atoi(os.Args[3])
 		for i := range n {
@@ -865,6 +903,9 @@ func uno(num int) (caso, *libro.Cuentas, []libro.Cerrado) {
 	var ensena *libro.Ensenanza
 	if c.Ensenanza, ensena = ensenar(z3, nodos, op.Semilla); pf.Ensenar.Parte == 0 && z3.IntN(2) == 0 {
 		c.Ensenanza, ensena = nil, nil // y si esa parte no existe, da igual que haya carrera
+	}
+	if ensena != nil {
+		c.Ensenanza.Abrio, ensena.Puesto = laAbre(rand.New(rand.NewPCG(uint64(num), 13)), r, e, sillas, ensena.Nota != "")
 	}
 	if xs, h, ks, antes := aOtras(rand.New(rand.NewPCG(uint64(num), 11)), e, nodos, op.Semilla); len(xs) > 0 && !comoSinAspirantes {
 		if ensena == nil {

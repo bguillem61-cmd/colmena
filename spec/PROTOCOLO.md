@@ -183,8 +183,9 @@ manos: sección 9). Se cierran **todas**, también las que no tienen nada que pa
    - una línea por recibo final, en orden de id: `r <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por dictamen que cobra, en orden de id: `d <id> <nodo> <cuenta> <turno> <puntos>`
    - una línea por cuenta con vales finales, en orden de dirección: `c <cuenta> <cargado> <gastado>`
-   - si en esta red se paga por enseñar, una línea con la carrera que se paga, `n <carrera> <ultimo> <nota> <M> <T> <u_e>`, con `-` en lo que no haya, y
-     una por cada cuenta que enseñó, en orden de dirección: `e <cuenta> <unidades>` («Lo que se enseña al modelo», más abajo)
+   - si en esta red se paga por enseñar, una línea con la carrera que se paga, `n <carrera> <ultimo> <nota> <M> <T> <u_e> <puesto>`, con `-` en lo que no haya, y
+     una por cada cuenta que enseñó, en orden de dirección: `e <cuenta> <unidades>` («Lo que se enseña al modelo», más abajo). `<puesto>` es de cuál de los nueve es la semana, de 1 a 9: el que ocupaba, a la hora que
+     lleva su primer apunte, la cuenta que lo firmó, si ese apunte cierra un paso. Es `-` si no ocupaba ninguno, y eso solo puede ser en una que se paga por su nota; y también si después la tomó otra mesa sin la gente («De quién es una semana», más abajo)
    - una línea por cuenta con pago, en orden de dirección: `p <cuenta> <puntos> <nuevas> <uso_pagado>`
    `datos = sha256(resumen)`. El de una época pagada está también en el aviso `Publicado` que tiene el mismo `id` que su `Finalizado`.
    Salen todos los recibos finales de la época, también los que valen 0. Sin alta en ese turno, la cuenta es `-`.
@@ -297,17 +298,41 @@ Si el modelo no mejora se crea la cuarta parte; con 10 puntos o más, todo.
 En `extras.red` lleva escrito para qué red se abrió: la dirección de su contrato liquidador. Si dice otra, aquí ni se guarda ni se paga, y quien enseña pasa de largo. Si no lo dice, vale: las que abrieron programas
 anteriores no lo llevan. Como el identificador de la carrera sale de toda su ficha, lo que firma cada uno queda atado a esa red.
 - Si la semana tiene nota aprobada, es la carrera de la nota, y su cadena tiene que pasar por el apunte que se examinó.
-- Si no la tiene, solo vale una que abriera uno de los nueve puestos: su primer apunte cierra un paso y lo firma una cuenta que entonces ocupaba uno. De esas, la de más unidades; en empate, la de
-  identificador menor. Sin nota nadie ha mirado si enseñó algo, y unas cuentas nuevas pueden avalarse entre sí: así, para cobrar la cuarta parte por una carrera inventada hace falta un puesto.
+- Si no la tiene, solo vale una de esa semana que abriera uno de los nueve puestos: su primer apunte cierra un paso y lo firma una cuenta que entonces ocupaba uno. Si hay varias, la que va antes (abajo). Sin nota nadie ha mirado si enseñó algo, y unas
+  cuentas nuevas pueden avalarse entre sí: así, para cobrar la cuarta parte por una carrera inventada hace falta un puesto, y que esa semana vaya antes.
+
+**Cuál va antes.** Con varias carreras de la IA de la red en la misma semana y sin nota, a todos les tiene que salir la misma, y quien tenga un puesto no puede pasar delante con nada de lo que escriba en la suya: ni con más trabajo ni con gente conocida, que
+las dos cosas las apunta su mesa. Las horas, en milésimas y con enteros (`interno/libro/orden.go` y `turno.go`; en el segundo programa, `mejora/premios/semana.py`). `I(e)` y `F(e)` son el comienzo y el final de la semana `e`, y `c`, la veinteava parte de una
+semana, tres horas como mucho.
+1. *De qué semana es.* `D` es cuándo se abrió, `relevo.desde`: lo escribe quien la abre, y va dentro del identificador que firma con su primer paso. Es de la semana `e` si `I(e) ≤ D + c < F(e)`: la que se abre en el último rato de una ya es de la siguiente. Las de
+   antes de que empiece la red son de la primera; una que no diga un entero mayor que cero no es de ninguna. Cada carrera es de una sola semana, y tiene que haber cerrado algún paso dentro de ella.
+   La que cierra su primer paso antes de `D` no cuadra, y no cuenta: si no, quien tuvo un puesto podría hacer pasar por suya una de cada semana con un primer paso de entonces.
+2. *El orden de los puestos.* `A` es el azar de la ronda pública de la hora `I(e) − c`. Para cada puesto `i`, de 0 a 8, `SHA-256("rv1/carreras/semana\n" ‖ A en hexadecimal y minúsculas ‖ "\n" ‖ i)`. Se ordenan de menor a mayor, byte a byte: el primero va el
+   primero. Es por número de puesto y no por cuenta. Con `A` = 32 bytes a cero salen, contándolos desde 1, 5, 9, 4, 1, 2, 8, 3, 7 y 6; con 32 bytes `0xab`, 5, 4, 6, 7, 3, 1, 9, 2 y 8.
+3. *Cuánto duró.* Su último paso de antes de `F(e)`, y de antes de la hora a la que se mira, menos `D`. Si antes tomó el mando otra mesa con los votos de la mitad del trabajo comprobado o menos, el último de antes de ese relevo. Lo dice el programa que
+   comprueba la carrera (`enjambre.cadena comprobar`, el campo `pocos`: la hora del primero). En una carrera de la que se han ido todos basta para eso con el voto de una cuenta que trabajara algo: sin esto, el último del orden alargaba la que se apagó a las
+   pocas horas, que iba antes, y se llevaba la semana de los que trabajaron en otra. Si a la mesa la votó más de la mitad, es la misma carrera, también en los primeros pasos.
+4. *La lista.* Primero, las que duraron un DIA o más, por el sitio del puesto que las abrió; si son del mismo, antes la de quien lo ocupaba en el último segundo de la semana, después la que más duró, y después, la de identificador menor. Detrás, las que
+   duraron menos: la que más duró; después, por el sitio; después, la de quien seguía en él; y después, la de identificador menor. Sin ese mínimo, una que se apaga a las pocas horas dejaría sin cobrar a los de la segunda. Y con él, a una honrada que llegó a
+   durarlo solo la adelanta quien va antes en el sorteo. Y si no se mirara quién sigue en el puesto, aquel a quien se lo quitan a mitad de semana se la quedaría desde fuera, con una escrita después y con fecha de cuando lo tenía.
+5. *La que vale.* La primera de la lista que cuadra y tiene trabajo comprobado. Si no cuadra, o no hay trabajo de nadie, la siguiente. Si le falta algún fichero se la espera (abajo) y después se pasa a la siguiente. De las que van detrás de la que vale no se
+   espera nada. Si ninguna tiene trabajo, la primera que cuadre: paga cero, y no se examina. Hasta que una no se comprueba no se sabe si la tomaron así, y va donde iría si no: al saberlo solo puede ir más atrás.
+
+Mientras la buena dure un DIA, un puesto malo se lleva así las semanas en las que va antes que el que la abrió, y ninguna más: una de cada nueve con un puesto, dos con dos y tres con tres (`docs/limites.md`).
+
+**De quién es una semana.** Del puesto que abrió la carrera que se paga, el del último campo de la línea `n`: de ahí sale después quién tiene historia de enseñar y quién examina. Pero no es de ninguno, y va `-`, si antes de lo que se examina (el apunte de
+su nota; si no hay, el último paso de la semana) tomó el mando otra mesa con los votos de la mitad del trabajo comprobado o menos (`pocos`), o con los de más en los primeros pasos, los que dice `relevo.joven` (10), cuando la mitad la junta cualquiera con unas
+cuentas (`pronto`). Se paga igual, y no le da historia a nadie. Lo que venga detrás de ese relevo lo pudo escribir a solas quien la tomó. Contándola como de quien la abrió, al puesto que va el primero le bastaba con abrir de cebo una que no diera trabajo
+a nadie: los demás servidores dejaban la del segundo por ella, él tomaba el mando de la del segundo, que era la que se pagaba, y se quedaba con su parte de la historia y con la del otro. Un relevo que votó más de la mitad no cambia nada.
 
 **De dónde puede partir una carrera.** De lo ya aprendido que se usara en algún turno de la época (`parte_de`): el `parche` de un manifiesto en vigor, o nada si no lleva. El motor abre un fichero
 (`parche.sha256`) y una carrera sigue desde otro con los mismos números, el que salió de entrenar: su sha256 va en `parche.aprendido`. O de donde llegó otra carrera que se podía pagar: así no se pierde lo que se
 aprende mientras se decide cambiar el modelo de todos, que lleva semanas. Entonces dice a cuál sigue (`sigue_a`) y la `huella` con la que empieza, y vale si, en este orden:
-1. En la cadena de `sigue_a` hay un paso con esa `huella`, cerrado antes que el primero de esta. Si hay varios, cuenta el primero. Sea `w` la época de ese paso.
+1. En la cadena de `sigue_a` hay un paso con esa `huella`, cerrado antes que el primero de esta. Si hay varios, cuenta el primero. Si de `sigue_a` hay dos cadenas, vale cualquiera de las dos: quien abrió esta partió de la que tenía él. A quien le falte se la pide a los demás puestos (`apuntes?huella=…`). Sea `w` la época de ese paso.
 2. La de `sigue_a` es la que se pagó en `w`: lo dice la línea `n` de sus cuentas, si ya están cerradas. **O**, si no, sigue la receta, la abrió uno de los nueve puestos (o es la de la nota de `w` y su cadena pasa por
    lo que se examinó), y ella misma parte en `w` de donde puede. Se miran así 8 carreras seguidas como mucho.
 
-Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Las carreras que abren solos los puestos no siguen desde algo que vetaron tres: parten de lo que usa la red. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
+Que el fichero de `parte_de` dé esa `huella` lo comprueban al empezar la mesa y cada equipo, que lo tienen. Las carreras que abren solos los puestos siguen a la que la mesa de ese servidor llevó hasta el final, si es de la última semana; si no, a la que va antes de la semana más nueva, y de la que empieza, solo si ya ha durado un DIA. Nunca a la que cerró su último paso más tarde, que eso lo elige cualquiera de los nueve; ni a una de una semana posterior, o cuyo último paso todavía no haya pasado (con 300 segundos de margen, lo que admiten las mesas, o un cuarto de DIA si es menos). Y no siguen desde algo que vetaron tres, ni si las notas dicen que no mejora: la suya, si ya ha salido, o las dos últimas que se conozcan de la línea de carreras de la que viene, las dos con `mejora` 0. Entonces parten de lo que usa la red. Quien no tiene los registros de `sigue_a` no dice que no: los pide, y mientras espera.
 
 **El final de una carrera.** Si tiene hora de acabar (`ajustes.minutos` o `relevo.hasta`) y dura al menos `5 · relevo.final` pasos, en un paso que empieza cuando le quedan menos de `final + 1` pasos de `ajustes.segundos`
 no entra ningún aporte nuevo, venga de donde venga: solo los que ya esperaban a que se les comprobara. Un apunte que lleve otro no vale. `final` son 3. No cuenta para la receta, y a las carreras que no lo traen, que son
@@ -315,29 +340,64 @@ de antes de esta regla, no se les exige. La mesa sigue cerrando pasos aunque no 
 
 **Los registros.** Cada puesto los baja, sin que se lo pida nadie, de las mesas que conoce (`mesas` de `red.json` y `--mesas`) y de los demás puestos, y los enseña por su puerta. Comprueba los enlaces, las firmas y
 los sha256; con `python -m enjambre.cadena comprobar`, que cada apunte cumple las reglas de la carrera, y vuelve a poner **todas** las notas. Si la cadena de otro se separa de la suya, se queda con la buena
-según la regla de la propia carrera, que es la misma para todos (`python -m premios.ramas`), salvo que se separara hace más de 30 apuntes: entonces no cambia. El azar que publica cada apunte tiene que ser el
+según la regla de la propia carrera, que es la misma para todos (`python -m premios.ramas`), salvo que se separara hace más de 30 apuntes: entonces no cambia. Por encima de eso, si ya se ha pagado con una de las dos, o la nota aprobada de su
+semana examinó una de las dos, se queda con esa. La que deja la guarda al lado mientras otra carrera que abriera un puesto haya partido de ella. El azar que publica cada apunte tiene que ser el
 de drand, que cada puesto baja y comprueba por su cuenta. Hay topes: 100 GB en total, 48 carreras, doce seguidas de una misma cuenta y un plazo para cada respuesta; de las que no abrió un puesto ni nombra una nota, solo la cadena, cuatro a la vez.
 
 **También los guarda cada puerta, lleve puestos o no**, y los da en `/v1/carreras` y `/v1/carrera/{id}/`: si los nueve puestos cambian de manos a la vez, quien llega los saca de ahí. De lo que está por pagar lo guarda
 todo; de lo pagado, cinco semanas de cadena, para que la carrera siguiente pueda probar de dónde parte. Si no le cabe, primero las cadenas y después lo escrito, de lo más viejo a lo más nuevo. A una semana solo la da por
 pagada si, además de decirlo la cadena, ya ha podido madurar. Los puestos le preguntan a unas cuantas puertas cada vez, al azar, y a quien le falte algo se le pide lo demás.
 
-**En cuál se está.** Si hay varias en marcha, servidores y equipos van a la misma. Que la abrió un puesto lo prueba una firma suya: la de su primer paso o, si todavía no ha dado ninguno, la de su mesa cuando
-contesta a `GET /cabeza?reto=…`. Lo que digan sus ajustes (`relevo.primera`, `relevo.desde`) no prueba nada. Entre las que se pagarían no cuentan las que llevan menos de la mitad de pasos que otra, según las
-mesas de los puestos; de las demás, primero las que ya avanzan, la que cerró antes su primer paso; después, la que se abrió antes. A la hora que dice `relevo.hasta`, la carrera ha acabado, conteste su mesa o no.
+**En cuál se está.** Si hay varias en marcha, servidores, mesas y equipos van a la misma. Que la abrió un puesto lo prueba una firma suya: la de su primer paso o, si todavía no ha dado ninguno, la de su mesa cuando
+contesta a `GET /cabeza?reto=…`. Que lo digan sus ajustes (`relevo.primera`) no prueba nada. A la hora que dice `relevo.hasta`, la carrera ha acabado, conteste su mesa o no.
 
-Pero si hay varias que se pagarían, antes de eso se mira quién está en cada una. **Gente conocida** de una semana (`libro.Conocida`) es la que tiene historia de enseñar, con su media (apartado de las aspirantes), y mientras no la tenga nadie, la de la
-lista con la que nace la red (`historia` de `red.json`), con sus puntos. Cada persona está en una sola carrera: en la que más entregas ha firmado; si son las mismas, en la de la última; y si no ha entregado nada en ninguna, en la que abrió. El **apoyo** de una carrera es la suma de lo que enseñaba la gente conocida que está en ella, y se va a
-la de más apoyo. Con una aspirante, contra la carrera que abrió quien la presentó (según la primera presentación que guardan más puertas) el apoyo de otra se cuenta sin la persona que más pesa, y vale cero si no llega a la décima parte de toda la gente conocida; y en empate, va primero la de quien la presentó. Cada ordenador
+De las de la IA de la red que se pagarían, se va a la que se va a pagar (`interno/ensenar/orden.go`). Por este orden:
+1. La de esta semana antes que la de la siguiente, que ya se puede abrir en el último rato. De qué semana es lo dice cuándo se abrió, `relevo.desde`, igual que en las cuentas. Una de otra semana, o que ya tendría que haber acabado, va detrás de todas.
+2. Las que se abrieron cuando a la semana le quedaba 1 DIA o más: las demás no llegan a durar lo que hace falta para que valga el orden de los puestos.
+3. La del puesto que va antes en el orden de esa semana, que es el mismo con el que se paga (`libro.OrdenDeLaSemana`).
+4. Si son del mismo puesto, la que se abrió antes; y después, la de identificador menor.
+
+No cuenta nada de lo que diga su mesa: ni los pasos, ni cuánta gente hay en ella, ni si es conocida. La mesa puede ser la de un puesto malo. Se pregunta a las mesas de `red.json` y también a las que conocen las puertas: la que va antes puede estar solo ahí. Quien ve una sola no mira el orden. El azar se pide
+a la vez a drand y a las puertas que se conocen (`GET /v1/azar/{ronda}`), porque hay quien enseña en casa y no llega a drand. Vale lo primero que llegue con la firma de esa ronda: una puerta puede no darlo, pero no dar otro. Quien no lo consigue de ninguno elige como en las de una aspirante.
+
+**Quién la abre.** La de la IA de la red, los servidores de los nueve puestos, sin que nadie dé una orden (`interno/ensenar/solas.go`). Desde que acaba la de la semana anterior, una hora antes de que empiece la nueva, le toca al puesto que va en el sitio `k` de su orden, contando desde 0, a los `k · 5` minutos. No se cuenta a los que dicen que no
+llevan mesa (`sin_mesa` en `GET /v1/carreras`). Un servidor con varios puestos usa el que va antes.
+- *No se le pasa el turno.* Hasta mitad de semana, si vuelve tarde la abre igual, aunque esté en marcha la de uno que va detrás y aunque la esté siguiendo. Así, quien se adelante a los demás no se queda con sus semanas: todos pasan a la del que va antes. Desde mitad de semana solo se abre otra si no se ve ninguna.
+  Tampoco se sigue entonces, si hay otra en marcha, con una propia que lleve más de una hora parada: como cuenta lo que dura desde que se abrió, con un paso más le quitaría a la otra lo de toda la semana.
+- *Pasados los primeros 45 minutos* espera antes otros 5, y los de quienes van delante, contados desde que deja de ver una que vaya antes: puede ser un corte suyo. Un servidor recién encendido cuenta desde que se encendió.
+- *Ver una* es que conteste su mesa, o que avance en los registros que enseñan los demás puestos: que haya cerrado un paso en la última hora. Quien vuelve a los dos días y no llega a su mesa no abre otra enseguida. Pero los registros solo hacen esperar un DIA: si en todo ese rato no ha contestado su mesa ni una vez, es como si no la viera, porque a la gente le pasará lo mismo. Si contesta una vez, se vuelve a contar desde ahí. Pasados los primeros 45 minutos, no abre hasta haber preguntado una vez a todos por sus registros.
+- *Si se deja una por otra* se guarda entera un DIA. Si la nueva se pierde, porque su mesa se va en los primeros pasos y nadie puede relevarla, se vuelve a la de antes por donde iba. Después, y hasta que acaba la semana siguiente, quedan sus registros y lo último que aprendió, de tres como mucho: si al final es la que vale, es lo que se examina.
+
+En el último rato de la semana, entre que se puede abrir la siguiente y que acaba la de ahora, los servidores no abren ninguna. Tampoco antes de la primera semana, hasta una hora antes de que empiece la red.
+
+**Con varias de una aspirante**, que las abre cualquiera, no cuentan las que llevan menos de la mitad de pasos que otra, según las mesas de los puestos; de las demás, primero las que ya avanzan, la que cerró antes su primer paso; después, la que se abrió antes. Pero antes de eso se mira quién está en cada una. **Gente conocida** de una semana (`libro.Conocida`) es la que tiene historia de enseñar, con su media (apartado de las aspirantes), y mientras no la tenga nadie, la de la
+lista con la que nace la red (`historia` de `red.json`), con sus puntos. Después, mientras falten puestos por abrir su primera semana, la lista ocupa su sitio, igualada a una semana normal, y pesa un poco menos cada semana hasta la 52. Con `n` épocas que cuentan, `N` la normal, `L` los puntos de la lista y `ΣL` su suma:
+
+    conocida(cuenta) = su historia + ⌈L · N · (9 − n) · (52 − e) / (ΣL · 52 · n)⌉        el segundo sumando, solo si n < 9 y e < 52
+
+Así, quien abre siempre desde que nace la red no es el único conocido: tiene una parte de nueve, y no todo. Se redondea hacia arriba porque, si no, con una semana de tres unidades dejaría a cero a toda la lista. No cambia lo que se cobra, que sale solo de la historia; ni quién examina, que va por puestos y no por la suma (sección 10). Cada persona está en una sola carrera: en la que más entregas ha firmado; si son las mismas, en la de la última; y si no ha entregado nada en ninguna, en la que abrió. El **apoyo** de una carrera es la suma de lo que enseñaba la gente conocida que está en ella, y se va a
+la de más apoyo. Contra la carrera que abrió quien presentó a la aspirante (según la primera presentación que guardan más puertas) el apoyo de otra se cuenta sin la persona que más pesa, y vale cero si no llega a la décima parte de toda la gente conocida; y en empate, va primero la de quien la presentó. Cada ordenador
 lo saca de las cuentas pagadas que guarda; si le faltan todas, no conoce a nadie. De quien no ha entregado nada en ninguna cuenta también lo que ve él: la mesa que lleva la suya, quién ha entrado en ella, y quien enseña, a sí mismo.
-Un equipo cuyas mesas contestan que van por otra carrera busca al momento; si no contestan, a los tres minutos. Si en cinco minutos no consigue entrar, o si ya está dentro y en diez la mesa no contesta cuando le pide trabajo, se va a otra que se pague, y
+
+En las de cualquiera, un equipo cuyas mesas contestan que van por otra carrera busca al momento; si no contestan, a los tres minutos. Si en cinco minutos no consigue entrar, o si ya está dentro y en diez la mesa no contesta cuando le pide trabajo, se va a otra que se pague, y
 en media hora no vuelve. A quien la mesa le dice que espere su turno no se le cuenta ese tiempo.
 
 **Antes de firmar**, un puesto mira que la nota sea la aprobada, que esa carrera se pueda pagar, que `ultimo` sea de antes del cierre y que no le falte ningún apunte que él conociera (se perdona lo que supo
-hace un momento, como con los trabajos), y que no tenga otra que tocara pagar antes. Si a la propuesta le falta algo que él tiene, contesta 409 `faltan_registros` con el identificador de la carrera, y quien
+hace un momento, como con los trabajos), y, si no hay nota, que esa carrera sea de esa semana y que no conozca otra que vaya antes, o una con trabajo si la de la propuesta no tiene ninguno. Si a la propuesta le falta algo que él tiene, contesta 409 `faltan_registros` con el identificador de la carrera y, detrás, el del último apunte que tiene él, y quien
 propone se la pide. Los números de la línea `n` salen de sus propias cuentas.
 
-**Si faltan registros** de una carrera que habría que pagar, se espera hasta 3 DIA más allá de la madurez o, si el puesto se ocupó después, desde que se ocupó; en ese caso se espera también si de esa semana no se conoce ninguna carrera. Con un DIA de segundos, que es solo de pruebas, son 20 DIA o un cuarto de hora, lo que sea menos. Después la semana se cierra igual, con esa parte a cero: `n - - - 0 0 0`. Un puesto recién encendido no dice
+**Pasado el plazo, manda quien propone** (`interno/asiento/propone.go`). Quien abre una carrera puede firmar dos cadenas distintas y enseñar una a unos puestos y otra a los demás. Cada uno seguiría la suya, y nunca se juntarían seis firmas. Ninguna regla que compare las
+dos lo arregla: todas las cuentas de esa carrera son suyas, así que puede tener preparadas mil, cada una mejor que la anterior, y enseñar una nueva a la mitad de los puestos antes de cada intento. Por eso, desde 3 DIA después de que la semana se pueda cerrar (el plazo de
+«Si faltan registros»), quien revisa una propuesta:
+1. *Hace las cuentas con la cadena que dice la propuesta*, aunque la suya sea otra, si cumple todo lo demás: se la pide a quien propone o, si no contesta, a los otros, comprueba sus reglas, el azar y todas las notas, y mira que esa carrera se pueda pagar. La guarda al lado; la que sigue él no cambia.
+2. *Mira cuál va antes con las cadenas de quien propone.* Si para él va antes otra carrera, y de esa quien propone sigue una cadena distinta que también se podría pagar y con la que va detrás (no dura un DIA, o no tiene trabajo), firma. Si no, contesta `faltan_registros`. Quien propone hace caso
+   si la suya no la puede pagar, porque le faltan ficheros o no cumple las reglas, o si a la que propone le falta el final: pide la del otro, la comprueba y propone esa.
+3. *Dice siempre lo mismo.* Lo primero que le sale a un puesto pasado el plazo es lo que propone, y lo que exige a los demás, hasta que la semana se paga. Lo que le enseñen después no lo cambia, salvo una nota. A lo que le diga un mismo puesto cuando propone le hace caso dos veces por semana.
+4. *Comprueba como mucho seis cadenas distintas de las suyas* por lo que proponga un mismo puesto en una semana. Lo que no dé tiempo a comprobar mientras dura la petición se acaba aparte, y vale para la vez siguiente.
+
+El primer puesto honrado al que le toca lo paga, y el malo, cuando le toca, solo pierde su intento. Antes de ese plazo no cambia nada. Unas cuentas ya publicadas se miran igual: cuenta cuándo se publicaron. El plazo de esta regla es el de la red: no empieza de nuevo para quien acaba de ocupar un puesto.
+
+**Si faltan registros** de una carrera que habría que pagar, o de una que va antes que la que se pagaría, se espera hasta 3 DIA más allá de la madurez o, si el puesto se ocupó después, desde que se ocupó; en ese caso se espera también si de esa semana no se conoce ninguna carrera. Con un DIA de segundos, que es solo de pruebas, son 20 DIA o un cuarto de hora, lo que sea menos. Después se paga la siguiente de la lista o, si no hay ninguna, la semana se cierra igual, con esa parte a cero: `n - - - 0 0 0 -`. Un puesto recién encendido no dice
 que no hubo carrera hasta haber preguntado a todos. Con el fichero de la nota aprobada pasa lo mismo, y con el de cada una de las anteriores que se le pueden restar: si pasados esos 3 DIA no lo da nadie, la semana se cierra como si esa nota no
 existiera. Para saber si una carrera puede partir de otra, no conseguir la nota de una semana ya cerrada no para nada.
 
@@ -508,6 +568,8 @@ registro.
   minutos y el más nuevo de una cuenta sustituye al anterior. Las puertas se los copian. Topes: 4 por red de origen, 100 copiados de un mismo servidor y 400 en total. Errores:
   `tamano`, `mensaje`, `forma`, `otra_red`, `hora`, `caducado`, `direccion` (no se puede llegar desde internet), `viejo`, y con 429 `por_red` y `lista_llena`. Que una mesa esté
   ahí no la hace de fiar: quien entra comprueba que enseña justo esa carrera, y después sus firmas y su cadena de pasos.
+- `GET /v1/azar/{ronda}` → `{"round","signature"}`, como lo da drand: el azar del que sale el orden de los puestos en las carreras (sección 5), para quien no llega a drand. Solo las rondas de la semana de ahora, de la de antes y de la siguiente, si ya han salido;
+  con las demás, 404 `ronda`. Si la puerta no lo consigue, 503 `azar`. Quien lo recibe comprueba la firma.
 - `GET /v1/repasos/{turno}/{nodo}` → `{"repasos":[{"recibo":Sobre,"j","a","acuses":[Sobre…],"puestos":n}]}` (recibos de `turno` que le tocan). Lleva además `"sin_alta":true` si seis puestos dicen que ese nodo no está de alta en `turno` + 1.
   Dos copias de una misma cartera son el mismo nodo, y la que se apaga firma la baja de las dos: la que sigue lo sabe así, y firma otra alta.
   `acuses` lleva el de cada puesto que ofrece ese recibo, comprobado por la puerta; `puestos` es cuántos son. Con menos de 3 no se ofrece. Quien
@@ -535,7 +597,7 @@ registro.
   `GET /v1/acciones` → `{"acciones":[{"id","accion","firma","veto","por_que"}]}` (sección 10).
   `GET /v1/colas` → `{"epocas":[…]}`; `GET` y `POST /v1/epocas/{e}/cola` y `GET /v1/arbitrajes/{e}/{nodo}`, como la puerta.
   `GET /v1/carreras` → `{"carreras":[{"id","nombre","apuntes","ultimo","fin"}]}`: las que guarda. Llevan además `"de_cualquiera":true` las de aspirantes y las que no abrió un puesto, y `"primera":true` las de aspirantes que se guardan enteras; de cada lista se piden primero las que no llevan ninguna de las dos. Lo mismo contesta cualquier puerta, lleve puestos o no, en `/v1/carreras`. Bajo `/v1/carrera/{id}/` contesta como una mesa que solo se lee: `config`, `manifiesto.json`,
-  `banco.jsonl`, `apuntes?desde=n[&solo=ids]` (200 de una vez), `fichero?ruta=respuestas/<nombre>.json`, y también `mesa.json`, `apuntes.jsonl` y `respuestas/<nombre>.json`.
+  `banco.jsonl`, `apuntes?desde=n[&solo=ids]` (200 de una vez; con `&apunte=<sha256>` o `&huella=<sha256>`, de las cadenas que tenga de esa carrera, la que pasa por ahí, y 404 si ninguna: vale también para `apuntes.jsonl`), `fichero?ruta=respuestas/<nombre>.json`, y también `mesa.json`, `apuntes.jsonl` y `respuestas/<nombre>.json`.
   Un arbitraje con `puesto` solo entra si quien lo firma lo ocupa y el recibo del que habla ya es final aquí: 403 `arbitro`, 409 `sin_recibo`.
 
 ## 8. Orden de programas
@@ -735,31 +797,75 @@ repetirlas: hay 7 DIA para pararla.
 
 **La nota que pone la propia red.** Nadie la pide y nadie la prepara. Con `F` el final de la semana (los plazos, en `interno/examenes/encargo.go`):
 
-1. *Qué se examina.* A `F + 1 DIA`, cada puesto mira qué carrera pagaría esa semana sin nota, contando de cada cadena solo lo cerrado hasta esa hora. Se examina su último paso: el final si ya ha acabado
-   y, si sigue, el último de antes de `F`. `antes` es lo aprendido de la última vigencia aprobada antes de `F + 1 DIA` que enseñe a la misma IA. La ronda `R` es la primera de después de esa hora. Las preguntas son las
+1. *Qué se examina.* **Primero se cierra todo y después sale el azar.** A `C = F + 4 DIA`, cada puesto fija qué carrera pagaría esa semana sin nota. Cuenta de cada cadena solo lo cerrado antes de `F + 1 DIA`, y de eso, solo lo que él ya conocía en `C`. Se examina su último paso: el final si ya ha acabado
+   y, si sigue, el último de antes de `F`. Lo que enseñe alguien después de `C` no cambia nada, diga la fecha que diga: ni otro paso, ni otra carrera, ni una aspirante que nadie había visto. `antes` es lo aprendido de la última vigencia aprobada antes de `F + 1 DIA` que enseñe a la misma IA.
+   La ronda `R` es la primera de después de `C`. Hasta el 2 de enero de 2027 era la primera de después de `F + 1 DIA`, y lo que se examinaba podía cambiar hasta que había nota: quien llevaba la carrera lo elegía sabiendo ya las preguntas y a quién le tocaba. Las preguntas son las
    del perfil (`ensenar.preguntas`; si no lo dice, 1.500 en una red pública y 120 en las demás), de lo que practicaba esa carrera, y además otras de lo que no practica nadie nunca (`ensenar.fuera`: 390 y 60), que
    también salen de `R`: la mitad en español, y como mucho una de cada uno de sus 90 tipos, y las demás de las 12 tareas reservadas. Si la IA de la red fue una aspirante, el encargo la nombra en `ia`; si su
-   carrera practicaba otra cosa esa semana, va en `tareas`. A todos los puestos les sale lo mismo, y lo enseñan en `GET /v1/examenes`. Lo que se cierre después
-   no lo cambia. Si otro puesto dice otra cosa, uno lo vuelve a mirar con sus registros, por si le faltaba una carrera, y se queda con lo que le salga a él. Si a una carrera le falta algo y ya hay otra buena,
-   se la espera 3 DIA. **Si se podrían pagar dos, las dos con trabajo comprobado, y ninguna releva a la otra, no se examina ninguna, aunque las abriera el mismo puesto:** un solo puesto podría inventarse una en la que
-   solo enseñan y se examinan cuentas suyas. Tampoco se elige por la gente conocida que hay en cada una: a la que se examina le ponen la nota los que enseñan en ella. Se avisa en la página Estado de qué puesto abrió cada una, y la nota la decide una persona, como la que se prepara a mano. Una releva a otra si la sigue (`sigue_a`) y
-   la otra se quedó a medias, porque se apagó: no cerró ningún paso después del primero suyo. Si la otra es de esa semana y había llegado a su final (`fin`), y la que la sigue tiene más unidades, también son dos: todas acaban un rato antes que su semana,
-   y en ese hueco cualquiera de los nueve podría abrir la que la sigue con cuentas suyas. Es de esa semana si cerró su primer paso en ella, o en el último rato
-   de la anterior, cuando ya se abren las de la siguiente (la veinteava parte de una semana, tres horas como mucho); o si tiene dentro casi todos sus pasos.
-2. *Quién contesta.* Solo cuentas con unidades comprobadas esa semana en esa carrera, por el orden de `-ln(x)/unidades`, de menor a mayor. `x` está entre 0 y 1 y sale de `sha256("rv1/examen/sorteo" ‖ azar de R ‖
-   carrera ‖ semana en 4 bytes ‖ cuenta)`: sus primeros 8 bytes sin los 11 bits de abajo, más un medio, entre 2^53. Se llama a los tres primeros y, cada `P`, a tres más, hasta 30. `P` es 2 DIA, o
-   10 minutos si es más, sin pasar de tres quintos del tiempo que hay hasta que se cierra.
-3. *Qué entregan.* Un fichero de líneas. La primera es el encargo con `"cuenta"` al final. Detrás, una por pregunta y por orden: `{"antes":{"fichas":n,"final":"eog","texto":"…"},"despues":{…},"id":"P-0001"}`. En las de fuera, en vez de `antes`, `fabrica`: el
+   carrera practicaba otra cosa esa semana, va en `tareas`. A casi todos los puestos les sale lo mismo; si no, acaban en lo mismo como dice el punto 2. Si a la carrera que va antes le falta algo y ya hay otra buena,
+   se la espera 3 DIA, hasta `C`, y después se examina la otra. De las que van detrás no se espera nada.
+   **Si se podrían pagar varias, se examina la que va antes (sección 5, «Cuál va antes»), y no lo decide ninguna persona.** Se dice en la página Estado, hasta que hay nota: cuántas carreras tienen trabajo comprobado, qué puesto abrió cada una y cuál vale. Un puesto
+   puede inventarse una en la que solo enseñan cuentas suyas, y las semanas en las que va antes vale esa. Por eso se puede corregir: tres puestos vetan su nota y seis firman a mano la de otra. Si la que han firmado seis es la de una de las que compiten, los demás no
+   la vetan solos. Y lo que se aprendió en ella no pasa solo a ser el modelo de todos: también lo tienen que firmar. No se elige por la gente conocida que hay en cada una: en la inventada se puede copiar lo que esa gente firmó en otra, o apuntarle más trabajo del
+   que hizo un rato que pasó por ella, y quien tuviera una vez más de la mitad del peso se quedaría con las semanas de los demás.
+2. *Los nueve acaban en lo mismo.* Un puesto malo puede enseñar algo a la mitad un segundo antes de `C`: los otros ocho quedan cuatro y cuatro, y él le dice a cada uno lo suyo. Lo que tiene que coincidir es todo: el encargo, el azar, a quién le toca, cuántas van por tandas y de qué fila sale cada una. Su nombre, la *huella*, es el sha256 de
+   `{"encargo":…,"azar":"…","orden":[…],"conocidas":n,"de":[…]}`. Desde `C` se va por vueltas de medio DIA, o de 24 segundos si es más, contando desde 0. En cada una:
+   - **En la primera mitad,** cada puesto enseña en `GET /v1/examenes`, en `fijan`, la vuelta en la que está y lo que tiene (`tiene`), y lee lo de los otros ocho. Solo cuenta lo de la misma vuelta, y solo si enseña también lo que quiere decir esa huella (`que`). Al que no se haya podido leer se le lee en la segunda.
+   - **En la mitad** mira qué es lo que más se repite, contándose él, y cuántas veces. Si hay empate, lo suyo. Lo enseña también (`repite`).
+   - **Después sale el azar:** la primera ronda de drand posterior a la mitad. Los 8 últimos bytes de `H("rey")` con ese azar, como número y módulo 9, dicen qué puesto es el rey de esa vuelta; 0 es el puesto 1.
+   - **Se queda** con lo que más se repite si lo enseñan **siete**, o **seis** si alguno de los nueve no dice nada. Si no, con lo que dice el rey en `repite`. Si el rey no contesta antes de que acabe la vuelta, sigue con lo que tenía.
+   - **Lo del rey solo se coge** si lo enseñan tres puestos en esa vuelta, porque alguno honrado lo habrá comprobado, o si lo puede comprobar él: que esa carrera se pudiera pagar esa semana hasta ese paso, y que de ahí salgan el mismo encargo y el mismo sorteo. Y entonces, además, tiene que haberlo enseñado otro puesto, que no sea el rey, en los cinco primeros
+     minutos desde `C` (o en la primera mitad de la vuelta, si dura menos). Si no, el rey podría sacar una carrera hecha con las preguntas ya sabidas.
+
+   A nadie se le llama hasta que un puesto ve esos siete o seis iguales, contándose: en una red sana, al minuto o dos de `C`. Las preguntas y el sorteo no dependen de en qué vuelta se acuerde. Quien no tenía nada en `C`, porque estaba apagado, coge lo de los demás en cuanto ve los que hacen falta. No se fija nada para siempre: se vuelve a mirar en cada vuelta. Lo que se
+   hubiera examinado de otra cosa no cuenta.
+   Con siete iguales de nueve, o seis si falta alguno, al menos cinco son de puestos honrados aunque haya dos malos. Son más de la mitad, así que un rey honrado ve lo mismo, y dice eso. Basta una vuelta con un rey honrado y encendido, y cuando todos los honrados coinciden ya no los mueve nadie. Calculado con las funciones de verdad y con los malos haciendo en cada vuelta lo que
+   más les conviene: se tarda entre 1,2 y 1,6 vueltas de media con uno malo, también con dos apagados, 1,5 con dos malos, y 2,25 si además hay uno apagado; y no queda ninguna semana sin acuerdo de las 36 vueltas que hay (`interno/examenes/acuerdo_test.go`). Pidiendo siempre seis, dos malos de acuerdo lo paraban para siempre. Y quedándose para siempre con lo que enseñen seis bastaba con uno.
+   Las aspirantes van igual, **cada una por su lado** y con el mismo rey: así un puesto malo que enseñe a cada uno una aspirante distinta no para a las que tienen todos. De la que no es de las suyas, un puesto dice que no (`-`, o `"todas":true` y no nombrarla), y eso también cuenta como una respuesta. Si la conoce y todavía no ha podido comprobarla, no dice nada.
+3. *Quién contesta.* Primero, la gente conocida de la semana, 18 cuentas como mucho, **por vueltas entre los puestos**. Cada puesto es una fila (`libro.PorPuestos`): las cuentas que enseñaron en la época suya que cuenta para la historia de enseñar (apartado de las aspirantes), con lo que hizo cada una en ella:
+   lo mayor de lo que dicen sus líneas `e` y `x`, sin recortar. Las que no son de ninguno no cuentan. Y cada puesto que todavía no tiene ninguna es una fila con la lista con la que nace la red y sus puntos, mientras la semana que se examina sea menor que 52. Si no cuenta ninguna época, hay una sola fila, la lista.
+   En cada vuelta se baraja el orden de las filas, y de cada una sale la primera cuenta que no haya salido ya. Se para al llegar a 18, o cuando no queda nadie en ninguna.
+
+   Con `H(t) = sha256("rv1/examen/" ‖ t ‖ azar de R ‖ aspirante ‖ semana)`, con el nombre de la aspirante en sus 64 letras, o nada si se examina a la IA de la red, y la semana en 4 bytes, el mayor primero, y `H(t, c)` lo mismo con los 20 bytes de la cuenta `c` detrás. Qué carrera es no entra: su identificador lo elige
+   quien la abre, y probando nombres le salían dos de los tres que examinan en todas sus semanas, la mitad de las veces con 124 intentos o menos:
+   - cada fila tiene un nombre `f`: `puesto 1` … `puesto 9`; `lista 1` … `lista 9`, la lista en el sitio de ese puesto; y `lista`, si está sola;
+   - dentro de una fila van por el orden de `-ln(z)/hizo`, de menor a mayor, y si empatan, la cuenta menor. `z` está entre 0 y 1: los primeros 8 bytes de `H(f, c)` sin los 11 bits de abajo, más un medio, entre 2^53;
+   - en la vuelta `v`, contando desde 0 y también las vueltas en las que no sale nadie, las filas van por el orden de `H(f ‖ "/vuelta " ‖ v)`, byte a byte y de menor a mayor, con `v` en cifras;
+   - `lista 1` … `lista 9` entran en esa vuelta solo si los 8 últimos bytes de ese mismo resumen, como número y módulo 52, dan menos de `52 − semana`. Es lo que pesa la lista: entera al nacer la red, y cada semana un poco menos.
+
+   No van por el peso de cada una porque la gente se va: lo que pesaba quien ya no está se repartía entre los que contestan, y un puesto malo contesta siempre. Con el 15 % del peso, y yéndose el 4 % de la gente cada semana, eran suyos dos de los tres exámenes 12 de cada cien semanas; con el 10 %, 31. Así, de su puesto sale una cuenta
+   por vuelta, sigan o no las de los demás, y en la nota entra una de cada puesto como mucho (punto 5): 0 y 0,4 (`interno/examenes/red_viva_test.go`; lo que no arregla, en `docs/limites.md`). `pruebas/sorteo2.py --examen` es la misma cuenta, escrita aparte.
+
+   Detrás va el **relleno**: las demás con unidades comprobadas esa semana en esa carrera, por el orden de `-ln(z)/unidades`, hasta 30 entre todas, con la `z` de `H("relleno", c)`: es otro sorteo, para que los conocidos a los que no se ha llegado no vuelvan a tener la misma mala suerte.
+   Lo de esa semana no decide solo porque quien abre la carrera puede apuntar a cuentas suyas el trabajo que quiera: se examinaría a sí mismo. Y el relleno hace falta porque con el sorteo lleno de quien ya no está no habría nota, sin nota no hay
+   historia, y la semana siguiente se llamaría a los mismos. Si se conoce a menos cuentas de las que hacen falta para que haya nota (dos; para una aspirante, tres) no hay relleno: van todas por tandas, las conocidas delante.
+   La historia se lee cuando se han cerrado las épocas de las que sale. Mientras un puesto no la consiga no dice nada de esa semana. Solo si las cuentas de una época pagada se han perdido (12 DIA buscándolas, y seis puestos que contestan que no las tienen) se hace como si nadie tuviera historia. Si acaba
+   cambiando el sorteo y no el encargo, se quedan los exámenes de quien siga en él.
+   *Cuándo se le llama.* Los plazos cuentan desde `C`, que es cuando se sabe qué se examina: con esconder los ficheros de una carrera suya, un puesto les quitaba el tiempo a los primeros. Las tandas son de tres cuentas. A la tanda `j`, contando desde 0, se la llama en `C + j·P`,
+   y tiene hasta `C + (j+1)·P`. `P` es 2 DIA, o 10 minutos si es más, sin pasar de tres quintos del tiempo que hay de `F + 1` a `F + 18 DIA`. Al relleno se le llama entero en `F + 18 DIA − 2·P`, y nunca antes de `C`.
+   Quien examina empieza cuando cinco puestos le dicen que le toca. El que ve en la cadena la nota de esa semana, anunciada o aprobada, pone `con_nota` en lo que enseña y ya no cuenta para eso: serían horas de tarjeta para nada. A quien ya estaba contestando se le coge. Si tres puestos la paran, se vuelve a llamar a los que tocan a esa hora. Lo mismo con las cuentas de `sobran`, que ya no pueden entrar en la nota: las del relleno, si han contestado bastantes de gente conocida, y las que
+   salieron de un puesto detrás de otra que ya ha contestado.
+4. *Qué entregan.* Un fichero de líneas. La primera es el encargo con `"cuenta"` al final. Detrás, una por pregunta y por orden: `{"antes":{"fichas":n,"final":"eog","texto":"…"},"despues":{…},"id":"P-0001"}`. En las de fuera, en vez de `antes`, `fabrica`: el
    modelo tal como lo dejó quien lo hizo. Con la IA de ahora no se verían muchas bajadas pequeñas seguidas. Se contesta sin azar,
    sin pensar en voz alta y con 2.048 fichas como mucho. Lo firman con la clave de cobro: `rv1/examen\nred: …\nsemana: …\ncarrera: …\nsha256: …`. Va comprimido a los puestos, en
-   `POST /v1/examenes/<semana>?cuenta=…&sha256=…&firma=…`. Un puesto solo coge el de quien ya ha sido llamado, uno por cuenta, de 16 MB como mucho. No enseña lo que contestó nadie hasta que están los tres
-   primeros o ha pasado `P`: si no, se copiaría.
-4. *Qué exámenes entran.* Los tres primeros del sorteo en cuanto están. Pasado `P`, los tres mejor puestos de los que valen. Desde `F + 18 DIA` bastan dos. En estos dos casos no se propone ni se firma hasta 10 minutos
-   después del plazo (o medio DIA, si es menos): hasta entonces los puestos no se pueden copiar los exámenes, y puede que uno esté en un solo servidor. De tres, `M` es la del medio; de dos, la menor; con uno
+   `POST /v1/examenes/<semana>?cuenta=…&sha256=…&firma=…`. Un puesto solo coge el de quien ya ha sido llamado, uno por cuenta, de 16 MB como mucho; en las tandas, también el de las tres cuentas siguientes, por si otro puesto ha contado un repaso más. No enseña lo que contestó nadie hasta que
+   están los tres primeros, y los ha corregido y valen, o acaba el plazo de la primera tanda: si no, se copiaría.
+   **Si una cuenta da a cada puesto un examen distinto, a los nueve les queda el mismo.** Cada uno mira el que enseñan los demás, si es distinto del suyo y está firmado por ella: tres como mucho de cada cuenta, semana y servidor, para que nadie les haga corregir sin parar. El que vale quita al que no. De dos que valen cuenta el que menos supera; si es lo mismo, el que
+   menos mejora, y después el de sha256 menor. Así, dando dos solo se puede bajar lo que uno dice, y eso ya se podía hacer dando solo ese. Antes se quedaba el primero que llegara a cada puesto, aunque no valiera: dando el bueno a cuatro y uno malo a cinco, una sola cuenta dejaba la semana sin nota.
+5. *Qué exámenes entran.* De los que valen, y por este orden:
+   - los tres primeros del sorteo, en cuanto están. Si solo se conoce a dos cuentas, las dos;
+   - si no, al acabar el plazo de cada tanda, los tres mejor puestos de las que ya han acabado. El de alguien a quien todavía no le tocaba no se pone por delante de nadie: quien se inventa las respuestas contesta en el acto;
+   - desde `F + 18 DIA`, los que haya de gente conocida, de la tanda que sean, hasta tres, y bastan dos;
+   - y solo si no llegan a dos, entra detrás el relleno: hasta tres si de gente conocida no ha contestado nadie, y uno si ha contestado uno. Entonces vale el menor de los dos. Cuando entraban dos, al puesto que abría la carrera le convenía callar: con otro honrado, su cuenta conocida hacía de segunda y mandaba el menor; sin ella entraban dos cuentas suyas.
+
+   **De cada fila cuenta uno**, el mejor puesto en el sorteo, si las cuentas que han salido vienen de tres filas o más. En dos vueltas salen dos de cada puesto, y cuando se ha ido casi toda la gente de los demás, los dos del malo, que contestan siempre, eran dos de los tres. Si solo abren uno o dos puestos no se
+   mira: no habría nunca tres.
+
+   Menos en el primer caso, no se propone ni se firma hasta 10 minutos después del plazo (o medio DIA, si es menos): hasta entonces puede que uno esté en un solo servidor. De tres, `M` es la del medio; de dos, la menor; con uno
    no hay nota. Si en las de fuera el extremo alto del margen del 95 % (lo aprendido menos el de fábrica) queda por debajo de cero, la mejora de ese examen es 0; si les pasa a dos de tres, o a uno de dos, la nota lleva
    `empeora`. El paquete lleva `encargo.json`, `firmas.json` y los exámenes; la cuenta la repite `python -m premios.nota comprobar`.
-5. *Quién la firma.* Los puestos la proponen por turnos, en rondas de 4 DIA que empiezan en `F + 1 DIA`. Uno firma sin permiso de su dueño solo si es la de este encargo, sale la cuenta, a todos los que
-   examinan les tocaba, se ha esperado a quien había que esperar, no falta ningún examen que él conociera y que fuera antes, y está escrita letra por letra como la escribiría el programa. Se aprueba con el mismo
+6. *Quién la firma.* Los puestos la proponen por turnos, en rondas de 4 DIA que empiezan en `F + 1 DIA`. Uno firma sin permiso de su dueño solo si es la de este encargo, sale la cuenta, a todos los que
+   examinan les tocaba y es la que sale de los exámenes que trae y de los que él ya conocía: no le falta ninguno que fuera antes, no lleva el que no cuenta de una cuenta que ha dado dos, no le sobra relleno y se ha esperado a quien había que esperar. Y tiene que estar escrita letra por letra como la escribiría el programa. Se aprueba con el mismo
    aviso y el mismo veto que las demás. Los otros tres vetan la que no cumpla lo mismo a la hora en que se anunció; ahí solo cuenta como callado un examen que conocieran un DIA antes. A quien le
    falte algo para comprobarla la vuelve a mirar, y no la veta hasta el último DIA de aviso. La que prepara una persona sigue valiendo si la permite el dueño de seis puestos.
 
@@ -770,11 +876,11 @@ con el nombre `rv1/nota/<aspirante>/<semana>`: ninguna para a la de la red ni a 
 - *El encargo* lleva además, si no están vacíos, `aspirante`, `sus_tareas` (lo que practicaba su carrera, si no es lo que dice su fichero), `suyas`, `usa` (lo aprendido que usa la red), `de_la_red` (lo que ha aprendido su
   carrera esa semana, si es otra cosa), `partida_es`, `fabrica_es` y `respaldo` (de cada cuenta que enseñó en la carrera de la aspirante, sus unidades en ella, y como mucho las que tiene en la historia de enseñar). `carrera`, `apunte`, `huella` y `despues` son de la aspirante, y `antes`, aquello de lo que partió.
 - *Las preguntas* son las mismas de la IA de la red, y `suyas` más de las tareas y niveles que practica ella y la red no: tantas por tarea como de las de la red, redondeando al más cercano, y en total no más que las de la red.
-- *Quién contesta:* el mismo sorteo, con la carrera de la aspirante en la cuenta de `x`. Las papeletas de cada cuenta son lo que ha enseñado esa semana a la IA de la red **más** lo que dice la historia de enseñar (sección 11): si
-  no, cuando la gente se va a enseñar a una aspirante, los pocos que quedan examinarían a todas. Se llama a seis cada vez, porque habrá quien no tenga sitio para otro modelo, y valen los tres primeros; pero **solo cuentan los doce
-  primeros del sorteo, y hacen falta tres exámenes siempre**, también al acabarse el plazo. Si no los hay, esa semana no tiene nota. Sin ese tope, a una que casi nadie puede abrir la examinaría solo la gente de quien la propuso.
-  Si no la puede abrir nadie más que él, quien tiene el 5 % del trabajo pone solo la nota el 2 % de las semanas (con las reglas de la IA de la red serían el 72 %); con el 10 %, el 13 % (serían el 96 %). Es una simulación, con 40
-  personas honradas (`interno/examenes`). En las rutas de los exámenes se añade `aspirante=<nombre>`.
+- *Quién contesta:* el mismo sorteo, con el nombre de la aspirante en todos los resúmenes: primero la gente conocida, por vueltas entre los puestos y doce como mucho, y detrás el relleno, las demás cuentas que han enseñado esa semana **a la IA de la red**, hasta 18 en total. Así, cuando la gente se va a
+  enseñar a una aspirante, los pocos que quedan no examinan a todas. Las tandas son de seis, porque habrá quien no tenga sitio para otro modelo, y valen los tres primeros. Pero **hacen falta tres exámenes siempre**, también al acabarse el plazo, **y de relleno entra uno como mucho**. Si no los hay, esa semana no tiene nota.
+  Sin esos topes, a una que casi nadie puede abrir la examinaría solo la gente de quien la propuso. Si no la puede abrir nadie más que él, quien hace siempre el 5 % de lo que se enseña pone solo la nota el 7 % de las semanas; con el 10 %, el 27. Quien tiene un puesto y no enseña en las semanas de los demás, ninguna;
+  si además hace el 5 % de lo que se enseña, el 21 %, y el 45 % de las que abre él, porque entonces el relleno es suyo. Mientras no se conoce a nadie y van todas por tandas, doce como mucho, el 2 y el 12 % con el 5 y el 10 % del trabajo (con las reglas de la IA de la red serían el 73 y el 97 %). Es una simulación, con 40
+  personas honradas (`interno/examenes/aspirantes_test.go`). En las rutas de los exámenes se añade `aspirante=<nombre>`.
 - *Cada línea* lleva `suya`, `red` (la IA de la red), `carrera` (lo que ha aprendido su carrera; falta si no hay `de_la_red`) y `partida` (aquello de lo que partió ella; falta si `partida_es` dice que es lo mismo que contesta
   `red` o `carrera`). Si partió de algo ya aprendido, también `fabrica`: su modelo tal como es (falta si `fabrica_es` dice que es lo mismo que contesta `red`). En las de fuera, solo `suya` y `red`.
 - *La nota* lleva detrás de `mejora` su `aspirante`, `supera` y `respaldo`, el del encargo. `supera` es el menor de los extremos bajos de `suya − red` y `suya − carrera`; `mejora`, el menor de `supera`, el de `suya − partida` y, si
@@ -872,18 +978,31 @@ escribe quien la presenta, los ajustes que deciden qué se paga tienen que ser a
 `mejora/datos/grande/receta.json`. Cada una sigue solo a otra de la misma, y la
 primera parte de `parte_de` o del modelo tal como es. La mesa que abre una abre también la de cada semana (`red mesa --abrir --aspirante`); si se va, la abre otra de las que la copiaban cuando pasan entre 20 y 40 minutos sin que nadie lo haga.
 
-**La historia de enseñar** de la época `e` es lo que solía enseñar cada cuenta. Sale de las cuentas pagadas de las ocho últimas épocas ≤ e − 7 con nota en las que alguien cobró por enseñar, que son las que tienen `u_e` > 0 y una nota en la línea `n`, o `u_e` = 0 y una línea `a`; si
-hay menos, de las que haya, y si no hay ninguna, nadie tiene historia. Para cada cuenta es la media, sin decimales, de lo que cuenta cada una de ellas:
+**La historia de enseñar** de la época `e` es lo que solía enseñar cada cuenta. Sale de las cuentas pagadas ≤ e − 7 con nota en las que alguien cobró por enseñar, que son las que tienen `u_e` > 0 y una nota en la línea `n`, o `u_e` = 0 y una línea `a`. De esas
+cuenta **la última de cada puesto**, el que dice el último campo de su línea `n`; las que dicen `-` no cuentan. Se va hacia atrás desde e − 7 hasta tener las de los nueve, y como mucho hasta la e − 59: un año. Si no hay ninguna, nadie tiene historia. Para cada
+cuenta es la media, sin decimales, de lo que cuenta cada una de ellas:
 
-    lo de una época = max(sus unidades de la línea e, si u_e > 0;  las de su línea x)        y 0 si no está en ninguna
+    en una época w:  e = sus unidades de la línea e, si u_e > 0;  x = las de su línea x        y 0 si no está
+    T_w = la suma, para todas las cuentas, de max(e, x)
+    N   = de las n épocas que cuentan, ordenadas por T_w de menor a mayor y contando desde 0, la T_w de la ⌊(n − 1)/2⌋        (de nueve, la quinta; de ocho, la cuarta; de dos, la menor)
+    lo de una época = max(e, x)                         si 2·T_w <= 3·N
+                      max(⌊e·3·N / (2·T_w)⌋, x)         si 2·T_w >  3·N
 
-- **Una época sin nota se paga, pero no da historia.** Se paga la cuarta parte a la carrera que más trabajo dice, y nadie ha mirado si enseñó algo: uno de los nueve puestos se la puede inventar entera. Con esa historia mandaría después en quién examina a las
-  aspirantes, en lo que se cobra por ellas, en a qué carrera va cada uno y en el sorteo de los puestos de otra red. Mientras no haya ninguna época con nota, la gente conocida es la de la lista con la que nace la red. Si dejan de salir notas, la historia se queda como
+- **Una época sin nota se paga, pero no da historia.** Se paga la cuarta parte a la carrera que va antes, y nadie ha mirado si enseñó algo: las semanas en las que le toca ir antes, uno de los nueve puestos se la puede inventar entera. Con esa historia mandaría después en quién examina a las
+  aspirantes, en lo que se cobra por ellas, en a qué carrera va cada uno y en el sorteo de los puestos de otra red. Si dejan de salir notas, la historia se queda como
   estaba, y se vuelve a mover siete épocas después de la primera que la tenga. Si en una época así cobró además una aspirante, tampoco cuenta lo suyo: contando solo eso, quien enseña a la IA de la red perdería su peso sin haberlo dejado.
-- La media, y no la mejor de las ocho: si no, juntar en una semana el trabajo de ocho daría ocho veces más peso que repartirlo.
+- **De cada puesto, una.** En la que abre él la carrera, un puesto puede apuntar a cuentas suyas el trabajo que quiera y conseguir la nota. Hasta el 2 de enero de 2027, además, nadie miraba si le tocaba abrirla y podía abrirlas todas. Contando las últimas, fueran de quien fueran, a las quince épocas la historia
+  era suya entera. Así tiene una de nueve, abra las que abra. Lo que no impide es que la gente de esas semanas se vaya yendo mientras él sigue (`docs/limites.md`).
+- **Caducan al año.** Si no, en cuanto cinco de los nueve puestos dejaban de llevar mesa, lo que se hacía cuando la red era pequeña seguía siendo lo normal para siempre; y quien perdía un puesto conservaba su parte sin fin si el siguiente no llevaba mesa. A
+  cambio, si durante un año fueran de un mismo puesto todas las semanas con nota, toda la historia sería suya. Lo impide el orden de cada semana, mientras abra alguno más («Cuál va antes»).
+- **Ninguna pesa más de vez y media una normal,** se apunte en ella lo que se apunte. Con un puesto de los nueve se tiene así el 15 % de la historia, y el 20 % la vez que más (medido con 300 redes inventadas: `interno/libro/peso_test.go`). No hay escalón: una unidad más de
+  trabajo no le quita a nadie de golpe la mitad del peso. Lo de la línea `x` no se baja nunca: ya no pasa de la historia que tenía cada cuenta, y bajándolo, quien enseña a una aspirante la iría perdiendo.
+- La normal es la del medio. Si son pares, la menor de las dos del medio: con la mayor, a quien tuviera justo la mitad de los puestos que abren le bastaba con hinchar sus semanas para que lo normal fuera lo suyo, y se quedaba con más del 90 % de la historia; así
+  tiene alrededor del 60 %. A cambio, a una red que crece se la recorta algo más mientras falten puestos por abrir, y si la mitad de las semanas están casi vacías, a todos les queda casi nada. Deja de servir si son suyas más de la mitad de las que cuentan.
+- La media, y no la mejor de ellas: si no, juntar en una semana el trabajo de nueve daría nueve veces más peso que repartirlo.
 - Lo mayor de las dos líneas, y no la suma: lo que hay en la carrera de una aspirante lo escribe quien la lleva, que puede apuntar a una cuenta suya toda la historia que tenga. Sumado, la historia crecería cada vez. Así, enseñar a
   la aspirante que cobra la conserva, y solo la aumenta enseñar a la IA de la red.
-- Si una de esas épocas está pagada y nadie tiene sus cuentas, no se sabe quién tiene historia: ni se inventa ni cuenta como cero. Vuelve a saberse cuando hay ocho más nuevas.
+- Si una de esas épocas está pagada y nadie tiene sus cuentas, no se sabe quién tiene historia: ni se inventa ni cuenta como cero. Vuelve a saberse cuando los nueve puestos han abierto otra más nueva o, si alguno no abre, cuando esa cumple el año.
 
 **Cuánto se guarda de esas carreras.** De la cadena de cada una, 32 MB: hasta el último paso que quepa del que su mesa guarda copia de lo aprendido (uno de cada `copia_cada`). Con la misma cadena, todos los puestos la cortan en el mismo paso, y se examina
 hasta ahí. De las cadenas de todas, 256 MB, o la dieciseisava parte de la memoria si es menos. Si no caben, se van primero las de semanas ya cerradas, empezando por la más vieja, y después las que menos pesan; para una en la que no hay nadie con
@@ -899,12 +1018,12 @@ que tocaría examinar calla: no pide que se examine otra, y su nota ni la firma 
 - Se sondean ocho parejas de tarea y nivel de las que ni se practican ni se acaban de sondear, sin las reservadas para el examen: las de menor `sha256("rv1/niveles\n<azar>\n<tarea>\n<nivel>")`. Uno de cada diez ejercicios es de sondeo. El examen no pregunta por ellas.
 - El puesto que ya no tiene los registros de la carrera anterior lo dice y no lo mira. Los que los tienen no pagan una lista que no sea la que sale.
 
-**El examen.** El de la red es el de siempre y no sabe nada de aspirantes. El de una aspirante es otro encargo de la misma semana y de la misma ronda, con `aspirante`. Sus preguntas: `P`, las mismas que contesta la red; `Q`, de las tareas y niveles que ella
+**El examen.** El de la red es el de siempre y no sabe nada de aspirantes. El de una aspirante es otro encargo de la misma semana y de la misma ronda, con `aspirante`. La que a `F + 4 DIA` no se había enseñado a los puestos no se examina esa semana. Sus preguntas: `P`, las mismas que contesta la red; `Q`, de las tareas y niveles que ella
 practica y la red no, `round(preguntas · tareas de más / tareas de la red)` y como mucho `preguntas`; y `fuera`, de lo que nadie practica. Quien examina contesta con cuatro IA en su ordenador, a cada pregunta con todas: *suya*, lo que ella ha aprendido;
 *red*, la IA que usa la red; *carrera*, lo que ha aprendido esa semana la carrera de la red; y *partida*, aquello de lo que partió ella. Las que coinciden se contestan una vez.
 - `supera`: el menor de los extremos bajos del margen de suya − red y suya − carrera, en `P` y `Q`. `mejora`: el menor de `supera` y el extremo bajo de suya − partida. En milésimas de punto, y 0 si no pasan de cero.
 - Las dos son 0 si en `fuera` el extremo alto de suya − red queda por debajo de cero.
-- Examinan cuentas que han enseñado esa semana **a la IA de la red** o que tienen historia de enseñar: los doce primeros del sorteo, y siempre tres (sección 10). Se examinan tres aspirantes por semana como mucho: primero las de más respaldo, contando
+- Examina la gente conocida, siempre tres cuentas, y si no llega, una de ellas puede ser de las que han enseñado esa semana **a la IA de la red** (sección 10). Se examinan tres aspirantes por semana como mucho: primero las de más respaldo, contando
   lo de cada cuenta solo en la que más ha enseñado, y mientras nadie tenga historia, con los puntos de la lista con la que nace la red; después, las de más unidades. El respaldo que va en el encargo y en la nota sale siempre de la historia: las primeras semanas es cero. Si la época e − 7 no se ha cerrado todavía, se espera.
 
 **Su nota** es una nota como las demás, con `aspirante`, `supera` y `respaldo` al final, y se aprueba aparte: `keccak256("rv1/nota/<aspirante>/<semana>")`. Ninguna para a la de la red ni a las otras.
@@ -935,7 +1054,7 @@ No hay parte fija: enseñar a una que no gana no se paga, porque sin esa regla b
 Lo de la carrera de la red no espera nunca por una aspirante: si pasados 3 DIA desde la madurez faltan sus registros o los puestos no se ponen de acuerdo sobre ella, la semana se cierra sin sus líneas.
 
 **El relevo.** Los puestos lo proponen y lo firman solos, con siete DIA de aviso y tres que pueden pararlo:
-- La misma IA cambia a lo que ha aprendido su carrera cuando `mejora` llega a 5.000. Si esa semana se le enseñó menos de la cuarta parte de lo que suma la historia de todas las cuentas, no cambia sola: esa nota paga, pero la han puesto los pocos que quedaban, y
-  lo tiene que permitir una persona. En la historia están también quienes se pasaron a la aspirante que cobra: sin ellos, a las quince semanas los que quedan ya no parecerían pocos. Sin historia no se mira.
+- La misma IA cambia a lo que ha aprendido su carrera cuando `mejora` llega a 5.000. Si esa semana se le enseñó menos de la cuarta parte de lo que suma la historia de todas las cuentas, no cambia sola: esa nota paga, pero la pueden haber puesto los pocos que quedaban, y
+  lo tiene que permitir una persona. En la historia están también quienes se pasaron a la aspirante que cobra: sin ellos, a los tres meses los que quedan ya no parecerían pocos. Sin historia no se mira.
 - Otra IA ocupa su sitio si `supera` llega a 5.000; si es otro modelo, dos semanas seguidas. No puede pedir más de 24 GB de tarjeta. Entre varias, la de más respaldo; después, la de mayor `supera`, y después, la de nombre menor. Una nota más nueva solo quita lo ganado, o el sitio, si trae al menos la mitad del respaldo de la que ganó.
 - Lo que aprendió la de antes no se borra: queda en las puertas, y sus carreras pueden seguir como las de una aspirante.

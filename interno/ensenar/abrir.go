@@ -2,6 +2,7 @@ package ensenar
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -464,12 +465,17 @@ func copiaDe(paso int) string {
 	return fmt.Sprintf("copias/paso-%05d/anadido/adapter_model.safetensors", paso)
 }
 
-// loDe consigue lo que había aprendido otra carrera en un paso: de aquí o de una mesa que todavía la enseñe. Si aquí no hay copia de ese paso, vale la más
-// nueva que haya, con su huella: se puede seguir desde cualquier paso de la otra. Vacío si no se encuentra nada.
+// loDe consigue lo que había aprendido otra carrera en un paso: de aquí o de una mesa que todavía la enseñe. Si no lo tiene nadie, vale la copia más nueva que haya aquí, con su huella: se puede seguir desde cualquier paso de la otra. Vacío si
+// no se encuentra nada.
 func (c ConfigMesa) loDe(ctx context.Context, p *Paso) (string, *Paso) {
 	if p == nil {
 		return "", nil
 	}
+	f := filepath.Join(CarpetaMesas(c.Datos), "sigue.safetensors")
+	if p.Huella != "" && huellaDe(f) == p.Huella { // se bajó hace un momento, para saber si se podía
+		return f, p
+	}
+	cerca, de := "", (*Paso)(nil)
 	for _, d := range Carreras(c.Datos) {
 		if x, err := leerCarpeta(d); err != nil || x.Carrera != p.Carrera {
 			continue
@@ -478,29 +484,52 @@ func (c ConfigMesa) loDe(ctx context.Context, p *Paso) (string, *Paso) {
 			return f, p
 		}
 		l := copiasDe(d)
-		for i := len(l) - 1; i >= 0; i-- {
+		for i := len(l) - 1; i >= 0 && cerca == ""; i-- {
 			f := filepath.Join(l[i], "anadido", "adapter_model.safetensors")
 			if n, err := strconv.Atoi(strings.TrimPrefix(filepath.Base(l[i]), "paso-")); err == nil && n > 0 && n <= p.Paso {
 				if h := huellaDe(f); h != "" {
-					return f, &Paso{Carrera: p.Carrera, Huella: h, Paso: n}
+					cerca, de = f, &Paso{Carrera: p.Carrera, Huella: h, Paso: n}
 				}
 			}
 		}
 	}
-	if c.Buscador == nil {
-		return "", nil
-	}
-	for _, u := range c.Buscador.Conocidas(ctx) {
-		m, err := c.Buscador.mirar(ctx, strings.TrimRight(u, "/"))
-		if err != nil || m.Carrera != p.Carrera {
-			continue
-		}
-		f := filepath.Join(CarpetaMesas(c.Datos), "sigue.safetensors")
-		if bajarFichero(ctx, c.Buscador.cliente(), m.URL+"/fichero?ruta="+url.QueryEscape(copiaDe(p.Paso)), f) == nil && huellaDe(f) == p.Huella {
-			return f, p
+	if c.Buscador != nil {
+		hay, _ := c.Buscador.preguntar(ctx, 0, c.Buscador.Conocidas(ctx))
+		for _, m := range hay {
+			if m.Carrera == p.Carrera && c.deLaMesa(ctx, m, p, f) {
+				return f, p
+			}
 		}
 	}
-	return "", nil
+	return cerca, de
+}
+
+// deLaMesa deja en f lo que había aprendido una carrera en un paso, si lo da una mesa que la lleva. Copia solo hay de un paso de cada tantos y del último; de los de las últimas horas, la mesa da los números sueltos (enjambre/mesa.py, /anadido). Hace
+// falta cuando la que se sigue no ha acabado: la deja a medias un puesto que va antes y vuelve tarde.
+func (c ConfigMesa) deLaMesa(ctx context.Context, m Mesa, p *Paso, f string) bool {
+	h := c.Buscador.cliente()
+	if bajarFichero(ctx, h, m.URL+"/fichero?ruta="+url.QueryEscape(copiaDe(p.Paso)), f) == nil && huellaDe(f) == p.Huella {
+		return true
+	}
+	if bajarFichero(ctx, h, fmt.Sprintf("%s/anadido?paso=%d&c=%s", m.URL, p.Paso, p.Carrera), f) != nil {
+		return false
+	}
+	b, err := os.ReadFile(f)
+	if err != nil || len(b) < 4 || int64(binary.LittleEndian.Uint32(b)) > int64(len(b)-4) {
+		return false
+	}
+	x, err := c.Buscador.traer(ctx, m.URL+"/config", 8<<20)
+	if err != nil {
+		return false
+	}
+	var suya struct {
+		Formas map[string][2]int `json:"formas"`
+	}
+	if conf, err := premios.LeerConf(x); err != nil || conf.ID != p.Carrera || json.Unmarshal(x, &suya) != nil {
+		return false
+	}
+	b, err = aprendido.DePlano(suya.Formas, b[4+binary.LittleEndian.Uint32(b):])
+	return err == nil && os.WriteFile(f, b, 0o600) == nil && huellaDe(f) == p.Huella
 }
 
 // huellaDe un fichero con algo aprendido: la que consta en la cadena de su carrera. Vacía si no lo es.

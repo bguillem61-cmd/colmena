@@ -700,7 +700,7 @@ export const es = {
     como: (aviso: string, hasta: string) => [
       "Cada semana hacen el mismo examen las que tienen quien les enseñe. Si parte de otro modelo, tiene que ganar dos semanas seguidas.",
       "Las preguntas son nuevas y las mismas para todas. Salen de un número público que nadie conoce antes.",
-      "Examinan tres ordenadores, por sorteo, de los que enseñan a la que contesta. Vale la nota del medio.",
+      "Examinan tres ordenadores, por sorteo, de gente que ya enseñaba a la que contesta. Vale la nota del medio.",
       "Los puntos se cuentan por lo bajo, con el margen de error ya quitado.",
       "Tampoco puede ir claramente peor en lo que no practica ninguna.",
       `El cambio lo firman seis de los nueve puestos y se anuncia ${aviso} antes. Tres pueden pararlo.`,
@@ -825,8 +825,8 @@ export const es = {
     averiaMas: (n: number) => plural(n, "Hay otra más.", `Hay otras ${n}.`),
     averiaVer: "Ver las averías",
     averiaPuesto: (n: number, varios: boolean, sigue: boolean) => `${varios ? `Varios servidores no ${sigue ? "pueden" : "podían"}` : `Un servidor no ${sigue ? "puede" : "podía"}`} hablar con el puesto ${n}.`,
-    averiaNota: (semana: number, a: number, b: number, varios: boolean, sigue: boolean) =>
-      `${varios ? "La" : "Según un servidor, la"} nota de la semana ${semana} ${sigue ? "la tiene que decidir una persona" : "no salió sola"}: ${a === b ? `el puesto ${a} abrió dos carreras` : `los puestos ${a} y ${b} abrieron carrera los dos`}.${sigue ? " Hacen falta seis firmas." : ""}`,
+    averiaCarreras: (semana: number, puestos: string, ultimo: number, vale: number, varios: boolean, sigue: boolean) => // puestos: los demás, o nada si las abrió todas el mismo
+      `${varios ? "En" : "Según un servidor, en"} la semana ${semana} ${sigue ? "hay" : "hubo"} más de una carrera con trabajo: ${puestos === "" ? `las abrió todas el puesto ${vale}` : `las abrieron los puestos ${puestos} y ${ultimo}. Solo vale una: la del puesto ${vale}`}.${sigue ? " Si no es la buena, tres puestos pueden vetar su nota y seis firmar la de otra." : ""}`,
     averiaOtra: (varios: boolean, sigue: boolean) => (varios ? `Varios servidores ${sigue ? "avisan" : "avisaron"} de una avería.` : `Un servidor ${sigue ? "avisa" : "avisó"} de una avería.`),
     // La red, dibujada.
     enDirecto: "En directo",
@@ -1032,6 +1032,7 @@ export const es = {
       "Cada mejora se paga una sola vez. Si un examen no demuestra una mejora nueva, de la parte de enseñar solo se crea la cuarta parte.",
       "La IA con la que se empieza ya lleva lo que le enseñamos nosotros. Por eso, las primeras semanas la mejora puede ser pequeña o cero.",
       "Si en una semana enseñan menos de tres carteras, esa semana no se paga por enseñar.",
+      "Cada semana se paga un solo entrenamiento de la IA. Casi siempre hay uno. Si hay dos, un sorteo público dice cuál vale, y lo hecho en el otro no se paga.",
     ],
     ritmo: "La creación de monedas empieza al 10\u00a0% de su ritmo normal. Sube un poco en cada una de las 52 primeras semanas.",
     empresaTitulo: "Monedas de la empresa",

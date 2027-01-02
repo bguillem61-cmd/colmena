@@ -156,7 +156,7 @@ def probar(x, dia: int, cobro: bool) -> int:
 def lo_pagado(t: list[str]) -> tuple:
     """De las cuentas de una semana: en qué carrera se enseñó, cuántos enseñaron, cuántos de ellos cobraron, la mejora medida y la aspirante que cobra. Enseñar no es cobrar: de una semana sin nota aprobada quedan
     apuntados los que enseñaron, y no se les paga."""
-    z = next((y for y in t if y.startswith("n ")), "n - - - 0 0 0").split()
+    z = next((y for y in t if y.startswith("n ")), "n - - - 0 0 0 -").split()
     ensenan, cobran = {y.split()[1] for y in t if y.startswith("e ")}, {y.split()[1] for y in t if y.startswith("p ") and int(y.split()[3]) > 0}
     return z[1][:8], len(ensenan), len(ensenan & cobran), z[4], next((y[:14] for y in t if y.startswith("a ")), "")
 

@@ -81,7 +81,7 @@ Cada uno, **también los suplentes**, con el servidor del paso 2 encendido:
 sudo ./red silla aceptar --nacimiento nacimiento.json --datos /var/lib/red
 ```
 
-- [ ] Al menos tres de los nueve servidores tienen 4 GB de memoria, 100 GB libres y el puerto 8080 abierto. Son los que abren las carreras en las que se enseña a la IA: si no puede ninguno, no sale ninguna.
+- [ ] Al menos tres de los nueve servidores, y mejor los nueve, tienen 4 GB de memoria, 100 GB libres y el puerto 8080 abierto. Son los que abren las carreras en las que se enseña a la IA: si no puede ninguno, no sale ninguna. Y de las que abre cada uno sale quién examina: con tres, a uno que haga trampas le toca una semana de cada tres; con nueve, una de cada nueve.
 
 Después, quien lanza **apaga su servidor del ensayo** y no toca nada en tres días. Para entonces, siete de los puestos del ensayo ya son de gente de fuera: se dan cuando se cierra la lista de quién ha trabajado, y no antes (ENSAYO-PUBLICO.md, paso 8).
 

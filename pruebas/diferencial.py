@@ -4,6 +4,7 @@
   diferencial.py [cuántas] [primera semilla]
   diferencial.py carreras [cuántas] [primera semilla]     lo que enseñó cada cuenta, contado desde los registros de carreras inventadas
   diferencial.py seguidas [redes] [primera semilla] [semanas]     muchas semanas seguidas de una red: quién enseñaba ya sale de las cuentas de las de antes
+  diferencial.py turnos [cuántas] [primera semilla]     semanas con varias carreras: de qué semana es cada una, y cuál vale si no hay nota
 """
 import contextlib, functools, io, json, pathlib, re, shutil, subprocess, sys, tempfile, urllib.error
 
@@ -106,7 +107,7 @@ def seguidas(redes, base, cuantas):
         estaba |= {c: e for c in en["unidades"]}
         cobran, por_ella = cobran + ("\na " in k["resumen"]), por_ella + ("\na " in k["resumen"] and "\ne " not in k["resumen"])
         sin_nadie, sin_pagar = sin_nadie + (not en["unidades"]), sin_pagar + (not k["pagada"])
-        sin_nota += bool(k["pagada"] and en["unidades"] and not en["nota"] and not re.search(r"(?m)^n .* 0$", k["resumen"]))
+        sin_nota += bool(k["pagada"] and en["unidades"] and not en["nota"] and not re.search(r"(?m)^n .* 0 [1-9-]$", k["resumen"]))
         if k["pagada"]:
             raices[e] = k["raiz"]
             if not k["perdida"]:
@@ -118,14 +119,49 @@ def seguidas(redes, base, cuantas):
     sys.exit(1 if mal else 0)
 
 
+def turnos(n, base):
+    """De cada semana con varias carreras, el mismo orden de los puestos, las mismas carreras de esa semana y en el mismo orden."""
+    sys.path.insert(0, str(RAIZ / "mejora"))
+    from premios import semana as s
+    p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base), "turnos"], cwd=RAIZ, stdout=subprocess.PIPE)
+    mal, cuantas, cortas, del_mismo, ajenas, tomadas, se_fue = 0, {}, 0, 0, 0, 0, 0
+    for l in p.stdout:
+        k = json.loads(l)
+        red, e, dia = k["red"], k["epoca"], k["red"]["perfil"]["dia"]
+        desde = 1000 * (red["contratos"]["genesis"] + 7 * dia * e)
+        hasta, sitios = desde + 7000 * dia, s.orden_de_la_semana(bytes.fromhex(k["azar"]))
+        # De una hora que no cabe en los números del programa dice que no es de ninguna semana; aquí sale una que no llegará nunca.
+        semanas = {c["id"]: w if (w := s.semana_de(red, c["desde"])) is None or w < 2**32 else None for c in k["carreras"]}
+        va = {c["id"]: s.turno({"id": c["id"], "relevo": {"desde": c["desde"]}}, [{"paso": True, "ms": x} for x in c["pasos"]], sitios[c["puesto"]], hasta, dia, c["pocos"], c["fue"])
+              for c in k["carreras"] if semanas[c["id"]] == e and any(desde <= x < hasta for x in c["pasos"])}
+        orden = sorted(va, key=va.get)
+        if (s.ronda_del_orden(red, e), sitios, semanas, orden) != (k["ronda"], k["sitios"], k["semanas"], k["orden"]):
+            mal += 1
+            if mal <= 3:
+                print("DISTINTA", k["red"]["contratos"]["genesis"], e, "\n  programa:", k["sitios"], k["semanas"], k["orden"], "\n  segundo :", sitios, semanas, orden)
+        cuantas[len(orden)] = cuantas.get(len(orden), 0) + 1
+        cortas += len(orden) > 1 and va[orden[0]][0]
+        del_mismo += len(orden) > 1 and len({c["puesto"] for c in k["carreras"] if c["id"] in orden[:2]}) == 1
+        ajenas += sum(w != e for w in semanas.values())
+        tomadas += sum(c["pocos"] > 0 and c["id"] in va for c in k["carreras"])
+        se_fue += len(orden) > 1 and len({(c["puesto"], c["fue"]) for c in k["carreras"] if c["id"] in orden[:2]}) == 2 > len({c["puesto"] for c in k["carreras"] if c["id"] in orden[:2]})
+    if p.wait():
+        sys.exit("el generador ha fallado")
+    print(f"{n - mal} de {n} semanas iguales. Carreras de la semana: {'; '.join(f'{a}: {b}' for a, b in sorted(cuantas.items()))}. Con varias, en {cortas} ninguna duró un DIA y en {del_mismo} las dos primeras son del mismo puesto. "
+          f"Entre dos del mismo, en {se_fue} una era de quien ya no lo tenía. Carreras que tomó otra mesa sin la gente: {tomadas}. Carreras que no eran de esa semana: {ajenas}.")
+    sys.exit(1 if mal else 0)
+
+
 def main():
+    if sys.argv[1:2] == ["turnos"]:
+        return turnos(*(int(x) for x in [*sys.argv[2:4], *["6000", "1"][len(sys.argv) - 2:]]))
     if sys.argv[1:2] == ["seguidas"]:
         return seguidas(*(int(x) for x in [*sys.argv[2:5], *["10", "1", "160"][len(sys.argv) - 2:]]))
     if sys.argv[1:2] == ["carreras"]:
         return carreras(*(int(x) for x in [*sys.argv[2:4], *["200", "1"][len(sys.argv) - 2:]]))
     n, base = int(sys.argv[1]) if len(sys.argv) > 1 else 200, int(sys.argv[2]) if len(sys.argv) > 2 else 1
     p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(n), str(base)], cwd=RAIZ, stdout=subprocess.PIPE)
-    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, dobles, estados, clases, cambios, aulas, ambas, nacen, ellas, ya = 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, {}, {}, {}, 0, 0, 0, 0
+    mal, filas, repasos, ceros, pagan, cambian, ajenos, historias, dobles, estados, clases, cambios, aulas, abren, ambas, nacen, ellas, ya = 0, 0, 0, 0, 0, 0, 0, 0, 0, {}, {}, {}, {}, {}, 0, 0, 0, 0
     for l in p.stdout:
         k = json.loads(l)
         cu = c2.Cuentas(k["red"], k["manifiesto"], k["campana"], k["banco"], lambda ro, a=k["azar"]: bytes.fromhex(a[str(ro)]), [(o["t"], o["s"], o["acuses"]) for o in k["objetos"]],
@@ -140,6 +176,10 @@ def main():
         dobles += any(len(x) > 1 for x in con.values())
         cambian += len(k["sillas"]) - 9
         ajenos += k["no_valen"]
+        if (x := k["ensenanza"]) and (y := x.get("abrio")):
+            silla = cu.silla(y["quien"], y["ms"] // 1000)
+            x["puesto"] = None if silla is None else silla + 1
+            abren[x["puesto"] or "ninguno"] = abren.get(x["puesto"] or "ninguno", 0) + 1
         r = cu.informe(k["epoca"], int(k["presupuesto"]), k["u_anterior"], *({c: int(v) for c, v in k[x].items()} for x in ("cargado", "gastado")), k["historia"] | ({"ref": "h"} if k["historia"]["inicial"] else {}), k["abierta"], k["ensenanza"])
         historias += bool(k["historia"]["puntos"])
         ellas += "\na " in k["resumen"]
@@ -175,7 +215,7 @@ def main():
           f"Recibos: {filas} ({ceros} valen 0): {c2.contar(estados)}. Épocas con repasadores: {historias}; con los del principio de la red: {nacen}. Repasos pagados: {repasos}. Cuentas que pagan: {pagan}. "
           f"Puestos que cambian de manos: {cambian}. Acuses de quien no lo ocupaba a esa hora: {ajenos}. "
           f"Épocas que cobran por lo hecho con un solo modelo: {cambios.get(1, 0)}; con dos: {cambios.get(2, 0)}; con tres o más: {sum(v for x, v in cambios.items() if x > 2)}; "
-          f"con dos trabajos a la vez: {dobles}. Lo de enseñar: {'; '.join(f'{k}: {v}' for k, v in sorted(aulas.items()))}; cuentas que cobran por las dos cosas: {ambas}. Épocas en las que cobra una aspirante: {ellas}; en las que ya se había pagado algo por superar a la IA de la red: {ya}.")
+          f"con dos trabajos a la vez: {dobles}. Lo de enseñar: {'; '.join(f'{k}: {v}' for k, v in sorted(aulas.items()))}; cuentas que cobran por las dos cosas: {ambas}; qué puesto abrió la carrera: {'; '.join(f'{k}: {v}' for k, v in sorted(abren.items(), key=str))}. Épocas en las que cobra una aspirante: {ellas}; en las que ya se había pagado algo por superar a la IA de la red: {ya}.")
     sys.exit(1 if mal else 0)
 
 

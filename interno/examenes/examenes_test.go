@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"colmena/interno/azar"
+	"colmena/interno/libro"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
 
@@ -80,22 +81,65 @@ func firmado(t testing.TB, e Encargo, quien string, b []byte) Firmado {
 	return f
 }
 
-// Los plazos caben en la red definitiva y en una de prueba con días de 48 segundos: se examina, sobra para llamar a otros, y la nota caduca a tiempo de contar.
+// Los plazos caben en la red definitiva y en una de prueba con días de 48 segundos: se examina, sobra para llamar a otros, y la nota caduca a tiempo de contar. A los del relleno, que solo cuentan al final, les da tiempo a contestar antes.
 func TestLosPlazosCaben(t *testing.T) {
 	for _, dia := range []int64{48, 60, 86400} {
 		r := laRed(dia)
 		p, fin := PlazosDe(r, 3), r.Contratos.Genesis+4*7*dia
-		if p.Abre != fin+dia || p.Tope != fin+22*dia || p.Cierra != fin+18*dia {
+		if p.Abre != fin+dia || p.Cuenta != fin+4*dia || p.Tope != fin+22*dia || p.Cierra != fin+18*dia {
 			t.Errorf("con un DIA de %d s: %+v", dia, p)
 		}
-		if p.Tanda < min(420, 9*dia) || p.Abre+p.Tanda >= p.Cierra {
+		if p.Tanda < min(420, 9*dia) || p.Cuenta+p.Tanda >= p.Cierra {
 			t.Errorf("con un DIA de %d s cada tanda tiene %d s", dia, p.Tanda)
 		}
-		if i := azar.Instante(p.Ronda()); i <= p.Abre || i > p.Abre+azar.Periodo {
-			t.Error("la ronda no es la primera de después: ", i-p.Abre)
+		if p.Relleno < p.Cuenta || p.Cierra-p.Relleno > 2*p.Tanda || p.Cierra-p.Relleno < min(4*dia, 600) {
+			t.Errorf("con un DIA de %d s el relleno tiene %d s", dia, p.Cierra-p.Relleno)
 		}
-		if p.Llamados(p.Abre-1) != 0 || p.Llamados(p.Abre) != 3 || p.Llamados(p.Abre+p.Tanda) != 6 || p.Llamados(p.Tope) != 0 {
-			t.Error("no llama a quien toca")
+		if i := azar.Instante(p.Ronda()); i <= p.Cuenta || i > p.Cuenta+azar.Periodo {
+			t.Error("la ronda no es la primera de después de fijarlo todo: ", i-p.Cuenta)
+		}
+	}
+}
+
+// A quién se llama en cada momento. A los tres primeros, cuando ya se ha fijado qué se examina y ha salido el azar; antes, a nadie. Al relleno, todo a la vez, y no antes.
+func TestAQuienSeLlama(t *testing.T) {
+	p, de, ella := PlazosDe(laRed(86400), 3), encargo(), deElla(encargo(), "5")
+	toca := func(e Encargo, conocidas int, ahora int64) (l []int) {
+		for i := -1; i < maxOrden; i++ {
+			if e.Toca(p, conocidas, i, ahora) {
+				l = append(l, i)
+			}
+		}
+		return l
+	}
+	van := func(desde, hasta int) (l []int) {
+		for i := desde; i < hasta; i++ {
+			l = append(l, i)
+		}
+		return l
+	}
+	for _, x := range []struct {
+		que       string
+		e         Encargo
+		conocidas int
+		ahora     int64
+		quiero    []int
+	}{
+		{"antes de fijar qué se examina", de, 18, p.Cuenta - 1, nil},
+		{"al fijarlo", de, 18, p.Cuenta, van(0, 3)},
+		{"acabándose el plazo de los primeros", de, 18, p.Cuenta + p.Tanda - 1, van(0, 3)},
+		{"acabado", de, 18, p.Cuenta + p.Tanda, van(0, 6)},
+		{"un momento antes de llamar al relleno", de, 9, p.Relleno - 1, van(0, 9)},
+		{"y al llamarlo", de, 9, p.Relleno, van(0, 30)},
+		{"cuando ya han tocado los dieciocho", de, 18, p.Relleno, van(0, 30)},
+		{"si se conoce a pocos, todos van por tandas", de, 30, p.Relleno, van(0, 18)},
+		{"cuando ya no hay tiempo", de, 18, p.Tope, nil},
+		{"a una aspirante, de seis en seis", ella, 12, p.Cuenta, van(0, 6)},
+		{"y otros seis", ella, 12, p.Cuenta + p.Tanda, van(0, 12)},
+		{"si un puesto malo dice que no se conoce a nadie, no se llama a nadie antes", de, -5, p.Relleno - 1, nil},
+	} {
+		if l := toca(x.e, x.conocidas, x.ahora); !slices.Equal(l, x.quiero) {
+			t.Errorf("%s toca a %v, y era a %v", x.que, l, x.quiero)
 		}
 	}
 }
@@ -108,8 +152,9 @@ func TestElSorteoVaPorTrabajo(t *testing.T) {
 	for i := range veces {
 		az, e := sha256.Sum256(fmt.Append(nil, "azar", i)), encargo()
 		u := map[common.Address]int64{c("mucho"): 600, c("poco"): 200, c("otro"): 200, c("nada"): 0}
-		o := Orden(az, e, u)
-		if len(o) != 3 || !slices.Equal(o, Orden(az, e, u)) || Lugar(o, c("nada")) != -1 {
+		sorteo := func(u map[common.Address]int64) []common.Address { o, _, _ := Orden(az, e, nil, u); return o }
+		o := sorteo(u)
+		if len(o) != 3 || !slices.Equal(o, sorteo(u)) || Lugar(o, c("nada")) != -1 {
 			t.Fatal("el sorteo no sale igual, o entra quien no ha hecho nada")
 		}
 		if o[0] == c("mucho") {
@@ -120,20 +165,115 @@ func TestElSorteoVaPorTrabajo(t *testing.T) {
 		for j := range 6 {
 			v[c(fmt.Sprint("trozo", j))] = 100
 		}
-		if p := Orden(az, e, v)[0]; p != c("poco") && p != c("otro") {
+		if p := sorteo(v)[0]; p != c("poco") && p != c("otro") {
 			juntas++
 		}
 		u[c("poco")] = 201
 		sin := func(l []common.Address) []common.Address {
 			return slices.DeleteFunc(slices.Clone(l), func(a common.Address) bool { return a == c("poco") })
 		}
-		if !slices.Equal(sin(o), sin(Orden(az, e, u))) {
+		if !slices.Equal(sin(o), sin(sorteo(u))) {
 			t.Fatal("lo de una cuenta baraja a las demás")
 		}
 	}
 	for que, n := range map[string]int{"con seis de cada diez partes del trabajo": primero, "y partido en seis": juntas} {
 		if n < veces*57/100 || n > veces*63/100 {
 			t.Errorf("%s sale primero %d de %d veces", que, n, veces)
+		}
+	}
+}
+
+// Trampa: la semana que le toca abrir la carrera, un puesto apunta a cuentas suyas doscientas veces lo que hacen los demás. Antes le tocaba a él examinar lo que había hecho él, y se ponía la nota que quería. Ahora se llama primero a la gente
+// conocida, y lo que se hinche esa semana no cambia nada.
+func TestQuienAbreLaCarreraNoSeExamina(t *testing.T) {
+	c := func(s string) common.Address { return common.HexToAddress(cuenta(s)) }
+	conocida, semana := map[common.Address]int64{}, map[common.Address]int64{}
+	for i := range 20 {
+		conocida[c(fmt.Sprint("de siempre ", i))], semana[c(fmt.Sprint("de siempre ", i))] = 1000, 50
+	}
+	suyas := map[common.Address]bool{}
+	for i := range 4 {
+		k := c(fmt.Sprint("suya ", i))
+		suyas[k], semana[k] = true, 1<<40
+	}
+	filas := deTodos(conocida, map[common.Address]int64{}) // y las tiene conocidas: en la última semana de su puesto hizo lo mismo
+	for k := range suyas {
+		filas[8].Hizo[k] = 1 << 40
+	}
+	e, dos, antes := encargo(), 0, 0
+	for i := range 4000 {
+		az := sha256.Sum256(fmt.Append(nil, "azar", i))
+		cuantas := func(l []common.Address) (n int) {
+			for _, k := range l[:PorTanda] {
+				if suyas[k] {
+					n++
+				}
+			}
+			return n
+		}
+		o, n, _ := Orden(az, e, filas, semana)
+		if x, _, _ := Orden(az, e, filas, nil); n != 18 || len(o) != 24 || !slices.Equal(o[:n], x) {
+			t.Fatalf("salen %d, y van por tandas %d: %v", len(o), n, o)
+		}
+		if cuantas(o) >= 2 {
+			dos++
+		}
+		if o, _, _ = Orden(az, e, nil, semana); cuantas(o) >= 2 { // como antes: solo con lo de la semana
+			antes++
+		}
+	}
+	if dos > 0 { // en cada vuelta sale una suya, y las ocho de los demás
+		t.Errorf("dos de los tres primeros son suyos %d veces de 4.000", dos)
+	}
+	if antes != 4000 {
+		t.Errorf("la prueba no prueba nada: con lo de la semana solo, lo eran %d veces", antes)
+	}
+}
+
+// Detrás de la gente conocida va el relleno: los demás que enseñaron esa semana, también los conocidos a los que no se ha llegado. Por muchos conocidos que haya, siempre queda sitio para él. Si se conoce a menos de los que hacen falta para que
+// haya nota, van todos por tandas.
+func TestDetrasDeLosConocidosVaElRelleno(t *testing.T) {
+	c := func(s string) common.Address { return common.HexToAddress(cuenta(s)) }
+	gente := func(nombre string, cuantas int) map[common.Address]int64 {
+		l := map[common.Address]int64{}
+		for i := range cuantas {
+			l[c(fmt.Sprint(nombre, i))] = 1
+		}
+		return l
+	}
+	nueva, az, ella := gente("nueva ", 40), sha256.Sum256([]byte("azar")), deElla(encargo(), "5")
+	for _, x := range []struct {
+		que                 string
+		e                   Encargo
+		conocida, semana    map[common.Address]int64
+		sorteados, portanda int
+	}{
+		{"cien conocidos, y ninguno ha venido", encargo(), gente("se fue ", 100), nueva, 30, 18},
+		{"cien conocidos, y no enseña nadie", encargo(), gente("se fue ", 100), nil, 18, 18},
+		{"cuarenta conocidos, que son los que enseñan", encargo(), nueva, nueva, 30, 18},
+		{"dos conocidos", encargo(), gente("se fue ", 2), nueva, 30, 2},
+		{"uno, que no basta para que haya nota", encargo(), gente("se fue ", 1), nueva, 30, 30},
+		{"ninguno", encargo(), nil, gente("nueva ", 4), 4, 4},
+		{"nadie de nadie", encargo(), nil, nil, 0, 0},
+		{"una aspirante, con cien", ella, gente("se fue ", 100), nueva, 18, 12},
+		{"con tres", ella, gente("se fue ", 3), nueva, 18, 3},
+		{"con dos, que a ella no le bastan", ella, gente("se fue ", 2), nueva, 12, 12},
+		{"y con ninguno", ella, nil, nueva, 12, 12},
+	} {
+		if x.conocida != nil {
+			x.conocida[c("cero")] = 0
+		}
+		o, n, _ := Orden(az, x.e, juntos(x.conocida), x.semana)
+		vistas := map[common.Address]bool{}
+		for i, y := range o {
+			es := x.conocida[y] > 0
+			if vistas[y] || !es && x.semana[y] == 0 || i < min(len(x.conocida)-1, n) && !es {
+				t.Errorf("%s: en el lugar %d sale %v", x.que, i, y)
+			}
+			vistas[y] = true
+		}
+		if len(o) != x.sorteados || n != x.portanda {
+			t.Errorf("%s: salen %d y van por tandas %d, y eran %d y %d", x.que, len(o), n, x.sorteados, x.portanda)
 		}
 	}
 }
@@ -221,13 +361,13 @@ type aula struct {
 func nuevaAula(t *testing.T, cuantos int) *aula {
 	r := laRed(600)
 	x := &aula{Guarda: NuevaGuarda(t.TempDir(), r, slog.New(slog.DiscardHandler)), e: encargo(), p: PlazosDe(r, 3)}
-	x.e.Ronda, x.ahora = x.p.Ronda(), x.p.Abre+10
+	x.e.Ronda, x.ahora = x.p.Ronda(), x.p.Cuenta+10
 	u, por := map[common.Address]int64{}, map[string]string{}
 	for i := range cuantos {
 		n := fmt.Sprint("equipo", i)
 		u[common.HexToAddress(cuenta(n))], por[cuenta(n)] = int64(100+i), n
 	}
-	ok(t, x.Poner(x.e, sha256.Sum256([]byte("azar")), u))
+	ok(t, x.Poner(x.e, sha256.Sum256([]byte("azar")), nil, u))
 	s, _ := x.De(3)
 	for _, c := range s.Orden {
 		x.orden = append(x.orden, por[c])
@@ -270,9 +410,9 @@ func TestSoloEntranLosQueTocan(t *testing.T) {
 	if c := codigo(Entregar(t.Context(), http.DefaultClient, x.url, 3, f, Comprimir([]byte("otra cosa")))); c != "examen" {
 		t.Error("con otro contenido dice ", c)
 	}
-	x.ahora = x.p.Abre + x.p.Tanda
-	if c := codigo(x.entrega(t, x.orden[5], "ahora sí")); c != "<nil>" {
-		t.Error("pasado el plazo de los primeros, al sexto le dice ", c)
+	x.ahora = x.p.Cuenta + x.p.Tanda
+	if c := codigo(x.entrega(t, x.orden[8], "ahora sí")); c != "<nil>" {
+		t.Error("pasado el plazo de los primeros, al que antes no le tocaba le dice ", c)
 	}
 	x.ahora = x.p.Tope
 	if c := codigo(x.entrega(t, x.orden[2], "tarde")); c != "turno" {
@@ -284,7 +424,42 @@ func TestSoloEntranLosQueTocan(t *testing.T) {
 	}
 }
 
-// Lo que ha contestado cada uno no se enseña mientras los primeros no hayan acabado: si no, se copiaría.
+// A los de detrás de la gente conocida no se les coge nada hasta que se los llama, aunque por el número de lugar les faltara poco. Y lo que enseña el puesto dice cuántos van delante, y cuándo se llama a los demás.
+func TestElRellenoNoEntraAntes(t *testing.T) {
+	x := nuevaAula(t, 8)
+	semana, conocida, de := map[common.Address]int64{}, map[common.Address]int64{}, map[string]string{}
+	for i := range 8 {
+		n := fmt.Sprint("equipo", i)
+		semana[common.HexToAddress(cuenta(n))], de[cuenta(n)] = 100, n
+		if i < 4 {
+			conocida[common.HexToAddress(cuenta(n))] = 100
+		}
+	}
+	x.e.Apunte = strings.Repeat("8", 64) // otra que la que ya tiene puesta el aula, en la que no se conoce a nadie
+	ok(t, x.Poner(x.e, sha256.Sum256([]byte("azar")), juntos(conocida), semana))
+	s, _ := x.De(3)
+	da := func(lugar int, ahora int64) string {
+		x.ahora = ahora
+		return codigo(x.entrega(t, de[s.Orden[lugar]], "lo mío"))
+	}
+	for _, y := range []struct {
+		lugar int
+		ahora int64
+		dice  string
+	}{{3, x.p.Cuenta, "<nil>"}, {4, x.p.Cuenta, "turno"}, {4, x.p.Relleno - 1, "turno"}, {7, x.p.Relleno, "<nil>"}, {4, x.p.Cierra, "<nil>"}, {5, x.p.Tope, "turno"}} {
+		if d := da(y.lugar, y.ahora); d != y.dice {
+			t.Errorf("al del lugar %d, a los %d s de fijarse, le dice %q y era %q", y.lugar, y.ahora-x.p.Cuenta, d, y.dice)
+		}
+	}
+	x.ahora = x.p.Cuenta
+	l, err := Ver(t.Context(), http.DefaultClient, x.url)
+	ok(t, err)
+	if e := l.Examenes[0]; e.Conocidas != 4 || len(e.Orden) != 8 || (Plazos{e.Abre, e.Cuenta, e.Tanda, e.Relleno, e.Cierra, e.Tope}) != x.p {
+		t.Errorf("enseña %+v", e)
+	}
+}
+
+// Lo que ha contestado cada uno no se enseña mientras los primeros no hayan acabado, y se haya visto que lo suyo vale: si no, se copiaría.
 func TestNoSeEnsenanHastaQueAcabanLosPrimeros(t *testing.T) {
 	x := nuevaAula(t, 6)
 	ok(t, x.entrega(t, x.orden[0], "lo mío"))
@@ -307,84 +482,314 @@ func TestNoSeEnsenanHastaQueAcabanLosPrimeros(t *testing.T) {
 	}
 	ok(t, x.entrega(t, x.orden[1], "lo mío"))
 	ok(t, x.entrega(t, x.orden[2], "lo mío"))
+	if v := ver(); v != "cerrado" {
+		t.Error("sin haberlos corregido enseña ", v)
+	}
+	ok(t, x.Corregir(t.Context(), func(_ context.Context, _ [32]byte, l [][]byte) ([]Corregido, error) {
+		return make([]Corregido, len(l)), nil
+	}))
 	if v := ver(); !strings.Contains(v, "lo mío") {
 		t.Error("cuando han acabado los tres sigue sin enseñarlo: ", v)
 	}
 }
 
-// Qué exámenes entran en la nota: los tres primeros en cuanto están; pasado su plazo, los tres mejor puestos; y al final, dos. Uno que no vale no cuenta.
-func TestCuandoSeCierra(t *testing.T) {
-	x := nuevaAula(t, 12)
-	vale := map[string]bool{}
-	corrige := func(_ context.Context, _ [32]byte, l [][]byte) (r []Corregido, _ error) {
-		for _, b := range l {
-			c := Corregido{Mejora: 7}
-			if strings.Contains(string(b), "basura") {
-				c.NoVale = "está mal escrito"
-			}
-			r = append(r, c)
+// Y cuándo acaban: si solo se conoce a dos, con los dos, y lo que conteste el relleno no cuenta para eso. Si falta alguno, cuando se acaba su plazo.
+func TestCuandoSeEnsenan(t *testing.T) {
+	p := PlazosDe(laRed(48), 3) // con días cortos, al relleno se le llama mientras contestan los primeros
+	for _, x := range []struct {
+		que       string
+		conocidas int
+		contestan []int
+		ahora     int64
+		si        bool
+	}{
+		{"de una aspirante, los tres primeros", 12, []int{0, 1, 2}, p.Cuenta + 1, true},
+		{"de una aspirante, al acabar la primera tanda", 12, []int{0, 2, 3}, p.Cuenta + p.Tanda, false},
+		{"de una aspirante, antes de que acabe la segunda", 12, []int{0, 2, 3, 7}, p.Cuenta + 2*p.Tanda - 1, false},
+		{"de una aspirante, y al acabar", 12, []int{0, 2, 3, 7}, p.Cuenta + 2*p.Tanda, true},
+		{"los tres primeros", 18, []int{0, 1, 2}, p.Cuenta + 1, true},
+		{"dos de ellos y otro", 18, []int{0, 2, 3}, p.Cuenta + p.Tanda/2, false},
+		{"un momento antes de que acabe su plazo", 18, []int{0, 2, 3}, p.Cuenta + p.Tanda - 1, false},
+		{"y al acabar", 18, []int{0, 2, 3}, p.Cuenta + p.Tanda, true},
+		{"los dos únicos conocidos", 2, []int{1, 0}, p.Cuenta + 1, true},
+		{"uno de ellos y uno del relleno", 2, []int{0, 2}, p.Relleno + 1, false},
+	} {
+		s := Semana{Encargo: encargo(), Conocidas: x.conocidas}
+		if strings.HasPrefix(x.que, "de una aspirante") {
+			s.Encargo.Aspirante = strings.Repeat("5", 64)
 		}
-		return r, nil
+		for i := range 30 {
+			s.Orden = append(s.Orden, fmt.Sprint("la ", i))
+		}
+		for _, i := range x.contestan {
+			s.Tengo = append(s.Tengo, &Recibido{Firmado: Firmado{Cuenta: s.Orden[i]}, Nota: &Corregido{}})
+		}
+		if s.Abiertos(p, x.ahora) != x.si {
+			t.Errorf("%s: se enseñan, %v", x.que, !x.si)
+		}
+		if len(s.Tengo) > 0 && x.ahora < p.Cuenta+p.Tanda { // trampa: mandar uno que no vale, para ver los de los demás y contestar después
+			s.Tengo[0].Nota = &Corregido{NoVale: "está mal escrito"}
+			if s.Abiertos(p, x.ahora) {
+				t.Errorf("%s, y uno no vale: se enseñan", x.que)
+			}
+		}
 	}
-	pon := func(i int, dice string) {
-		x.ahora = max(x.ahora, x.p.Abre+int64(i/3)*x.p.Tanda)
-		ok(t, x.entrega(t, x.orden[i], dice))
-		ok(t, x.Corregir(t.Context(), corrige))
-		vale[x.orden[i]] = dice != "basura"
-	}
-	entran := func(ahora int64) (l []int) {
-		s, _ := x.De(3)
-		for _, r := range s.Cierre(x.p, ahora) {
+}
+
+// Qué exámenes entran en la nota, y desde cuándo. Los lugares del sorteo se cuentan desde 0: los primeros, los de gente conocida, van por tandas; detrás, el relleno.
+func TestCuandoSeCierra(t *testing.T) {
+	p, dos := PlazosDe(laRed(unDia), 3), deElla(encargo(), "5")
+	una, otra := p.Cuenta+p.Tanda, p.Cuenta+2*p.Tanda // cuándo acaban la primera tanda y la segunda
+	for _, x := range []struct {
+		que                  string
+		e                    Encargo
+		sorteados, conocidas int
+		contestan            []int
+		ahora                int64
+		entran               []int
+	}{
+		{"los tres primeros, sin esperar más", encargo(), 30, 18, []int{2, 0, 1}, p.Cuenta + 30, []int{0, 1, 2}},
+		{"faltando uno de los tres", encargo(), 30, 18, []int{0, 2}, p.Cuenta + 30, nil},
+		{"y uno de la tanda siguiente que se da prisa", encargo(), 30, 18, []int{0, 2, 3}, una - 1, nil},
+		{"ni cuando acaba el plazo de los tres primeros: a él no le ha tocado todavía", encargo(), 30, 18, []int{0, 2, 3}, una, nil},
+		{"hasta que acaba el suyo", encargo(), 30, 18, []int{0, 2, 3}, otra, []int{0, 2, 3}},
+		{"los tres mejor puestos", encargo(), 30, 18, []int{5, 0, 4, 2}, otra, []int{0, 2, 4}},
+		{"uno de los primeros que llega tarde todavía entra", encargo(), 30, 18, []int{0, 2, 3, 1}, una + 1, []int{0, 1, 2}},
+		{"dos no bastan antes de tiempo", encargo(), 30, 18, []int{0, 17}, p.Cierra - 1, nil},
+		{"al final, sí", encargo(), 30, 18, []int{0, 17}, p.Cierra, []int{0, 17}},
+		{"y el relleno no entra con ellos", encargo(), 30, 18, []int{0, 17, 18, 19}, p.Cierra, []int{0, 17}},
+		{"con uno solo de gente conocida, nada hasta el final", encargo(), 30, 18, []int{4, 18, 19, 20}, p.Cierra - 1, nil},
+		{"y entonces entra uno del relleno, detrás de él, y vale el menor: con dos, le convendría callar a quien los tiene suyos", encargo(), 30, 18, []int{20, 19, 4, 18}, p.Cierra, []int{4, 18}},
+		{"con uno y nadie del relleno no hay nota", encargo(), 30, 18, []int{4}, p.Tope - 1, nil},
+		{"con ninguno, los tres mejor puestos del relleno", encargo(), 30, 18, []int{29, 21, 20, 18}, p.Cierra, []int{18, 20, 21}},
+		{"o dos", encargo(), 30, 18, []int{29, 21}, p.Cierra, []int{21, 29}},
+		{"con uno solo de todos no hay nota", encargo(), 30, 18, []int{18}, p.Tope - 1, nil},
+		{"si solo se conoce a dos, los dos", encargo(), 30, 2, []int{0, 1}, p.Cuenta + 30, []int{0, 1}},
+		{"si falta uno de los dos se le espera hasta el final", encargo(), 30, 2, []int{0, 2, 3}, p.Cierra - 1, nil},
+		{"y entonces entra uno del relleno", encargo(), 30, 2, []int{0, 2, 3}, p.Cierra, []int{0, 2}},
+		{"si van todos por tandas, igual", encargo(), 12, 12, []int{0, 2, 5}, otra, []int{0, 2, 5}},
+		{"si solo enseñan dos, los dos", encargo(), 2, 2, []int{0, 1}, p.Cuenta + 30, []int{0, 1}},
+		{"con uno de dos", encargo(), 2, 2, []int{0}, p.Tope - 1, nil},
+		{"si solo enseña uno", encargo(), 1, 1, []int{0}, p.Tope - 1, nil},
+		{"a una aspirante se la llama de seis en seis", dos, 18, 12, []int{0, 4, 5}, una, []int{0, 4, 5}},
+		{"y el séptimo tampoco se adelanta", dos, 18, 12, []int{0, 4, 6}, una, nil},
+		{"dos no le bastan nunca", dos, 18, 12, []int{0, 11}, p.Tope - 1, nil},
+		{"con uno del relleno, al final", dos, 18, 12, []int{0, 11, 12}, p.Cierra - 1, nil},
+		{"con uno del relleno", dos, 18, 12, []int{0, 11, 13, 12}, p.Cierra, []int{0, 11, 12}},
+		{"con dos del relleno, no", dos, 18, 12, []int{0, 12, 13, 14}, p.Tope - 1, nil},
+		{"si hay tres de gente conocida, ninguno del relleno", dos, 18, 12, []int{0, 1, 7, 12}, p.Cierra, []int{0, 1, 7}},
+		{"si van todas por tandas", dos, 12, 12, []int{0, 7, 11}, otra, []int{0, 7, 11}},
+	} {
+		s := Semana{Encargo: x.e, Conocidas: x.conocidas}
+		for i := range x.sorteados {
+			s.Orden = append(s.Orden, fmt.Sprint("la ", i))
+		}
+		for _, i := range x.contestan {
+			s.Tengo = append(s.Tengo, &Recibido{Firmado: Firmado{Cuenta: s.Orden[i]}, Nota: &Corregido{}})
+		}
+		var l []int
+		for _, r := range s.Cierre(p, x.ahora) {
 			l = append(l, s.Lugar(r.Cuenta))
 		}
-		return l
-	}
-	es := func(que string, ahora int64, quiero ...int) {
-		t.Helper()
-		if l := entran(ahora); !slices.Equal(l, quiero) {
-			t.Errorf("%s: entran %v y tocaban %v", que, l, quiero)
+		if !slices.Equal(l, x.entran) {
+			t.Errorf("%s: entran %v y tocaban %v", x.que, l, x.entran)
+		}
+		s.Tengo = append(s.Tengo, &Recibido{Firmado: Firmado{Cuenta: "la 1"}, Nota: &Corregido{NoVale: "está mal escrito"}}, &Recibido{Firmado: Firmado{Cuenta: "la 2"}}, &Recibido{Firmado: Firmado{Cuenta: "otra"}, Nota: &Corregido{}})
+		if n := len(s.Cierre(p, x.ahora)); n != len(x.entran) {
+			t.Errorf("%s: cuenta uno que no vale, uno sin corregir o uno que no ha salido en el sorteo: entran %d", x.que, n)
 		}
 	}
-	pon(0, "bien")
-	pon(2, "bien")
-	es("faltando uno de los tres", x.p.Abre+20)
-	es("y pasado su plazo, con dos", x.p.Abre+x.p.Tanda)
-	pon(1, "basura")
-	es("con uno que no vale", x.p.Abre+x.p.Tanda)
-	es("al final bastan dos", x.p.Cierra, 0, 2)
-	pon(5, "bien")
-	es("pasado el plazo, los tres que hay", x.p.Abre+x.p.Tanda, 0, 2, 5)
-	es("antes de su plazo no se cierra sin los primeros", x.p.Abre+x.p.Tanda-1)
-	pon(4, "bien")
-	es("los tres mejor puestos", x.p.Abre+x.p.Tanda, 0, 2, 4)
+}
 
-	y := nuevaAula(t, 12)
-	x = y
-	for i := range 3 {
-		pon(i, "bien")
+// De cada puesto entra uno en la nota, el mejor puesto en el sorteo. Aquí salen de nueve, uno por vuelta: el del lugar 9 es del mismo que el del 0, el del 10 que el del 1, y así.
+func TestDeCadaPuestoEntraUnoEnLaNota(t *testing.T) {
+	p, dos := PlazosDe(laRed(unDia), 3), deElla(encargo(), "5")
+	for _, x := range []struct {
+		que       string
+		e         Encargo
+		conocidas int
+		contestan []int
+		ahora     int64
+		entran    []int
+	}{
+		{"los tres primeros, como siempre", encargo(), 18, []int{0, 1, 2}, p.Cuenta + 30, []int{0, 1, 2}},
+		{"dos del mismo puesto y uno de otro no son tres, aunque a los tres se les haya acabado el plazo", encargo(), 18, []int{0, 4, 9}, p.Cierra - 1, nil},
+		{"y al final entran dos", encargo(), 18, []int{0, 4, 9}, p.Cierra, []int{0, 4}},
+		{"si el primero del puesto no contesta, el segundo sí entra", encargo(), 18, []int{1, 2, 9}, p.Cierra - 1, []int{1, 2, 9}},
+		{"solo han contestado los dos del mismo: entra uno del relleno, detrás del primero", encargo(), 18, []int{0, 9, 18, 20}, p.Cierra, []int{0, 18}},
+		{"y sin relleno no hay nota", encargo(), 18, []int{0, 9}, p.Tope - 1, nil},
+		{"a una aspirante le hacen falta tres puestos", dos, 12, []int{0, 1, 9, 10}, p.Cierra, nil},
+		{"o dos, y uno del relleno", dos, 12, []int{0, 1, 9, 12}, p.Cierra, []int{0, 1, 12}},
+	} {
+		s := Semana{Encargo: x.e, Conocidas: x.conocidas}
+		for i := range 30 {
+			if s.Orden = append(s.Orden, fmt.Sprint("la ", i)); i < x.conocidas {
+				s.De = append(s.De, fmt.Sprint("puesto ", 1+i%9))
+			}
+		}
+		for _, i := range x.contestan {
+			s.Tengo = append(s.Tengo, &Recibido{Firmado: Firmado{Cuenta: s.Orden[i]}, Nota: &Corregido{}})
+		}
+		var l []int
+		for _, r := range s.Cierre(p, x.ahora) {
+			l = append(l, s.Lugar(r.Cuenta))
+		}
+		if !slices.Equal(l, x.entran) {
+			t.Errorf("%s: entran %v y tocaban %v", x.que, l, x.entran)
+		}
 	}
-	es("los tres primeros, sin esperar más", x.p.Abre+30, 0, 1, 2)
+	// De qué puesto viene cada una lo dice el sorteo, y solo si vienen de tres o más: con menos no habría nunca tres exámenes.
+	az := sha256.Sum256([]byte("azar"))
+	for puestos, quiero := range map[int]int{1: 0, 2: 0, 3: 18, 9: 18} {
+		var l []libro.DePuesto
+		for i := range puestos {
+			l = append(l, laDe(1+i, 30, 7))
+		}
+		orden, n, de := Orden(az, encargo(), l, nil)
+		if n != 18 || len(de) != quiero {
+			t.Errorf("con %d puestos salen %d, y se dice de qué puesto son %d", puestos, n, len(de))
+		}
+		for i := range de {
+			if k := slices.IndexFunc(l, func(y libro.DePuesto) bool { return nombreDe(y) == de[i] }); k < 0 || l[k].Hizo[orden[i]] == 0 {
+				t.Errorf("la del lugar %d no es de la fila «%s»", i, de[i])
+			}
+		}
+	}
+	if _, _, de := Orden(az, deElla(encargo(), "5"), []libro.DePuesto{laDe(1, 1, 7), laDe(2, 1, 7)}, laDe(5, 20, 7).Hizo); de != nil {
+		t.Errorf("si se conoce a menos de los que hacen falta van todos igual, y dice %v", de)
+	}
+}
 
-	x = nuevaAula(t, 2) // si solo enseñan dos, los dos
-	pon(0, "bien")
-	es("con uno de dos", x.p.Cierra)
-	pon(1, "bien")
-	es("con los dos", x.p.Abre+30, 0, 1)
-	x = nuevaAula(t, 1)
-	pon(0, "bien")
-	es("con uno solo no hay nota", x.p.Tope-1)
+// Cuántos faltan para que haya nota se dice cuando ya se ha esperado a los primeros. Del relleno cuentan los que pueden entrar: a una aspirante, uno; a la IA de la red, tres si no ha contestado nadie de gente conocida, uno si ha contestado uno, y ninguno si han contestado dos.
+func TestCuantosFaltan(t *testing.T) {
+	p := PlazosDe(laRed(unDia), 3)
+	for _, x := range []struct {
+		e           Encargo
+		contestan   []int
+		hay, faltan int
+	}{{encargo(), nil, 0, 2}, {encargo(), []int{5}, 1, 1}, {encargo(), []int{5, 18, 19}, 2, 0}, {encargo(), []int{5, 6, 18, 19}, 2, 0}, {encargo(), []int{18, 19}, 2, 0}, {encargo(), []int{18, 19, 20, 21}, 3, 0}, {deElla(encargo(), "5"), []int{5}, 1, 2}, {deElla(encargo(), "5"), []int{5, 12, 13, 14}, 2, 1}, {deElla(encargo(), "5"), []int{12, 13, 14}, 1, 2}, {deElla(encargo(), "5"), []int{3, 5, 12}, 3, 0}} {
+		s := Semana{Encargo: x.e, Conocidas: 18}
+		if x.e.Aspirante != "" {
+			s.Conocidas = 12
+		}
+		for i := range 30 {
+			s.Orden = append(s.Orden, fmt.Sprint("la ", i))
+		}
+		for _, i := range x.contestan {
+			s.Tengo = append(s.Tengo, &Recibido{Firmado: Firmado{Cuenta: s.Orden[i]}, Nota: &Corregido{}})
+		}
+		if a, b := s.Hay(), s.Faltan(p, p.Cuenta+p.Tanda); a != x.hay || b != x.faltan || s.Faltan(p, p.Cuenta+p.Tanda-1) != 0 {
+			t.Errorf("aspirante %v, con %v: hay %d y faltan %d, y eran %d y %d", x.e.Aspirante != "", x.contestan, a, b, x.hay, x.faltan)
+		}
+	}
+}
+
+// A quien ya no puede entrar en la nota no se le llama: al relleno, si han contestado dos de gente conocida, y a la segunda de un puesto, si ha contestado la primera. A la primera sí, aunque haya contestado la segunda: va antes. Lo que no vale no cuenta.
+func TestAQuienSobraNoSeLeLlama(t *testing.T) {
+	relleno := []int{18, 19, 20}
+	for _, x := range []struct {
+		que       string
+		e         Encargo
+		contestan []int
+		noVale    int
+		sobran    []int
+	}{
+		{"nadie", encargo(), nil, -1, nil},
+		{"la primera del puesto 1", encargo(), []int{0}, -1, []int{9}},
+		{"la segunda", encargo(), []int{9}, -1, nil},
+		{"las dos", encargo(), []int{0, 9}, -1, nil},
+		{"la primera, y no vale", encargo(), []int{0}, 0, nil},
+		{"dos de dos puestos", encargo(), []int{0, 2}, -1, append([]int{9, 11}, relleno...)},
+		{"y otra del relleno, que ya ha contestado", encargo(), []int{0, 2, 19}, -1, []int{9, 11, 18, 20}},
+		{"dos del mismo puesto: cuenta una", encargo(), []int{0, 9, 19}, -1, nil},
+		{"a una aspirante le hacen falta tres", deElla(encargo(), "5"), []int{0, 2}, -1, []int{9, 11}},
+	} {
+		s := Semana{Encargo: x.e, Conocidas: 18}
+		for i := range 21 {
+			if s.Orden = append(s.Orden, fmt.Sprint("la ", i)); i < 18 {
+				s.De = append(s.De, fmt.Sprint("puesto ", 1+i%9))
+			}
+		}
+		for _, i := range x.contestan {
+			c := &Corregido{}
+			if i == x.noVale {
+				c.NoVale = "está mal escrito"
+			}
+			s.Tengo = append(s.Tengo, &Recibido{Firmado: Firmado{Cuenta: s.Orden[i]}, Nota: c})
+		}
+		var l []int
+		for _, c := range s.Sobran() {
+			l = append(l, s.Lugar(c))
+		}
+		if !slices.Equal(l, x.sobran) {
+			t.Errorf("ha contestado %s: sobran %v, y eran %v", x.que, l, x.sobran)
+		}
+	}
+}
+
+// Una cuenta que da a cada puesto un examen distinto: el que vale quita al que no, y de dos que valen cuenta el que dice que ha mejorado menos, llegue cuando llegue. Uno que no vale no quita a nadie, ni uno que no ha firmado ella.
+func TestDeDosExamenesDeLaMismaCuentaCuentaUno(t *testing.T) {
+	x := nuevaAula(t, 6)
+	quien := x.orden[0]
+	f, b := hecho(t, x.e, quien, "el primero")
+	ok(t, x.Recibir(3, f, Comprimir(b), x.ahora))
+	otro := func(dice string, sale Corregido) bool {
+		t.Helper()
+		f, b := hecho(t, x.e, quien, dice)
+		si, err := x.Cambiar(3, f, b, sale)
+		ok(t, err)
+		s, _ := x.De(3)
+		if c, err := x.Leer(3, f.Cuenta); err != nil || sobre.ID(c) != s.Tengo[0].Sha256 || len(s.Tengo) != 1 {
+			t.Errorf("después de «%s», el que hay guardado no es el que dice", dice)
+		}
+		return si
+	}
+	if distinto, _ := hecho(t, x.e, quien, "otro"); x.Otro(3, distinto) || otro("otro", Corregido{Mejora: 1}) {
+		t.Error("lo cambia antes de saber si vale el que había")
+	}
+	ok(t, x.Corregir(t.Context(), func(context.Context, [32]byte, [][]byte) ([]Corregido, error) {
+		return []Corregido{{NoVale: "no vale"}}, nil
+	}))
+	if distinto, _ := hecho(t, x.e, quien, "otro"); !x.Otro(3, distinto) || x.Otro(3, f) {
+		t.Error("no ve cuál es otro")
+	}
+	for _, y := range []struct {
+		dice   string
+		sale   Corregido
+		cambia bool
+	}{{"tampoco vale", Corregido{NoVale: "nada"}, false}, {"vale", Corregido{Mejora: 700}, true}, {"más alto", Corregido{Mejora: 900}, false}, {"no vale, y es más bajo", Corregido{NoVale: "nada"}, false}, {"más bajo", Corregido{Mejora: 300}, true}, {"vuelve el de antes", Corregido{Mejora: 700}, false}} {
+		if si := otro(y.dice, y.sale); si != y.cambia {
+			t.Errorf("«%s»: lo cambia, %v", y.dice, si)
+		}
+	}
+	f, b = hecho(t, x.e, quien, "de otra")
+	f.Firma = "0x00"
+	if si, _ := x.Cambiar(3, f, b, Corregido{}); si {
+		t.Error("coge uno que no ha firmado esa cuenta")
+	}
+	if s, _ := NuevaGuarda(x.dir, x.red, x.reg).De(3); s.Tengo[0].Nota == nil || s.Tengo[0].Nota.Mejora != 300 {
+		t.Errorf("al volver a abrir tiene %+v", s.Tengo[0])
+	}
+	una, mas := Firmado{Sha256: "1"}, Firmado{Sha256: "2"}
+	if !CuentaAntes(una, mas, Corregido{Mejora: 9, Supera: 1}, Corregido{Mejora: 1, Supera: 9}) || !CuentaAntes(una, mas, Corregido{}, Corregido{}) || CuentaAntes(mas, una, Corregido{}, Corregido{}) {
+		t.Error("no va por lo que supera, después por lo que mejora y después por su nombre")
+	}
 }
 
 func TestLoQueSeExaminaDeCadaSemana(t *testing.T) {
 	x := nuevaAula(t, 4)
 	ok(t, x.entrega(t, x.orden[0], "algo"))
-	ok(t, x.Poner(x.e, [32]byte{9}, nil)) // lo mismo otra vez: no cambia ni el sorteo ni lo que ya ha llegado
+	u := map[common.Address]int64{}
+	for i := range 4 {
+		u[common.HexToAddress(cuenta(fmt.Sprint("equipo", i)))] = int64(100 + i)
+	}
+	ok(t, x.Poner(x.e, sha256.Sum256([]byte("azar")), nil, u)) // lo mismo otra vez: no cambia ni el sorteo ni lo que ya ha llegado
 	if s, _ := x.De(3); s.Encargo != x.e || len(s.Orden) != 4 || len(s.Tengo) != 1 {
 		t.Errorf("al mirar lo mismo otra vez queda %+v", s)
 	}
 	otra := x.e
 	otra.Apunte = strings.Repeat("f", 64)
-	ok(t, x.Poner(otra, [32]byte{1}, map[common.Address]int64{common.HexToAddress(cuenta("ana")): 1}))
+	ok(t, x.Poner(otra, [32]byte{1}, nil, map[common.Address]int64{common.HexToAddress(cuenta("ana")): 1}))
 	if s, _ := x.De(3); s.Encargo != otra || len(s.Orden) != 1 || len(s.Tengo) != 0 {
 		t.Errorf("con otra cosa queda %+v", s)
 	}
@@ -394,10 +799,68 @@ func TestLoQueSeExaminaDeCadaSemana(t *testing.T) {
 	for i := range uint32(6) {
 		e := x.e
 		e.Semana += i
-		ok(t, x.Poner(e, [32]byte{1}, map[common.Address]int64{common.HexToAddress(cuenta("ana")): 1}))
+		ok(t, x.Poner(e, [32]byte{1}, nil, map[common.Address]int64{common.HexToAddress(cuenta("ana")): 1}))
 	}
 	if l := x.Todas(); len(l) != semanasGuardadas || l[0].Encargo.Semana != 8 {
 		t.Error("no olvida las viejas: ", len(l))
+	}
+}
+
+// Un puesto se quedó con otro sorteo, porque cuando miró no sabía a quién se conocía. Al volver a mirarlo lo cambia, aunque se examine lo mismo, y de los exámenes que ya tenía se queda con los de quien sigue en él, corregidos. Antes se quedaba con
+// el malo para siempre, y paraba la nota buena: «a esa cuenta no le tocaba examinar».
+func TestElMismoExamenConOtroSorteo(t *testing.T) {
+	x := nuevaAula(t, 6)
+	az, semana, c := sha256.Sum256([]byte("azar")), map[common.Address]int64{}, func(n string) common.Address { return common.HexToAddress(cuenta(n)) }
+	for i := range 6 {
+		semana[c(fmt.Sprint("equipo", i))] = int64(100 + i)
+	}
+	ok(t, x.Poner(x.e, az, juntos(map[common.Address]int64{c("de la lista"): 7, c("equipo2"): 5}), semana)) // dos conocidas: van delante
+	de := map[string]string{cuenta("de la lista"): "de la lista"}
+	for i := range 6 {
+		de[cuenta(fmt.Sprint("equipo", i))] = fmt.Sprint("equipo", i)
+	}
+	s, _ := x.De(3)
+	if s.Conocidas != 2 || len(s.Orden) != 7 {
+		t.Fatalf("%+v", s)
+	}
+	for _, y := range s.Orden[:2] {
+		ok(t, x.entrega(t, de[y], "lo mío"))
+	}
+	corrige := func(_ context.Context, _ [32]byte, l [][]byte) (r []Corregido, _ error) {
+		return make([]Corregido, len(l)), nil
+	}
+	ok(t, x.Corregir(t.Context(), corrige))
+	historia := juntos(map[common.Address]int64{c("equipo1"): 9, c("equipo2"): 5, c("equipo3"): 9})
+	ok(t, x.Poner(x.e, az, historia, semana))
+	quiero, n, _ := Orden(az, x.e, historia, semana)
+	mira := func(que string, g *Guarda) {
+		t.Helper()
+		s, _ := g.De(3)
+		if s.Conocidas != 3 || n != 3 || len(s.Orden) != len(quiero) || s.Orden[0] != dir(quiero[0]) || s.Lugar(cuenta("de la lista")) != -1 {
+			t.Errorf("%s: el sorteo es %v, de gente conocida %d, y era %v", que, s.Orden, s.Conocidas, quiero)
+		}
+		if len(s.Tengo) != 1 || s.Tengo[0].Cuenta != cuenta("equipo2") || !s.Tengo[0].Vale() {
+			t.Errorf("%s: de los dos exámenes que había queda %+v", que, s.Tengo)
+		}
+		if _, err := g.Leer(3, cuenta("equipo2")); err != nil {
+			t.Errorf("%s: %v", que, err)
+		}
+		if _, err := g.Leer(3, cuenta("de la lista")); err == nil {
+			t.Errorf("%s: guarda el examen de quien ya no está en el sorteo", que)
+		}
+	}
+	mira("al cambiarlo", x.Guarda)
+	mira("al volver a abrir", NuevaGuarda(x.dir, x.red, x.reg))
+	// El mismo sorteo, pero ahora se conoce a menos de los que hacen falta: los mismos, por el mismo orden, y van todos por tandas. También es otra cosa.
+	sola := juntos(map[common.Address]int64{quiero[0]: 1})
+	ok(t, x.Poner(x.e, az, sola, semana))
+	if s, _ := x.De(3); s.Conocidas != len(s.Orden) || len(s.Tengo) != 1 {
+		t.Errorf("si solo se conoce a una: van por tandas %d de %d, y queda %d", s.Conocidas, len(s.Orden), len(s.Tengo))
+	}
+	// Con otro azar son otras preguntas: no vale ninguno de los que había.
+	ok(t, x.Poner(x.e, [32]byte{9}, historia, semana))
+	if s, _ := x.De(3); len(s.Tengo) != 0 {
+		t.Errorf("con otras preguntas queda %+v", s.Tengo)
 	}
 }
 
@@ -564,7 +1027,7 @@ func TestLaFirmaNoSeEnsenaAntesDeTiempo(t *testing.T) {
 	if l := mira(); strings.Contains(l, `"firma":"0x`) || !strings.Contains(l, cuenta(x.orden[0])) {
 		t.Error("con los exámenes cerrados enseña ", l)
 	}
-	x.ahora = x.p.Abre + x.p.Tanda
+	x.ahora = x.p.Cuenta + x.p.Tanda
 	if l := mira(); !strings.Contains(l, `"firma":"0x`) {
 		t.Error("con los exámenes abiertos hace falta la firma, para copiarlos: ", l)
 	}
@@ -591,6 +1054,47 @@ func TestUnoQueNoSePuedeCorregirNoFrenaALosDemas(t *testing.T) {
 	s, _ := x.De(3)
 	if n := len(slices.DeleteFunc(slices.Clone(s.Tengo), func(r *Recibido) bool { return r.Nota == nil })); n != 2 {
 		t.Errorf("tienen nota %d de los 2 buenos", n)
+	}
+}
+
+// Trampa: uno al que le toca manda un examen que hace fallar siempre al programa que corrige. Como va el primero, las notas esperan a saber si vale. A la tercera vez no vale. Si lo que falla es este ordenador, que no consigue corregir nada, eso no lo cuenta.
+func TestUnoQueNoHayManeraDeCorregirAcabaSinValer(t *testing.T) {
+	x := nuevaAula(t, 4)
+	for i, dice := range []string{"malo", "bien"} {
+		ok(t, x.entrega(t, x.orden[i], dice))
+	}
+	roto := true
+	corrige := func(_ context.Context, _ [32]byte, l [][]byte) (r []Corregido, _ error) {
+		for _, b := range l {
+			if roto || bytes.Contains(b, []byte("malo")) {
+				return nil, errors.New("me he caído")
+			}
+			r = append(r, Corregido{Mejora: 7})
+		}
+		return r, nil
+	}
+	mira := func() (sin, noValen int) {
+		x.Corregir(t.Context(), corrige)
+		s, _ := x.De(3)
+		for _, r := range s.Tengo {
+			if r.Nota == nil {
+				sin++
+			} else if r.Nota.NoVale != "" {
+				noValen++
+			}
+		}
+		return sin, noValen
+	}
+	for range 2 * maxFallos {
+		if sin, _ := mira(); sin != 2 {
+			t.Fatal("con el programa roto dice que alguno está corregido")
+		}
+	}
+	roto = false
+	for i := range maxFallos {
+		if sin, noValen := mira(); sin+noValen != 1 || (noValen == 1) != (i == maxFallos-1) {
+			t.Errorf("la %d.ª vez quedan %d sin corregir, y no valen %d", i+1, sin, noValen)
+		}
 	}
 }
 

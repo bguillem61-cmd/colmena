@@ -339,7 +339,7 @@ func (r *Resumen) SinPuntos() bool {
 
 // leerEnsenado interpreta una línea «n», ya partida. nil si no tiene la forma acordada.
 func leerEnsenado(c []string) *Ensenado {
-	if len(c) != 7 {
+	if len(c) != 8 {
 		return nil
 	}
 	m, ok := entero(c[4])
@@ -356,11 +356,24 @@ func leerEnsenado(c []string) *Ensenado {
 			return nil
 		}
 	}
+	if p := c[7]; len(p) == 1 && '1' <= p[0] && p[0] < '1'+tipos.NumPuestos {
+		x.Puesto = int(p[0] - '0')
+	} else if p != "-" {
+		return nil
+	}
 	// Sin carrera no hay nada más, y sin nota no hay mejora.
-	if (x.Carrera == "") != (x.Ultimo == "") || x.Carrera == "" && (x.Nota != "" || x.T != 0) || x.Nota == "" && x.Mejora != 0 || x.T == 0 && u.Sign() != 0 {
+	if (x.Carrera == "") != (x.Ultimo == "") || x.Carrera == "" && (x.Nota != "" || x.T != 0) || x.Nota == "" && x.Mejora != 0 || x.T == 0 && u.Sign() != 0 || !puestoVale(x.Carrera, x.Puesto) {
 		return nil
 	}
 	return x
+}
+
+// puestoVale mira que una semana pueda ser de ese puesto: sin carrera, de ninguno; con ella también puede no serlo de ninguno, tenga nota o no (Comienzos.deQuienEs, en interno/asiento).
+func puestoVale(carrera string, puesto int) bool {
+	if carrera == "" {
+		return puesto == 0
+	}
+	return 0 <= puesto && puesto <= tipos.NumPuestos
 }
 
 // PorEnsenar dice cuántas de las monedas nuevas de una cuenta son por enseñar, a la IA de la red o a una aspirante. Sale del propio texto, con el mismo reparto.

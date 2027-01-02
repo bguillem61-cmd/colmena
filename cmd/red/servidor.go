@@ -163,7 +163,7 @@ func correrServidor(ctx context.Context, args []string) error {
 	op.BoolVar(&o.cerrarVacias, "cerrar-vacias", false, "cerrar las semanas sin trabajo aunque otros puestos no dejen pagar una anterior que sí lo tiene. Esas ya no se pagarían nunca y, mientras se haga, solo la mayoría del trabajo podrá cambiar a quien lo impide, y puede que ni ella si es gente que lleva pocas semanas. Lo decide una persona")
 	mesas := op.String("mesas", "", "direcciones de mesas en las que se enseña al modelo, separadas por comas, además de las de red.json: los puestos de este servidor copian y comprueban sus registros")
 	solas := op.String("mejoras-solas", "", "si o no: los puestos de este servidor firman, sin que se los permitas uno a uno, los cambios de la IA que lo cumplen todo: lo aprendido en una carrera que han comprobado, con una nota aprobada que diga que mejora lo de ahora, o una aspirante que ha superado a la IA de la red. Con «no», los paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
-	deNotas := op.String("notas-solas", "", "si o no: los puestos de este servidor ponen la nota de cada semana sin que se la permitas: reparten el examen por sorteo entre los ordenadores que enseñan, corrigen lo que contestan y firman solo la que sale de ahí. De ella depende cuánto se crea por enseñar. Con «no», las paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
+	deNotas := op.String("notas-solas", "", "si o no: los puestos de este servidor ponen la nota de cada semana sin que se la permitas: reparten el examen por sorteo entre la gente que ya solía enseñar, corrigen lo que contesta y firman solo la que sale de ahí. De ella depende cuánto se crea por enseñar. Con «no», las paran, como cualquier decisión que no les permitas. Vacío = sí, en todas las redes")
 	op.BoolVar(&o.sinCarreras, "sin-carreras", false, "no llevar ninguna carrera de las que enseñan al modelo. Sin esto, si este servidor tiene algún puesto y en la red se paga por enseñar, abre una cuando le toque y copia las de los demás; hacen falta 4 GB de memoria y 20 GB libres")
 	registros := op.String("registros", "", "cuánto disco se presta para guardar los registros de lo que se enseña, aunque este servidor no lleve ningún puesto: 10GB, 500MB o no. Con ellos se les paga a quienes enseñaron, también si desaparecen todos los que los guardaban. Vacío = la mitad de lo libre, o la cuarta parte si además contesta")
 	op.IntVar(&o.puertoMesa, "puerto-mesa", puertoMesaNormal, "en qué puerto escucha la mesa de la carrera; tiene que poder entrarse desde internet")
@@ -253,6 +253,7 @@ type servidor struct {
 	// lo que ha aprendido la red, que también da la puerta; nil si la red no tiene Registro
 	aprendido  *mejoras.Custodia
 	examenes   *examenes.Guarda // los de cada semana, que contestan los ordenadores que enseñan; nil si este servidor no pone notas
+	corrige    corrector        // nil: el programa de la red. Para probarlo
 	vistas     notasVistas      // las notas aprobadas de cada semana
 	enRegistro notasRegistradas // y las que constan en el Registro, se tengan o no
 	memoria    memoria          // lo que se le ha querido sumar al modelo
@@ -282,12 +283,18 @@ type piezaPuesto interface {
 	Cuentas(ctx context.Context, dir string) (any, error)
 	Epocas(ctx context.Context) (any, error)
 	CarreraVale(ctx context.Context, id, apunte string) error
-	ParaSeguir(ctx context.Context, semana ...uint32) (carrera, huella string, paso int, ok bool)
+	ParaSeguir(ctx context.Context, semana uint32, suyas ...string) (carrera, huella string, paso int, ok bool)
 	UltimoPagado(ctx context.Context, carrera string) string
-	ParaExaminar(ctx context.Context, e uint32, hora int64) (*asiento.Examinable, error)
-	ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]asiento.DeAspirante, error)
+	Examinado(ctx context.Context, carrera string) string
+	ParaExaminar(ctx context.Context, e uint32, hora int64, sabido ...int64) (*asiento.Examinable, error)
+	Examinar(ctx context.Context, e uint32, hora int64, carrera, apunte string, sabido ...int64) (*asiento.Examinable, error)
+	ExaminarAspirante(ctx context.Context, e uint32, hora int64, aspirante, carrera, apunte string, sabido ...int64) (*asiento.DeAspirante, error)
+	VaAntes(ctx context.Context, e uint32, aspirante string, una, otra asiento.Examinable) (bool, error)
+	LasQueCompiten(ctx context.Context, e uint32, hora int64) ([]asiento.Compite, error)
+	AspirantesYPendientes(ctx context.Context, e uint32, hora int64, sabido ...int64) (l []asiento.DeAspirante, pendientes []string, err error)
 	Ensenaban(e uint32) *libro.Ensenaban
 	HistoriaDeEnsenar(ctx context.Context, e uint32) (*libro.Ensenaban, error)
+	Conocen(ctx context.Context, e uint32) ([]libro.DePuesto, error)
 	UltimoPaso(r *premios.Registros, e uint32, hora int64) *premios.Apunte
 	Atras(id, apunte, huella string, f func(huella string) (sigue bool)) error
 	Vecino(i int, h http.Handler)
@@ -399,7 +406,7 @@ func nuevoServidor(ctx context.Context, o opcionesServidor) (*servidor, error) {
 		}
 	}
 	cp := puerta.Config{Modelo: func() string { return modeloDeAhora(s.vig) }, Red: o.red, Clave: s.claves.Puerta, Version: version, Ficheros: append(slices.Clone(o.ficheros), base), Guardar: guardar, Web: http.FS(dist), WebDisco: disco,
-		Semanas: s.cadena.Semanas, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Maquina: maquinaDe(o.datos), Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
+		Semanas: s.cadena.Semanas, Azar: s.azar, Sillas: s.sil, Registro: s.reg, Diario: s.diario.lineas, Maquina: maquinaDe(o.datos), Administradores: o.administradores, Responsable: o.responsable, Pais: o.pais}
 	if !o.sinRecargas {
 		cp.Recargas = &puerta.ConfigRecargas{Cadena: s.cadena, Moneda: s.cadena.paraRecargar, Comision: s.comisionLibre}
 	}

@@ -11,7 +11,7 @@ RED = {"contratos": {"genesis": 0}, "perfil": {"dia": 1, "ensenar": {"receta": "
 
 def decide(x: dict) -> str:
     """vale, no o falta."""
-    def registros(i):
+    def registros(i, _huella=""):
         semana.pide(i in x["carreras"], "no está")
         c = x["carreras"][i]
         return c | {"id": i}, [{"id": k, "ms": ms, "huella": h, "paso": bool(h), "quien": c["abre"], "fin": c["fin"] and n == len(c["pasos"]) - 1} for n, (ms, h, k) in enumerate(c["pasos"])]

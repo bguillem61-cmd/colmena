@@ -134,7 +134,7 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 	var suyo *libro.Ensenanza
 	if publicado && dicen.Ensenado.Carrera != "" {
 		y := dicen.Ensenado
-		suyo = &libro.Ensenanza{Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Mejora: y.Mejora, Unidades: map[common.Address]int64{}}
+		suyo = &libro.Ensenanza{Carrera: y.Carrera, Ultimo: y.Ultimo, Nota: y.Nota, Puesto: y.Puesto, Mejora: y.Mejora, Unidades: map[common.Address]int64{}}
 		for _, z := range y.Cuentas {
 			suyo.Unidades[z.Cuenta] = z.Unidades
 		}
@@ -188,9 +188,11 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 	}
 	if suyo != nil {
 		g.Pide(suyo.Carrera)
+		g.Fija(suyo.Carrera, suyo.Ultimo) // puede tener dos cadenas, y algún puesto enseñar todavía la otra (propone.go)
 	}
 	noCabe := c.registrosDe(ctx, g, "") // de todos: alguno puede tener una carrera, o un trozo, que los demás no
-	inicios := comienzosCon(c.Reglas, g, Conocidas(c.Reglas, c.Aspirantes))
+	g.TraerAnteriores(ctx, c.Puestos, "")
+	inicios := comienzosCon(c.Reglas, g, Conocidas(c.Reglas, c.Aspirantes), c.Azar)
 	inicios.Pagada = func(ctx context.Context, w uint32) string {
 		raiz, err := c.Cadena.Raiz(ctx, w)
 		if err != nil {
@@ -220,6 +222,9 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		return anuncios.conNota(ctx, c.Reglas, c.Traer, g, e), nil
 	}}
 	hoy := elegir(ctx, g, c.Reglas, inicios, e, nota)
+	if hoy.noSe != nil {
+		return noPuedo(hoy.noSe)
+	}
 	if suyo == nil {
 		switch {
 		case hoy.x != nil && publicado:
@@ -250,7 +255,7 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 		aviso("las cuentas llegan hasta un apunte de después del cierre de la semana")
 		return nil, "", nil
 	}
-	if por, err := pagable(ctx, inicios, r, e, nota); err != nil {
+	if por, err := sePaga(ctx, inicios, c.Reglas, r, e, nota); err != nil {
 		return noPuedo(err)
 	} else if por != "" {
 		aviso("esa carrera no se podía pagar: %s", por)
@@ -266,10 +271,21 @@ func (c *Comprobador) laDeLaRed(ctx context.Context, e uint32, dicen *libro.Resu
 	if n := len(u.Registros.Antes(corte).Cadena) - len(r.Cadena); n > 0 {
 		aviso("se pagó sin los últimos %d apuntes de la carrera: o llegaron tarde o los dejaron fuera", n)
 	}
-	if hoy.x != nil && hoy.x.Carrera != suyo.Carrera && mejorQue(hoy.s, s) {
-		aviso("los puestos enseñan hoy otra carrera en la que se enseñó más esa semana, la %.12s…: o llegó tarde o la dejaron fuera", hoy.x.Carrera)
+	if nota == nil && hoy.x != nil && hoy.x.Carrera != suyo.Carrera {
+		if antes, err := inicios.vaAntes(ctx, c.Reglas, candidata{hoy.r, hoy.s}, candidata{r, s}, e); err != nil {
+			return noPuedo(err)
+		} else if antes {
+			aviso("se pagó sin nota la carrera %.12s…, que abrió el puesto %d, y los puestos enseñan hoy otra que va antes esa semana, la %.12s…, del puesto %d: o llegó tarde o la dejaron fuera", suyo.Carrera, inicios.queLaAbrio(r), hoy.x.Carrera, inicios.queLaAbrio(hoy.r))
+		}
 	}
-	l := eleccion{x: &tipos.Ensenado{Carrera: suyo.Carrera, Ultimo: suyo.Ultimo, Nota: suyo.Nota}, s: s}
+	if nota == nil && hoy.esa.r != nil && hoy.esa.r.Conf.ID != suyo.Carrera {
+		if antes, err := inicios.vaAntes(ctx, c.Reglas, hoy.esa, candidata{r, s}, e); err != nil {
+			return noPuedo(err)
+		} else if antes {
+			aviso("no puedo saber si tocaba pagar otra que va antes esa semana: %v", hoy.falta)
+		}
+	}
+	l := eleccion{x: &tipos.Ensenado{Carrera: suyo.Carrera, Ultimo: suyo.Ultimo, Nota: suyo.Nota}, s: s, de: inicios.deQuienEs(c.Reglas, candidata{r, s}, e, nota)}
 	if nota != nil {
 		l.m = nota.Mejora
 	}

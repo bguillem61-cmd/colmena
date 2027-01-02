@@ -54,7 +54,7 @@ El día 0 es cuando empieza la red, dos días después de crearla. Las horas se 
 una tarde no entra. Con menos días, casi no se vería nada. Con más, se cansa la gente.
 
 **Por qué no se da ningún puesto antes del día 14.** De lo que trabaja cada uno hasta ese día salen los nueve puestos de la red de verdad. Y a quien tiene un puesto le toca algún día abrir la carrera. Con cuatro cuentas suyas se lleva cerca del
-90 % de lo enseñado ese día, y dos de los tres que ponen la nota son suyos. Ese día pesa como nueve normales: con doce personas honradas acaba con tres puestos de media, cuando sin él tendría medio (calculado). Con tres se para
+90 % de lo enseñado ese día. Si es uno de los siete primeros, se pone además la nota: todavía no se conoce a nadie, y examinan los que han enseñado ese día. Después la pone gente que ya enseñaba, pero lo que se apuntó cuenta igual. Ese día pesa como nueve normales: con doce personas honradas acaba con tres puestos de media, cuando sin él tendría medio (calculado). Con tres se para
 cualquier decisión ([más despacio](../docs/limites.md)).
 
 **Por qué solo dos hasta que se paga el último día.** Con tres puestos también se para un pago. Si se parara el de los últimos días que cuentan, no se podría fijar la lista.
@@ -86,7 +86,7 @@ un puesto pone además 0,001 ETH en su cartera, para las comisiones.
 
 **En el ensayo cualquiera puede presentar la grande y enseñarle,** sin pedir permiso a nadie ([cómo](../docs/otra-ia.md)). Si se hace, hay que saber esto:
 
-- La examinan tres personas que enseñen a la pequeña y tengan una tarjeta de 24 GB. Cada examen les lleva de siete a nueve horas (calculado), y aquí hay uno al día.
+- La examinan tres personas que ya enseñaran a la pequeña siete días antes, o más, y tengan una tarjeta de 24 GB. De las que solo le han enseñado ese día vale una como mucho; los siete primeros días, cuando aún no se conoce a nadie, valen las tres. Cada examen les lleva de siete a nueve horas (calculado), y aquí hay uno al día.
 - Los siete primeros días no paga a nadie. Después, solo los días en que supere a la pequeña.
 - Si la supera por cinco puntos dos días seguidos, **pasa a ser la IA de la red ella sola**, como pronto hacia el día 7. En nuestra prueba del 31-12-2026 la superó a la primera.
 - Desde ese momento, con tarjetas de 16 GB ya no se puede enseñar a la IA de la red. Y nuestro servidor deja de contestar preguntas, porque la grande no le cabe. Los nueve puestos siguen.

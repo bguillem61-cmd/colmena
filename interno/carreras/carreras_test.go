@@ -461,6 +461,13 @@ func TestLoFirmeNoCambiaDeRama(t *testing.T) {
 		if u, _ := g.La(una.ID); (u.Registros.Ultimo() == rama.Ultimo()) != c.si {
 			t.Errorf("%s: cambia %v", c.que, !c.si)
 		}
+		// La que se deja no se tira si una que abrió un puesto partió de ella: si no, quien enseñó en la siguiente no cobraría.
+		if l := g.Todas(); c.sigue > 0 {
+			i := slices.IndexFunc(l, func(u Una) bool { return u.Conf.SigueA == una.ID })
+			if _, ok := g.ConHuella(una.ID, l[i].Conf.Huella); ok != (c.abre == "puesto") {
+				t.Errorf("%s: se sabe de dónde partió la siguiente=%v", c.que, ok)
+			}
+		}
 		m1.Close()
 		m2.Close()
 	}

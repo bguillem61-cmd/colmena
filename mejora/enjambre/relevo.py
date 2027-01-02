@@ -365,7 +365,7 @@ class MesaRelevo(ms.Mesa):
         self._dar_por_vivos()
         for y in self._lineas("recibidos"):
             f = self.dir / "aportes" / y["nombre"]
-            if y["id"] not in self.cad.ids and y["nombre"].startswith(f"{self.paso:06d}-") and f.exists() and cu.sha(b := f.read_bytes()) == y["id"]:
+            if y["id"] not in self.cad.ids and y["id"] not in self.abiertos and y["nombre"].startswith(f"{self.paso:06d}-") and f.exists() and cu.sha(b := f.read_bytes()) == y["id"]:
                 try:
                     ident, cab, carga, mv, utiles = abrir_aporte(self.cad, b, y["f"])
                 except Falsa:
@@ -853,6 +853,8 @@ class MesaRelevo(ms.Mesa):
             self.aportes = [x for x in self.aportes if x["suyo"]["id"] not in self.cad.ids]
             self.abiertos = {i: f for i, f in self.abiertos.items() if i not in self.cad.ids}
             self.dichos = [r for r in self.dichos if r["id"] not in self.cad.repasados and r["de"] in self.cad.juicios]
+            if escribir and e.quien == self.cad.manda == self.cuenta.dir:  # y lo que recibí después de firmarlo, antes de apagarme, va en el que viene
+                self._lo_de_este_paso()
             self.vista_de = None
             self.ojo.notify_all()
 

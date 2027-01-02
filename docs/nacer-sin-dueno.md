@@ -11,7 +11,7 @@ La primera vez faltó uno de los nueve y entró el suplente; esa red la paramos 
    semana de la red. Durante los primeros catorce días se apunta quién trabaja, y esos nueve puestos no se le dan a nadie: quien tuviera uno podría llenar un día de cuentas suyas y ponerse él la nota. Después pasan a gente de fuera, uno al día como
    mucho: así se ve si saben llevarlos.
 2. **El sorteo.** Entra quien cumpla las reglas, que se publican antes de empezar:
-   - ha enseñado a la IA, con trabajo comprobado, en varias semanas de la red con nota. En el ensayo serán siete días distintos. Un día sin nota se paga, pero no cuenta;
+   - ha enseñado a la IA, con trabajo comprobado, en varias semanas de la red con nota. En el ensayo serán siete días distintos. Un día sin nota se paga, pero no cuenta. Tampoco uno en el que se apagó la mesa y la siguió otra a la que no votó la gente;
    - tiene un servidor encendido que contesta;
    - tiene un ordenador voluntario que ha repasado bien el trabajo de otros. Uno muy lento casi no puede: hacen falta unos 6 trozos de palabra por segundo ([por qué](limites.md#comprobaciones));
    - no es una de las cuentas de la empresa que hizo el programa.
@@ -34,7 +34,7 @@ Los primeros pagos llegan unos 40 días después.
 | Repasa el trabajo de otros | Un ordenador que pueda con la IA, encendido antes del sexto día | En el programa, «Recuperar con mis 12 palabras» |
 | Lleva una puerta y, si te toca, el puesto | Un servidor siempre encendido, con los puertos 80, 443 y 8080 abiertos | La primera orden de aquí abajo |
 
-**1. El servidor.** Con 2 GB de memoria y 50 GB de disco vale. Para abrir carreras, 4 GB y 100.
+**1. El servidor.** Con 2 GB de memoria y 50 GB de disco vale. Mejor 4 GB y 100: así abre también carreras, y cuantos más puestos las abran, menos puede uno que haga trampas.
 
 ```bash
 sudo ./red cartera crear --recuperar --sin-contrasena --datos /var/lib/red

@@ -28,6 +28,7 @@ import (
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 	"colmena/interno/sillas"
+	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -196,7 +197,8 @@ type Asiento struct {
 	deVales   lecturasDeVales
 	pagando   porCuenta // los vales de una misma cuenta se aceptan de uno en uno
 
-	firmaMu sync.Mutex // una sola propuesta ajena a la vez
+	firmaMu [tipos.NumPuestos]sync.Mutex // de cada puesto, una sola propuesta a la vez: quien da lo suyo a gotas, o lo que tarda horas en comprobarse, no hace esperar a los demás
+	vetoMu  sync.Mutex                   // y un solo veto
 
 	evalMu   sync.Mutex
 	evaluada map[uint32]bool // épocas maduras que ya se pueden publicar, y si en ellas cobra alguien
@@ -210,7 +212,7 @@ type Asiento struct {
 	visto       veredicto // lo último que pensé del informe pendiente
 	mensajesMu  sync.Mutex
 	cadenaMu    sync.Mutex
-	veces       map[[3]uint32]int // propuestas revisadas por época, intento y puesto
+	veces       [tipos.NumPuestos]map[[2]uint32]int // propuestas revisadas de cada puesto, por época e intento; con su firmaMu
 	relojes     desfases
 	miradaSilla int64 // última vez que miré mi silla, en hora de la cadena
 	falloSilla  error
@@ -230,7 +232,9 @@ type Asiento struct {
 	ensenaban      ensenabanEn
 	anunciadas     anunciadas
 	encargos       encargos
+	estaban        estaban
 	notas          notasVistas
+	plazos         plazos
 	sueltaCarreras func() // deja de necesitar los registros de las carreras; nil si no los usa
 }
 

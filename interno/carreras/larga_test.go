@@ -289,7 +289,11 @@ func TestDosQueCrecenALaVezNoPasanDelTope(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		k, err := x.g.estrenar(f, c.Conf, &premios.Registros{Conf: conf, Cadena: l[:1]})
+		r := &premios.Registros{Conf: conf}
+		if err := r.Seguir(l[0]); err != nil {
+			t.Fatal(err)
+		}
+		k, err := x.g.estrenar(f, c.Conf, r)
 		if err != nil {
 			t.Fatal(err)
 		}

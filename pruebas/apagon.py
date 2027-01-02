@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """El apagón: si desaparecemos de golpe con todo lo nuestro, ¿cobra la gente lo que ya había enseñado? Una sola orden, con procesos de verdad.
 
- 1. Lo nuestro: tres servidores con los nueve puestos, el árbitro y la mesa de un entrenamiento, que abre uno de los puestos. De fuera: siete personas con su cartera, que trabajan todas y tres de ellas
+ 1. Lo nuestro: tres servidores con los nueve puestos, el árbitro y las mesas: cada semana abre una carrera un puesto distinto, porque cada carrera es de una sola semana. De fuera: siete personas con su cartera, que trabajan todas y tres de ellas
     además enseñan a la IA; y dos puertas suyas encendidas desde el principio: una guarda los registros de lo que se enseña y la otra no quiere («--registros no»). Al lado, una mesa que copia la nuestra y que
     pasa a la carrera siguiente. Con --solo-puerta, una sola puerta, y ninguna mesa. Con --solo-ensenan, las personas son seis, las seis enseñan y no hacen nada más, y no hay ningún árbitro en toda la red: es lo
     justo para que siga, porque hacen falta seis puestos y cada persona solo puede ocupar uno.
@@ -13,7 +13,7 @@
 Es una SIMULACIÓN en una sola máquina: la cadena es una copia local (anvil), el azar es de prueba, la IA de los voluntarios es de mentira, el modelo al que se enseña es minúsculo y con pesos al azar,
 un DIA dura unos segundos, un paso de la carrera, menos, y la gente de fuera son procesos nuestros. Los contratos y los programas son los de verdad.
 
-  /root/herr/venv-entrenar/bin/python pruebas/apagon.py [--solo-puerta] [--solo-ensenan] [--red PROGRAMA] [--puertos 9801] [--dir CARPETA] [--dia 3] [--conservar]
+  /root/herr/venv-entrenar/bin/python pruebas/apagon.py [--solo-puerta] [--solo-ensenan] [--red PROGRAMA] [--puertos 9801] [--dir CARPETA] [--dia 6] [--conservar]
 """
 import argparse, hashlib, http.server, importlib.util, json, os, pathlib, shutil, signal, socket, subprocess, sys, threading, time
 
@@ -36,7 +36,7 @@ from premios import semana as ps  # noqa: E402
 
 PUESTOS = os.environ.get("RED_PYTHON") or next(p for p in ("/root/herr/venv-grande/bin/python", sys.executable) if os.path.exists(p))  # el Python con el que los puestos comprueban los registros
 ENSENAN = (1, 3, 6)  # qué voluntarios, además, enseñan
-CAMBIO, SEMANAS = 3, 9  # en qué semana empieza la segunda carrera, y en cuál acaba: el primer pago llega a los 47 DIA, en la séptima, y el apagón, enseguida
+SEMANAS = 8  # cuántas tienen carrera, cada una la de un puesto: el primer pago llega a los 47 DIA, en la séptima, y el apagón, enseguida
 META = 6000  # fichas a la semana: con un modelo minúsculo, para que se vea dinero y no se llegue siempre al tope
 h = lambda b: hashlib.sha256(b).hexdigest()
 t0, marcas = time.time(), []
@@ -56,7 +56,7 @@ def main():
     ap.add_argument("--red", default="", help="programa ya construido con -tags pruebas")
     ap.add_argument("--puertos", type=int, default=9801)
     ap.add_argument("--dir", default="")
-    ap.add_argument("--dia", type=int, default=3, help="segundos que dura un DIA de los contratos: 3, o de 12 a 600 y múltiplo de 6")
+    ap.add_argument("--dia", type=int, default=6, help="segundos que dura un DIA de los contratos: de 3 a 11, o de 12 a 600 y múltiplo de 6. Con 3, en una semana casi no da tiempo a abrir su carrera y enseñar en ella")
     ap.add_argument("--solo-puerta", action="store_true", help="de fuera, una sola puerta y ninguna mesa")
     ap.add_argument("--solo-ensenan", action="store_true", help="de fuera, seis personas que solo enseñan; y ningún árbitro")
     ap.add_argument("--conservar", action="store_true")
@@ -81,8 +81,8 @@ def main():
     r.espera("las puertas de fuera, apuntadas en el contrato", lambda: ca.apuntadas(k) >= len(fuera), 90)
     hora("lo nuestro: tres servidores con los nueve puestos" + ("; de fuera: seis personas que solo van a enseñar, y " if a.solo_ensenan else " y el árbitro; de fuera: 7 personas que trabajan y ") + ("una sola puerta, sin mesa" if a.solo_puerta else "dos puertas, una de ellas con mesa"))
 
-    # --- Dos carreras seguidas, que abren las mesas de dos de los puestos. A la segunda le pilla el apagón ---
-    carreras = [abre(d, red, fred, b, v, nuestro, ops, 1, 0, CAMBIO)]
+    # --- Una carrera cada semana, como en la red de verdad: la abre, por turno, la mesa de cada puesto. A la última le pilla el apagón ---
+    carreras, basta = [abre(d, red, fred, b, v, nuestro, ops, 1, 0)], threading.Event()
     if not a.solo_puerta:
         r.espera("las puertas de fuera conocen nuestra mesa", lambda: all(carreras[0]["url"] in r.get(u + "/v1/mesas").decode() for u in fuera), 60)
         (d / "mesa-de-fuera.json").write_text(json.dumps({"Python": sys.executable, "Env": AMB, "Disco": 1}))
@@ -93,13 +93,21 @@ def main():
     aportan = lambda x: {y["cuenta"] for e in apuntes_de(x["datos"]) if e["paso"] for y in e["aportes"]} >= set(quien)
     r.espera("todos enseñan", lambda: aportan(carreras[0]), 120)
     hora(f"empieza la carrera {carreras[0]['id'][:12]}…, y los {len(quien)} que enseñan ya aportan, en la semana {v.epoca()}")
-    time.sleep(max(0, v.gen + 7 * dia * CAMBIO - time.time()))
-    carreras.append(abre(d, red, fred, b, v, nuestro, ops, 2, CAMBIO, SEMANAS))
-    r.espera("todos enseñan en la segunda", lambda: aportan(carreras[1]), 120)
+
+    def las_demas():
+        for e in range(1, SEMANAS):
+            if basta.wait(max(0, v.gen + 7 * dia * e - time.time())):
+                return
+            carreras.append(abre(d, red, fred, b, v, nuestro, ops, 1 + e, e))
+    abren = threading.Thread(target=las_demas, daemon=True)
+    abren.start()
+    r.espera("todos enseñan en la segunda", lambda: len(carreras) > 1 and aportan(carreras[1]), 14 * dia + 120)
     hora(f"acaba la primera y empieza otra, {carreras[1]['id'][:12]}…: los {len(quien)} ya aportan en ella, en la semana {v.epoca()}")
 
     # --- 2. El apagón, con semanas pagadas y varias enseñadas sin pagar ---
     r.espera("una semana pagada también por enseñar, y todos con algo cobrado", lambda: min(v.semanas()) >= 1 and any(por_ensenar(R["puestos"][0]["url"], e) for e in v.pagadas()), 100 * dia + 120, 1)
+    basta.set()
+    abren.join(100)  # que no abra otra mientras se apaga todo
     antes, sillas0, senal = v.pagadas(), se.titulares(k), se.senales(k)
     for i, x in enumerate(carreras):  # solo para saber después qué había: nadie de la red lo usa
         shutil.copytree(carpeta_de(x["datos"]), d / f"para-mirar/{i}", ignore=shutil.ignore_patterns("aportes", "*.npy", "copias", "*.parte"))
@@ -114,7 +122,7 @@ def main():
     muerto = lambda: not nuestros(d) and not (d / "empresa").exists() and not any(contesta(u) for u in R["puertas"] + [p["url"] for p in R["puestos"]])
     nota("de lo nuestro no queda ningún proceso, ninguna dirección que conteste ni ningún fichero", muerto(), nuestros(d) or "")
     # Hasta el final. Se tarda 6 s en ver que nadie contesta, y con un DIA de 3 s eso serían dos días.
-    ya_no_estan = (mudas if dia >= 12 else otro_inquilino)([b, b + 1, b + 2, b + 21, b + 22])  # noqa: F841
+    ya_no_estan = (mudas if dia >= 12 else otro_inquilino)([b, b + 1, b + 2, *(b + 20 + n for n in range(1, SEMANAS + 1))])  # noqa: F841
     nota("quedan varias semanas enseñadas sin pagar", len(deben) >= 3, str(deben))
     ocupan = {n: sum(f.stat().st_size for f in (d / n).rglob("*") if f.is_file() and "/carreras/" in str(f)) for n in ("fuera1", "fuera2") if (d / n).exists()}
     print(f"        lo que ocupan los registros en cada puerta de fuera: {ocupan} bytes", flush=True)
@@ -232,8 +240,8 @@ def lo_nuestro(d, red, b, dia, arbitra):
 
 def red_de_empresa(d, red, serv, dia):
     """La de sin_empresa.py; con otro DIA, los contratos de la prueba cerrada, que lo admiten."""
-    if dia == 3:
-        return se.red_de_empresa(d, red, serv)
+    if dia < 12:
+        return se.red_de_empresa(d, red, serv, dia)
     corre = r.corre
     r.corre = lambda o, *x, **y: corre([*(("ensayo-cerrado" if z == "local" else z) for z in o), "--dia", dia] if "desplegar" in o else o, *x, **y)
     try:
@@ -262,12 +270,12 @@ def gente_de_fuera(d, red, fred, b, sola, son, arbitra):
     return urls
 
 
-def abre(d, red, fred, b, v, nuestro, ops, puesto, desde, hasta):
-    """La mesa de uno de los puestos abre una carrera, que dura hasta el comienzo de esa semana. Como lo haría cualquiera que lleve un puesto: con «red mesa --abrir»."""
+def abre(d, red, fred, b, v, nuestro, ops, puesto, e):
+    """La mesa de uno de los puestos abre la carrera de una semana, que acaba un DIA antes que ella. Como lo haría cualquiera que lleve un puesto: con «red mesa --abrir»."""
     datos, url = d / f"empresa/mesa{puesto}", f"http://127.0.0.1:{b + 20 + puesto}"
-    fin = json.dumps({"hasta": 1000 * (v.gen + (7 * hasta - 1) * v.dia)})
+    fin = json.dumps({"hasta": 1000 * (v.gen + (7 * e + 6) * v.dia)})
     nuestro.append(r.lanza(f"nuestra-mesa{puesto}", [red, "mesa", "--abrir", "--red", fred, "--datos", datos, "--url", url, "--puesto", puesto, "--claves", d / "empresa" / "abc"[(puesto - 1) % 3], "--si", "--prueba", d / "empresa/mesa.json",
-                                                     "--", *ops, "--azar", h(f"apagon {puesto}".encode()), "--relevo", fin, "--minutos", 7 * (hasta - desde) * v.dia / 60 + 1], d))
+                                                     "--", *ops, "--azar", h(f"apagon {puesto}".encode()), "--relevo", fin, "--minutos", 7 * v.dia / 60 + 1], d))
     r.espera("nuestra mesa abre la carrera", lambda: r.get(url + "/config"), 90)
     return {"id": json.loads(r.get(url + "/config"))["id"], "url": url, "datos": datos}
 
@@ -410,7 +418,7 @@ def resumen(urls, e):
 
 
 def linea_n(urls, e):
-    """Lo que dicen de enseñar las cuentas de una semana: [n, carrera, último apunte, nota, mejora, fichas, unidades]. Vacío si no se consiguen."""
+    """Lo que dicen de enseñar las cuentas de una semana: [n, carrera, último apunte, nota, mejora, fichas, unidades, puesto que la abrió]. Vacío si no se consiguen."""
     return next((y.split() for y in resumen(urls, e).splitlines() if y.startswith("n ")), [])
 
 

@@ -292,6 +292,9 @@ func (g *Guarda) echar(k *carrera, por string) {
 		fuera = k.dir
 	}
 	os.RemoveAll(fuera)
+	for _, x := range k.cadenas()[1:] {
+		os.RemoveAll(x.dir)
+	}
 }
 
 // cabeAjeno es hacerHueco para una carrera de una aspirante: tienen su propio tope, y no quitan nada a nadie.
@@ -352,20 +355,26 @@ func (g *Guarda) vaciar(k *carrera) (quitado int64) {
 	return quitado
 }
 
-// topeSuelta son los bytes de cadena que se guardan de una carrera sin sitio reservado. El mismo tienen las de las aspirantes, todas. Las demás, sin tope.
+// topeSuelta son los bytes de cadena que se guardan de una carrera: los mismos de todas las que no tienen sitio reservado y de las de las aspirantes, y bastante más de las que abrió un puesto.
 func (g *Guarda) topeSuelta(r *premios.Registros) int64 {
-	if _, ajena := g.deAspirante(r); g.l.Suelta <= 0 || !ajena && g.reservada(r) {
+	n := g.l.Suelta
+	if _, ajena := g.deAspirante(r); !ajena && g.reservada(r) {
+		n = g.l.Cadena
+	}
+	if n <= 0 {
 		return math.MaxInt64
 	}
-	return g.l.Suelta
+	return n
 }
 
 // errLarga: de esa carrera ya no se guarda más cadena.
-var errLarga = errors.New("la cadena de esa carrera es demasiado larga para guardarla entera sin que la haya abierto un puesto")
+var errLarga = errors.New("la cadena de esa carrera es demasiado larga para guardarla entera")
 
 // conCopia dice con cuántos apuntes se queda una cadena que no cabe entera: hasta el último paso del que su mesa guarda copia de lo aprendido. De los demás no lo puede dar nadie cuando ya va por otro, y sin
 // eso no hay examen. Con la misma cadena sale lo mismo en todos los puestos, pregunten cuando pregunten: si cada uno cortara donde le pillase, no habría cinco que pidieran examinar lo mismo.
-func (k *carrera) conCopia(r *premios.Registros) int {
+//
+// pasos dice de cada apunte si es un paso.
+func (k *carrera) conCopia(pasos []bool) int {
 	var x struct {
 		Ajustes struct {
 			Cada int `json:"copia_cada"`
@@ -374,15 +383,23 @@ func (k *carrera) conCopia(r *premios.Registros) int {
 	if b, err := os.ReadFile(filepath.Join(k.dir, premios.FAjustes)); err != nil || json.Unmarshal(b, &x) != nil || x.Ajustes.Cada < 1 {
 		x.Ajustes.Cada = 15 // lo de siempre (mejora/enjambre/mesa.py)
 	}
-	n, paso := len(r.Cadena), 0
-	for i, e := range r.Cadena {
-		if e.Paso {
+	n, paso := len(pasos), 0
+	for i, es := range pasos {
+		if es {
 			if paso++; paso%x.Ajustes.Cada == 0 {
 				n = i + 1
 			}
 		}
 	}
 	return n
+}
+
+func sonPasos(r *premios.Registros) []bool {
+	l := make([]bool, len(r.Cadena))
+	for i, e := range r.Cadena {
+		l[i] = e.Paso
+	}
+	return l
 }
 
 func ultimoMs(r *premios.Registros) int64 { return r.Cadena[len(r.Cadena)-1].Ms }
@@ -454,12 +471,12 @@ func (g *Guarda) cabeCadenaAjena(k *carrera, r *premios.Registros, n int64) erro
 
 // --- Con quién se pierde el tiempo ---
 
-// esBuena dice si esa dirección ha enseñado hace poco alguna carrera de las que tienen su sitio.
+// esBuena dice si esa dirección ha traído algo nuevo, en esta vuelta o en la de antes, de alguna carrera de las que tienen su sitio. Que la enseñe no basta: lo de otros lo repite cualquiera.
 func (g *Guarda) esBuena(u string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	t, ok := g.buenas[u]
-	return ok && g.c.Ahora().Sub(t) < g.c.Dia
+	return ok && !t.Before(g.previa)
 }
 
 func (g *Guarda) apuntarBuena(u string) {
@@ -467,7 +484,7 @@ func (g *Guarda) apuntarBuena(u string) {
 	defer g.mu.Unlock()
 	if len(g.buenas) >= maxBuenas {
 		for k, t := range g.buenas {
-			if g.c.Ahora().Sub(t) >= g.c.Dia || len(g.buenas) >= maxBuenas {
+			if t.Before(g.previa) || len(g.buenas) >= maxBuenas {
 				delete(g.buenas, k)
 			}
 		}
@@ -481,6 +498,7 @@ type bajado struct {
 	fija          bool   // no es la red, sino la dirección de un puesto
 	aparte        bool   // fuente.aparte
 	total, enVano int64
+	nuevo         int64 // y lo que se ha guardado, que aquí no estaba
 }
 
 // cuenta en la que se apunta lo que se baja en balde.

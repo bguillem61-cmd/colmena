@@ -6,9 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+
+	"colmena/interno/libro"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -53,7 +57,7 @@ func TestLosDeCadaAspiranteVanAparte(t *testing.T) {
 	ok(t, x.entrega(t, x.orden[0], "lo de la red"))
 	una, otra := deElla(x.e, "5"), deElla(x.e, "6")
 	for _, e := range []Encargo{una, otra} {
-		ok(t, x.Para(e.Aspirante).Poner(e, az, u))
+		ok(t, x.Para(e.Aspirante).Poner(e, az, nil, u))
 	}
 	s, _ := x.Para(una.Aspirante).De(3)
 	por := map[string]string{}
@@ -65,8 +69,12 @@ func TestLosDeCadaAspiranteVanAparte(t *testing.T) {
 		return Entregar(t.Context(), http.DefaultClient, x.url, 3, firmado(t, e, por[s.Orden[lugar]], b), Comprimir(b), en)
 	}
 	ok(t, da(una, 5, una.Aspirante)) // la sexta del sorteo ya puede
-	for i, dice := range map[int]string{5: "<nil>", 6: "turno"} {
-		if _, err := x.Para(otra.Aspirante).LeToca(3, s.Orden[i], x.ahora, 0); codigo(err) != dice {
+	deOtra, _ := x.Para(otra.Aspirante).De(3)
+	if slices.Equal(deOtra.Orden, s.Orden) {
+		t.Error("a las dos las examinan los mismos, por el mismo orden")
+	}
+	for i, dice := range map[int]string{8: "<nil>", 9: "turno"} { // y las tres siguientes, por si en otro puesto van antes
+		if _, err := x.Para(otra.Aspirante).LeToca(3, deOtra.Orden[i], x.ahora); codigo(err) != dice {
 			t.Errorf("a la que sale en el lugar %d le dice %v", i+1, err)
 		}
 	}
@@ -201,44 +209,94 @@ func TestCuantasSuyas(t *testing.T) {
 	}
 }
 
-// Ataque: proponer una IA que casi nadie puede abrir. Los demás llamados no contestan, y si el sorteo bajara hasta dar con la gente de quien la propuso, la examinarían ellos solos. Es una simulación: 40 personas
-// honradas que no la pueden abrir y una que ataca, con su trabajo repartido en 20 cuentas. Los números van en el protocolo.
+// Ataque: proponer una IA que casi nadie puede abrir. Los demás llamados no contestan, y si el sorteo bajara hasta dar con la gente de quien la propuso, la examinarían ellos solos. Es una simulación: 40 personas honradas y una que ataca, con su parte
+// repartida en 20 cuentas, que enseñan todas las semanas. De los demás contestan, y el mismo día, los que la pueden abrir. Los números van en el protocolo y en docs/limites.md.
 func TestUnaQueNadiePuedeAbrirNoLaExaminaSoloQuienLaPropuso(t *testing.T) {
-	const veces, total = 3000, int64(1_000_000)
-	for tanto, tope := range map[int64]float64{5: 0.04, 10: 0.16} {
-		manda, mandaria := 0, 0
+	const veces, total = 1500, int64(1_000_000)
+	ella := deElla(encargo(), "5")
+	for _, x := range []struct {
+		que     string
+		conocen bool    // se conoce ya a gente
+		tanto   int64   // de cada cien, lo que hace él en las semanas de todos, y en la que se examina
+		puesto  bool    // tiene uno de los nueve, y los de su última semana son suyos
+		abre    bool    // y esa semana ha abierto él la carrera de la red: el relleno es suyo
+		pueden  float64 // qué parte de los demás la puede abrir
+		e       Encargo
+		tope    float64 // de cada cien semanas, en cuántas son suyos dos de los tres, como mucho
+	}{
+		{"si no se conoce a nadie, con el 5 %", false, 5, false, false, 0, ella, 4},
+		{"con el 10 %", false, 10, false, false, 0, ella, 16},
+		{"si se conoce a la gente, con el 5 %", true, 5, false, false, 0, ella, 8},
+		{"con el 10 %", true, 10, false, false, 0, ella, 31},
+		{"con un puesto", true, 0, true, false, 0, ella, 0},
+		{"con un puesto, y abre él", true, 0, true, true, 0, ella, 0},
+		{"con un puesto y el 5 %", true, 5, true, false, 0, ella, 23},
+		{"con un puesto y el 5 %, y abre él", true, 5, true, true, 0, ella, 48},
+		{"la puede abrir la mitad, con el 5 %", true, 5, false, false, 0.5, ella, 5},
+		{"con el 10 %", true, 10, false, false, 0.5, ella, 12},
+		{"con un puesto", true, 0, true, false, 0.5, ella, 2},
+		{"con un puesto, y abre él", true, 0, true, true, 0.5, ella, 2},
+		{"con un puesto y el 5 %", true, 5, true, false, 0.5, ella, 16},
+		{"con un puesto y el 5 %, y abre él", true, 5, true, true, 0.5, ella, 17},
+		{"con las reglas de la IA de la red, sin conocer a nadie, con el 5 %", false, 5, false, false, 0, encargo(), 100}, // para comparar
+		{"con el 10 %", false, 10, false, false, 0, encargo(), 100},
+	} {
+		manda := 0
 		for i := range veces {
-			u, malas := map[common.Address]int64{}, map[common.Address]bool{}
+			r := rand.New(rand.NewPCG(uint64(i), 4))
+			suya, puede := map[common.Address]bool{}, map[common.Address]bool{}
+			gente := func(tanto int64) map[common.Address]int64 {
+				u := map[common.Address]int64{}
+				for j := range 40 {
+					if tanto < 100 {
+						u[cta("honrada ", j)] = total * (100 - tanto) / 100 / 40
+					}
+				}
+				for j := range 20 {
+					if tanto > 0 {
+						u[cta("mala ", j)] = total * tanto / 100 / 20
+					}
+				}
+				return u
+			}
 			for j := range 40 {
-				u[common.HexToAddress(cuenta(fmt.Sprint("honrada ", j)))] = total * (100 - tanto) / 100 / 40
+				puede[cta("honrada ", j)] = r.Float64() < x.pueden
 			}
 			for j := range 20 {
-				c := common.HexToAddress(cuenta(fmt.Sprint("mala ", j)))
-				u[c], malas[c] = total*tanto/100/20, true
+				suya[cta("mala ", j)] = true
 			}
-			az, n := sha256.Sum256(fmt.Append(nil, "azar", tanto, i)), 0
-			ella := deElla(encargo(), "5")
-			for _, c := range Orden(az, ella, u) {
-				if malas[c] {
+			var conocida []libro.DePuesto
+			if x.conocen && x.puesto {
+				conocida = deTodos(gente(x.tanto), gente(100))
+			} else if x.conocen {
+				conocida = deTodos(gente(x.tanto), nil)
+			}
+			semana := gente(x.tanto)
+			if x.abre {
+				semana = gente(100)
+			}
+			_, entran := saleLaNota(sha256.Sum256(fmt.Append(nil, "azar", i)), x.e, conocida, semana, 0, func(c common.Address) float64 {
+				if suya[c] {
+					return 0
+				} else if puede[c] {
+					return 9
+				}
+				return -1
+			})
+			n := 0
+			for _, c := range entran {
+				if suya[c] {
 					n++
 				}
 			}
-			if n >= ella.Minimo() {
+			if n >= 2 {
 				manda++
 			}
-			n = 0
-			for _, c := range Orden(az, encargo(), u) { // con la regla de la IA de la red: hasta treinta, y bastan dos
-				if malas[c] {
-					n++
-				}
-			}
-			if n >= encargo().Minimo() {
-				mandaria++
-			}
 		}
-		t.Logf("con el %d %% del trabajo pone la nota el %.1f %% de las semanas; bajando hasta treinta y con dos, sería el %.1f %%", tanto, 100*float64(manda)/veces, 100*float64(mandaria)/veces)
-		if float64(manda)/veces > tope || float64(mandaria)/veces < 0.6 {
-			t.Errorf("con el %d %%: %d y %d de %d", tanto, manda, mandaria, veces)
+		p := 100 * float64(manda) / veces
+		t.Logf("%s: pone la nota el %.1f %% de las semanas", x.que, p)
+		if p > x.tope {
+			t.Errorf("%s: el %.1f %%, y eran %.0f como mucho", x.que, p, x.tope)
 		}
 	}
 }
@@ -253,13 +311,13 @@ func TestAUnaAspiranteLeHacenFaltaTres(t *testing.T) {
 		u[common.HexToAddress(cuenta(n))], por[cuenta(n)] = 100, n
 	}
 	e := deElla(x.e, "5")
-	ok(t, x.Para(e.Aspirante).Poner(e, sha256.Sum256([]byte("azar")), u))
+	ok(t, x.Para(e.Aspirante).Poner(e, sha256.Sum256([]byte("azar")), nil, u))
 	s, _ := x.Para(e.Aspirante).De(3)
 	if len(s.Orden) != 12 || len(x.orden) != 20 {
 		t.Fatalf("salen %d en el sorteo de la aspirante, y %d en el de la red", len(s.Orden), len(x.orden))
 	}
-	if n := e.Llamados(x.p, x.p.Cierra); n != 12 {
-		t.Error("al final están llamados ", n)
+	if !e.Toca(x.p, s.Conocidas, 11, x.p.Cierra) {
+		t.Error("al final no están llamados los doce")
 	}
 	corrige := func(_ context.Context, _ [32]byte, l [][]byte) (r []Corregido, _ error) {
 		for range l {
@@ -303,7 +361,8 @@ func TestSiLaGenteSeVaNoExaminanLosQueQuedan(t *testing.T) {
 	}
 	mandan := 0
 	for i := range 2000 {
-		o, n := Orden(sha256.Sum256(fmt.Append(nil, "azar", i)), deElla(encargo(), "5"), Papeletas(quedan, historia)), 0
+		o, _, _ := Orden(sha256.Sum256(fmt.Append(nil, "azar", i)), deElla(encargo(), "5"), juntos(historia), quedan)
+		n := 0
 		for _, c := range o[:3] {
 			if quedan[c] > 0 {
 				n++
@@ -313,7 +372,7 @@ func TestSiLaGenteSeVaNoExaminanLosQueQuedan(t *testing.T) {
 			mandan++
 		}
 	}
-	if mandan > 2 {
+	if mandan > 0 {
 		t.Errorf("deciden la nota %d veces de 2.000", mandan)
 	}
 	if len(quedan) != 3 || len(historia) != 40 {

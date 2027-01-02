@@ -1,7 +1,7 @@
 // La página se abre aunque no haya conexión. Solo guarda ficheros de la propia página: nunca
 // preguntas, respuestas ni nada que venga de /v1/ o /local/.
-const VERSION = "949dff4b077c9378";
-const LISTA = ["./","./assets/antes-00f73e077420.js","./assets/app-0fa89aa92de4.css","./assets/app-d515af4f3ac7.js","./dibujos/barrio.webp","./dibujos/candado.webp","./dibujos/casa.webp","./dibujos/celda.webp","./dibujos/examen.webp","./dibujos/moneda.webp","./dibujos/ordenador.webp","./dibujos/panal.webp","./dibujos/pregunta.webp","./hechos.json","./icono-180.png","./icono-192.png","./icono-512-lleno.png","./icono-512.png","./icono.svg","./letras/eudoxus-500.woff2","./letras/geist.woff2","./manifest.webmanifest"];
+const VERSION = "7572e6b87dae2a90";
+const LISTA = ["./","./assets/antes-00f73e077420.js","./assets/app-0fa89aa92de4.css","./assets/app-325203ee6be5.js","./dibujos/barrio.webp","./dibujos/candado.webp","./dibujos/casa.webp","./dibujos/celda.webp","./dibujos/examen.webp","./dibujos/moneda.webp","./dibujos/ordenador.webp","./dibujos/panal.webp","./dibujos/pregunta.webp","./hechos.json","./icono-180.png","./icono-192.png","./icono-512-lleno.png","./icono-512.png","./icono.svg","./letras/eudoxus-500.woff2","./letras/geist.woff2","./manifest.webmanifest"];
 const NOMBRE = `pagina-${VERSION}`;
 
 self.addEventListener("install", (e) => {

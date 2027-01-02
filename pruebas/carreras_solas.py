@@ -1,6 +1,7 @@
 """Las carreras salen solas: dos servidores con los nueve puestos, dos personas que enseñan, y ninguna orden de nadie.
 
     /root/herr/venv-entrenar/bin/python pruebas/carreras_solas.py [--programa RED] [--dir CARPETA] [--dia 12]        unos cuatro minutos
+    … pruebas/carreras_solas.py --se-adelanta   dos minutos: un puesto que esa semana va el último abre la suya antes que nadie. La abre el que va antes, y todos pasan a ella
     … pruebas/carreras_solas.py --grande        minuto y medio: solo que sale la carrera del modelo grande, con lo que la red ha aprendido de verdad, el azar de drand y la receta que se paga
 
  1. Se encienden los dos servidores. El puesto al que le toca por sorteo abre una carrera, desde lo que la red ya ha aprendido, y el otro servidor la sigue y la copia.
@@ -92,6 +93,7 @@ def main() -> int:
     p.add_argument("--dia", type=int, default=12, help="segundos de un DIA de los contratos; una semana son siete")
     p.add_argument("--grande", action="store_true", help="con la ficha del modelo grande y sin equipos: que se abra y se siga lo que se abrirá en la red de verdad. Baja 77 MB, y 120 más la primera vez")
     p.add_argument("--perdida", action="store_true", help="dos minutos: el servidor que abre la carrera se va para siempre en el primer paso, cuando nadie puede relevarlo, y sale otra")
+    p.add_argument("--se-adelanta", action="store_true", help="dos minutos: un puesto abre a mano antes de que le toque, y no se queda con la semana")
     a = p.parse_args()
     d = (a.dir or Path(f"/tmp/carreras-solas-{int(time.time())}")).resolve()
     d.mkdir(parents=True)
@@ -101,7 +103,7 @@ def main() -> int:
         subprocess.run(["go", "build", "-tags", "pruebas", "-o", red, "./cmd/red"], cwd=RAIZ, check=True)
     x = Prueba(d, red)
     try:
-        return grande(x) if a.grande else probar(x, 42 if a.perdida else a.dia, a.perdida)
+        return grande(x) if a.grande else probar(x, 42 if a.perdida else a.dia, a.perdida, a.se_adelanta)
     finally:
         for q in [*x.ps.values(), *r.vivos]:
             if q.poll() is None:
@@ -187,12 +189,41 @@ def se_pierde(x: Prueba, abre: str, otro: str, c1: dict, u: dict, juntas, con_tr
     return acaba_bien(x)
 
 
-def probar(x: Prueba, dia: int, perdida=False) -> int:
+def orden_de(R: dict, e: int) -> list[int]:
+    """Los nueve puestos, contados desde 0, por el orden de esa semana (interno/libro/orden.go): el primero, el que va antes. Con el azar de pruebas."""
+    semana = 7 * R["perfil"]["dia"]
+    ronda = (R["contratos"]["genesis"] + e * semana - min(semana // 20, 3 * 3600) - 1692803367) // 3 + 1  # drand: la primera, y cada tres segundos
+    azar = h(f"rv1/azar-falso\n{R['azar'].split(':', 1)[1]}\n{ronda}".encode())
+    return sorted(range(9), key=lambda i: h(f"rv1/carreras/semana\n{azar}\n{i}".encode()))
+
+
+def se_adelanta(x: Prueba, R: dict, fred: Path, P: dict, ops: list, amb: list, conf_de, juntas, con_trabajo, puesto_de: dict, cuenta: dict) -> int:
+    """Quien abre siempre antes que nadie no se queda con las semanas de los demás: aquí, el puesto que esa semana va el último, medio minuto antes de que empiece la red."""
+    d, orden = x.d, orden_de(R, 0)
+    suyo, de = orden[-1], next(s for s, l in PUESTOS.items() if str(orden[-1]) in l.split(","))
+    (d / "mesa-malo.json").write_text(json.dumps({"Python": sys.executable, "Env": amb}))
+    x.lanza("malo", "mesa", "--red", fred, "--datos", d / "malo", "--url", f"http://127.0.0.1:{P['mesa-malo']}", "--abrir", "--puesto", suyo + 1, "--claves", d / de, "--si", "--prueba", d / "mesa-malo.json", "--", *ops)
+    todos = ["a", "b", "ana", "luis", "malo"]
+    mala = x.hasta("se abre la del que se adelanta", lambda: conf_de("malo"), 40, todos)
+    x.nota("es la del puesto que va el último, y todavía no ha empezado la semana", puesto_de[mala["relevo"]["primera"]][1] == suyo and time.time() < R["contratos"]["genesis"], f"puesto {suyo + 1}; el orden es {[i + 1 for i in orden]}")
+    x.hasta("la gente entra en ella, que es la única que hay, y los servidores la siguen", lambda: con_trabajo("malo", 1) and juntas(), 45, todos)
+    x.dice(f"ana y luis enseñan en {mala['id'][:12]}, y los dos servidores la siguen")
+    buena = x.hasta("la abre el puesto que va antes, y los dos servidores pasan a ella", lambda: juntas([mala["id"]]), max(0, R["contratos"]["genesis"] - time.time()) + 60, todos)
+    s1, n1 = puesto_de[buena["relevo"]["primera"]]
+    x.nota("es la del que va el primero", n1 == orden[0], f"puesto {n1 + 1}, del servidor {s1}, {time.time() - R['contratos']['genesis']:.0f} s después de empezar la semana")
+    x.nota("la abrió sabiendo que había otra", "va antes que el que" in x.texto(s1))
+    x.hasta("la gente se pasa a ella", lambda: con_trabajo(s1, 2), 90, todos)
+    x.nota("y la del que se adelantó se queda sin nadie", mira(f"http://127.0.0.1:{P['mesa-malo']}").get("vivos", []) == [] or not any(n in mira(f"http://127.0.0.1:{P['mesa-malo']}")["vivos"] for n in cuenta.values()))
+    x.dice(f"ana y luis enseñan ya en {buena['id'][:12]}, {time.time() - R['contratos']['genesis']:.0f} s después de empezar la semana")
+    return acaba_bien(x)
+
+
+def probar(x: Prueba, dia: int, perdida=False, adelanta=False) -> int:
     d, red = x.d, x.red
     print(__doc__[__doc__.index("SIMULACIÓN"):].strip().replace("\n", " "), flush=True)
     er.modelo(d)
     ps_ = er.puertos_libres()
-    P = {n: next(ps_) for n in ("cadena", "sitio", "a", "b", "mesa-a", "mesa-b")}
+    P = {n: next(ps_) for n in ("cadena", "sitio", "a", "b", "mesa-a", "mesa-b", "mesa-malo")}
     r.RPC = f"http://127.0.0.1:{P['cadena']}"
     # Lo que la red ya ha aprendido: un añadido cualquiera para este modelo. Se baja del mismo sitio que el fichero del motor, con su sha256 por nombre.
     serie = json.loads((MEJORA / "datos/grande/de_serie.json").read_text())["ajustes"]
@@ -247,7 +278,7 @@ def probar(x: Prueba, dia: int, perdida=False) -> int:
 
     def conf_de(s):
         try:
-            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(u[s] + "/config", timeout=3) as q:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{P['mesa-' + s]}/config", timeout=3) as q:
                 return json.loads(q.read())
         except (OSError, ValueError):
             return {}
@@ -259,11 +290,13 @@ def probar(x: Prueba, dia: int, perdida=False) -> int:
         return len(ids) == 1 and None not in ids and not ids & set(menos) and next(iter(c.values()))
 
     def con_trabajo(s, pasos=3):
-        e = mira(u[s])
+        e = mira(f"http://127.0.0.1:{P['mesa-' + s]}")
         return e.get("paso", 0) >= pasos and all(e["equipos"].get(c, {}).get("aportes") for c in cuenta.values()) and e
 
+    if adelanta:
+        return se_adelanta(x, R, fred, P, ops, amb, conf_de, juntas, con_trabajo, puesto_de, cuenta)
     # --- La primera ---
-    c1 = x.hasta("sale una carrera sola y la llevan los dos servidores", juntas, 90, todos)
+    c1 = x.hasta("sale una carrera sola y la llevan los dos servidores", juntas, max(0, gen - time.time()) + 90, todos)  # antes de que empiece la red no se sabe a quién le toca
     s1, n1 = puesto_de[c1["relevo"]["primera"]]
     x.dice(f"ha salido sola: {c1['id'][:12]}, la abre el puesto {n1 + 1} (servidor {s1}), y dura {c1['ajustes']['minutos'] * 60:.0f} s")
     if perdida:

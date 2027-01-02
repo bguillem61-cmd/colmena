@@ -336,7 +336,7 @@ func loEnsenado(k *libro.Cuentas) any {
 	if x == nil {
 		return nil
 	}
-	return map[string]any{"carrera": x.Carrera, "ultimo": x.Ultimo, "nota": x.Nota, "mejora": x.Mejora, "fichas": x.T, "cuentas": len(x.Cuentas), "u": x.U.String()}
+	return map[string]any{"carrera": x.Carrera, "ultimo": x.Ultimo, "nota": x.Nota, "puesto": x.Puesto, "mejora": x.Mejora, "fichas": x.T, "cuentas": len(x.Cuentas), "u": x.U.String()}
 }
 
 // milesimas escribe 4210 como 4,21.

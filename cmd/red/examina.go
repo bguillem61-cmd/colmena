@@ -134,8 +134,7 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 	azar := map[examenes.Encargo]string{}
 	for _, l := range x.listas {
 		for _, e := range l.Examenes {
-			i := slices.Index(e.Orden, yo)
-			if p := examenes.PlazosDe(x.red, e.Encargo.Semana); i < 0 || i >= e.Encargo.Llamados(p, ahora) || !strings.EqualFold(e.Encargo.Red, x.red.Contratos.Liquidador) {
+			if e.ConNota || slices.Contains(e.Sobran, yo) || !e.Encargo.Toca(examenes.PlazosDe(x.red, e.Encargo.Semana), e.Conocidas, slices.Index(e.Orden, yo), ahora) || !strings.EqualFold(e.Encargo.Red, x.red.Contratos.Liquidador) {
 				continue
 			}
 			toca[e.Encargo]++
@@ -215,7 +214,7 @@ func (x *examinador) daTiempoA(e examenes.Encargo, ahora int64) bool {
 	return x.daTiempo(e.Semana, ahora)
 }
 
-// daTiempo dice si un examen que se empiece ahora se puede acabar y firmar antes de que venza. Lo que tarda es lo que tardó aquí el último; si no se sabe, la mitad del plazo, y tres horas como mucho.
+// daTiempo dice si un examen que se empiece ahora se puede acabar y firmar antes de que venza. Lo que tarda es lo que tardó aquí el último; si no se sabe, lo que dura una tanda, que es lo que se le da a cada uno, y tres horas como mucho.
 func (x *examinador) daTiempo(semana uint32, ahora int64) bool {
 	return x.enTiempo(semana, ahora, x.tarda)
 }
@@ -224,7 +223,7 @@ func (x *examinador) enTiempo(semana uint32, ahora int64, tardo time.Duration) b
 	p := examenes.PlazosDe(x.red, semana)
 	tarda := int64(tardo.Seconds())
 	if tarda == 0 {
-		tarda = min((p.Cierra-p.Abre)/2, 3*3600)
+		tarda = min(p.Tanda, 3*3600)
 	}
 	return ahora+tarda+x.red.Perfil.Dia <= p.Tope
 }

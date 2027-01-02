@@ -57,8 +57,8 @@ func conservarMientras(ctx context.Context, datos string, red *perfil.Red, dadas
 	return parar
 }
 
-// conocidosDe da la gente conocida de esta semana (libro.Conocida) con lo que hay en este ordenador: las cuentas pagadas que guarda, ya comprobadas con el contrato, y la lista con la que nació la red, que se pide a las puertas una vez.
-// Es la misma con la que los puestos deciden cuál se examina. Si aquí falta alguna semana vale lo que haya; si no hay ninguna, no se sabe de nadie.
+// conocidosDe da la gente conocida de esta semana (libro.Ensenaban.Conocida) con lo que hay en este ordenador: las cuentas pagadas que guarda, ya comprobadas con el contrato, y la lista con la que nació la red, que se pide a las puertas una
+// vez, mientras cuente. Es la misma con la que los puestos deciden cuál se examina. Si aquí falta alguna semana vale lo que haya; si no hay ninguna, no se sabe de nadie.
 func conocidosDe(datos string, red perfil.Red, puertas func() []string) func() map[common.Address]int64 {
 	g := guarda.Guarda{Dir: guarda.Carpeta(datos, strings.ToLower(red.Contratos.Liquidador))}
 	var mu sync.Mutex
@@ -86,10 +86,10 @@ func conocidosDe(datos string, red perfil.Red, puertas func() []string) func() m
 			de[e] = r
 			return r, nil
 		})
-		if h != nil {
-			return h.De
+		if h == nil && falta { // alguien ha podido cobrar ya, y aquí no se sabe
+			return nil
 		}
-		if lista == nil && red.Historia != "" && !falta && time.Since(pedida) > 15*time.Second {
+		if lista == nil && red.Historia != "" && h.ConLista() && time.Since(pedida) > 15*time.Second {
 			pedida = time.Now()
 			ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
 			defer fin()
@@ -97,10 +97,7 @@ func conocidosDe(datos string, red perfil.Red, puertas func() []string) func() m
 				lista, _ = libro.LeerConocidos(b)
 			}
 		}
-		if falta { // alguien ha podido cobrar ya, y aquí no se sabe
-			return nil
-		}
-		return lista
+		return h.Conocida(lista)
 	}
 }
 

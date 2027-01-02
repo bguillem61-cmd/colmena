@@ -56,10 +56,15 @@ func (s *servidor) abrirCarreras(r *libro.Reglas) (*carreras.Guarda, error) {
 				l = append(l, s.sil.URL(i))
 			}
 			return s.puertasConRegistros(l)
-		}, Llevarse: s.paraCuaderno, Cada: s.cadaRegistros(), Prestado: s.o.prestaDisco(), Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Registro: s.reg,
+		}, Llevarse: s.paraCuaderno, Cada: s.cadaRegistros(), Prestado: s.o.prestaDisco(), Memoria: app.MemoriaTotal(), Comprobar: carreras.ConPython(s.entornoPython), Mejor: carreras.MejorConPython(s.entornoPython), Cumple: carreras.CumpleConPython(s.entornoPython), Registro: s.reg,
 		Pagado: func(ctx context.Context, id string) string {
 			if p := s.gestor.uno(); p != nil {
 				return p.UltimoPagado(ctx, id)
+			}
+			return ""
+		}, Examinado: func(ctx context.Context, id string) string {
+			if p := s.gestor.uno(); p != nil {
+				return p.Examinado(ctx, id)
 			}
 			return ""
 		}})

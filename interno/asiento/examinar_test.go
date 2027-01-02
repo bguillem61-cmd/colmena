@@ -6,10 +6,12 @@ import (
 	"maps"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
+	"colmena/interno/cadena"
+	"colmena/interno/examenes"
+	"colmena/interno/libro"
 	"colmena/interno/premios/falsa"
 )
 
@@ -68,6 +70,9 @@ func TestLaQueAcabaTardeSeExaminaEnSuFinal(t *testing.T) {
 	if e, err := x.as[5].ParaExaminar(context.Background(), 0, hora); err != nil || e == nil || e.Apunte != c.Ultimo() {
 		t.Errorf("%+v %v", e, err)
 	}
+	if _, hecho, hay := x.g[5].PasoComprobado(c.ID, c.Ultimo()); !hay || !hecho { // sin eso, la red no pasa nunca a usar lo que se aprendió en ella (cmd/red, pasoComprobado)
+		t.Error("lo que se examina no está comprobado hasta su final: ", hay, hecho)
+	}
 	// Sin ninguna carrera no hay nada que examinar.
 	y := nuevaAula(t, nil)
 	y.epoca(0, y.nodos(2))
@@ -79,138 +84,149 @@ func TestLaQueAcabaTardeSeExaminaEnSuFinal(t *testing.T) {
 	}
 }
 
-// Un puesto malo abre otra carrera con un solo apunte, que dice seguir a una que no existe: nadie puede saber si se pagaría. A los demás se la espera unos días, como para pagar, y después se dice igual qué se examina.
-func TestUnApunteSueltoNoFrenaLaNota(t *testing.T) {
-	x := nuevaAula(t, nil)
-	ctx := context.Background()
-	c, u := x.carrera("la de verdad", x.r.Puestos[2], 0, 100)
-	nadie := falsa.Nueva(t.TempDir(), "la que nadie ha visto", x.alumno("nadie"), "")
-	g := nadie.Tras(t.TempDir(), "la del puesto malo", x.r.Puestos[8], 1)
-	g.Paso(x.ms(0, 0.3), false, nil)
-	m := httptest.NewServer(g)
-	t.Cleanup(m.Close)
-	x.todas(u, m.URL)
-	x.epoca(0, x.nodos(2))
-	dia := x.r.Red.Perfil.Dia
-	hora := x.r.Reglas.FinEpoca(0) + dia
-	for x.reloj.ahora().Unix() < hora+2*dia {
-		x.pasos(3, time.Second)
-	}
-	if e, err := x.as[1].ParaExaminar(ctx, 0, hora); !errors.Is(err, ErrTodavia) {
-		t.Errorf("no espera a la que falta: %+v %v", e, err)
-	}
-	for x.reloj.ahora().Unix() < hora+(diasRegistros+1)*dia {
-		x.pasos(3, time.Second)
-	}
-	for i := range 8 {
-		if e, err := x.as[i].ParaExaminar(ctx, 0, hora); err != nil || e == nil || e.Carrera != c.ID {
-			t.Errorf("el puesto %d: %+v %v", i, e, err)
+// Un puesto malo abre otra carrera que dice seguir a una que no existe: nadie puede saber si se pagaría. Si va antes, a los demás se la espera unos días, como para pagar, y después se dice igual qué se examina. Si va detrás, no se la espera nada.
+func TestUnaQueSigueAOtraQueNoExisteNoFrenaLaNota(t *testing.T) {
+	for _, antes := range []bool{false, true} {
+		x, ctx := nuevaAula(t, nil), t.Context()
+		p := x.porSitio(0)
+		suyo := p[8]
+		if antes {
+			suyo = p[0]
+		}
+		c, u := x.carrera("la de verdad", x.r.Puestos[p[4]], 0, 100)
+		nadie := falsa.Nueva(t.TempDir(), "la que nadie ha visto", x.alumno("nadie"), "")
+		g := nadie.Tras(t.TempDir(), "la del puesto malo", x.r.Puestos[suyo], 1)
+		g.Paso(x.ms(0, 0.3), false, nil)
+		g.Paso(x.ms(0, 0.9), false, nil)
+		m := httptest.NewServer(g)
+		t.Cleanup(m.Close)
+		x.todas(u, m.URL)
+		x.epoca(0, x.nodos(2))
+		dia := x.r.Red.Perfil.Dia
+		hora := x.r.Reglas.FinEpoca(0) + dia
+		for x.reloj.ahora().Unix() < hora+2*dia {
+			x.pasos(3, time.Second)
+		}
+		if e, err := x.as[1].ParaExaminar(ctx, 0, hora); antes != errors.Is(err, ErrTodavia) || !antes && (e == nil || e.Carrera != c.ID) {
+			t.Errorf("la que falta va antes %v: %+v %v", antes, e, err)
+		}
+		for x.reloj.ahora().Unix() < hora+(diasRegistros+1)*dia {
+			x.pasos(3, time.Second)
+		}
+		for i := range 8 {
+			if e, err := x.as[i].ParaExaminar(ctx, 0, hora); err != nil || e == nil || e.Carrera != c.ID {
+				t.Errorf("la que falta va antes %v: el puesto %d: %+v %v", antes, i, e, err)
+			}
 		}
 	}
 }
 
-// Dos carreras que se podrían pagar la misma semana: la de verdad y una con más unidades en la que solo hay cuentas de quien la abrió. La regla no puede saber cuál es cuál, y no elige ninguna.
-// El relevo de una a otra dentro de la semana es otra cosa: ahí sí se dice qué se examina.
-func TestDosCarrerasQueNoSeRelevanNoSeExaminanSolas(t *testing.T) {
-	ctx := context.Background()
-	enseñan := func(x *aula, n int, quien ...string) (l []falsa.Aporte) {
-		for i, q := range quien {
-			l = append(l, falsa.Aporte{Quien: x.alumno(q), Fichas: n, Por: x.alumno(quien[(i+1)%len(quien)])})
-		}
-		return l
-	}
-	type pide struct {
-		que  string
-		dos  bool // si las toma por rivales
-		hace func(x *aula) (primera, segunda *falsa.Carrera)
-	}
-	nueva := func(x *aula, nombre string, puesto int) *falsa.Carrera {
-		return falsa.Nueva(x.t.TempDir(), nombre, x.r.Puestos[puesto], "")
-	}
-	for _, y := range []pide{
-		{"una inventada, con más unidades", true, func(x *aula) (_, _ *falsa.Carrera) {
-			a, b := nueva(x, "la de verdad", 2), nueva(x, "la inventada", 8)
-			a.Paso(x.ms(0, 0.3), false, enseñan(x, 100, "a", "b"))
-			b.Paso(x.ms(0, 0.3), false, enseñan(x, 300, "m1", "m2", "m3", "m4"))
-			return a, b
-		}},
-		{"una inventada, que dice seguir a la de verdad mientras sigue en marcha", true, func(x *aula) (_, _ *falsa.Carrera) {
-			a := nueva(x, "la de verdad", 2)
-			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
-			b := a.Tras(x.t.TempDir(), "la inventada", x.r.Puestos[8], 1)
-			b.Paso(x.ms(0, 0.4), false, enseñan(x, 300, "m1", "m2", "m3", "m4"))
-			a.Paso(x.ms(0, 0.6), false, enseñan(x, 100, "a", "b"))
-			return a, b
-		}},
-		{"la segunda no tiene nada comprobado", false, func(x *aula) (_, _ *falsa.Carrera) {
-			a, b := nueva(x, "la de verdad", 2), nueva(x, "la vacía", 8)
-			a.Paso(x.ms(0, 0.3), false, enseñan(x, 100, "a", "b"))
-			b.Paso(x.ms(0, 0.3), false, nil)
-			return a, b
-		}},
-		{"dos sueltas del mismo puesto: la buena, y una con cuentas suyas", true, func(x *aula) (_, _ *falsa.Carrera) {
-			a, b := nueva(x, "la de verdad", 2), nueva(x, "la inventada", 2)
-			a.Paso(x.ms(0, 0.3), false, enseñan(x, 50, "a", "b"))
-			b.Paso(x.ms(0, 0.3), false, enseñan(x, 300, "m1", "m2", "m3", "m4"))
-			return a, b
-		}},
-		{"el mismo puesto pierde su mesa y abre otra desde donde se quedó", false, func(x *aula) (_, _ *falsa.Carrera) {
-			a := nueva(x, "la primera", 2)
-			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
-			b := a.Tras(x.t.TempDir(), "la segunda", x.r.Puestos[2], 1)
-			b.Paso(x.ms(0, 0.6), false, enseñan(x, 300, "a", "b"))
-			return a, b
-		}},
-		{"y si vuelve a fallar, otra más", false, func(x *aula) (_, _ *falsa.Carrera) {
-			a := nueva(x, "la primera", 2)
-			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
-			b := a.Tras(x.t.TempDir(), "la segunda", x.r.Puestos[2], 1)
-			b.Paso(x.ms(0, 0.4), false, enseñan(x, 100, "a", "b"))
-			b.Paso(x.ms(0, 0.6), false, enseñan(x, 300, "a", "b"))
-			return a, b
-		}},
-		{"la primera llega a su final a mitad de semana y otro puesto abre la que la sigue, con más trabajo", true, func(x *aula) (_, _ *falsa.Carrera) {
-			a := nueva(x, "la primera", 2)
-			a.Paso(x.ms(0, 0.2), false, enseñan(x, 100, "a", "b"))
-			a.Paso(x.ms(0, 0.4), true, enseñan(x, 100, "a", "b"))
-			b := a.Tras(x.t.TempDir(), "la segunda", x.r.Puestos[5], 2)
-			b.Paso(x.ms(0, 0.6), false, enseñan(x, 300, "a", "b"))
-			return a, b
-		}},
-		{"un apagón: la primera se queda a medias y otro puesto abre otra desde ahí", false, func(x *aula) (_, _ *falsa.Carrera) {
-			a := nueva(x, "la primera", 2)
-			a.Paso(x.ms(0, 0.2), false, enseñan(x, 300, "a", "b"))
-			a.Paso(x.ms(0, 0.4), false, enseñan(x, 100, "a", "b")) // el último, que quien abre la otra no llegó a conocer
-			b := a.Tras(x.t.TempDir(), "la segunda", x.r.Puestos[5], 1)
-			b.Paso(x.ms(0, 0.6), false, enseñan(x, 100, "a", "b"))
-			return a, b
-		}},
-	} {
-		x := nuevaAula(t, nil)
-		a, b := y.hace(x)
-		var us []string
-		for _, c := range []*falsa.Carrera{a, b} {
-			s := httptest.NewServer(c)
-			t.Cleanup(s.Close)
-			us = append(us, s.URL)
-		}
-		x.todas(us...)
-		x.epoca(0, x.nodos(2))
-		hora := x.r.Reglas.FinEpoca(0) + x.r.Red.Perfil.Dia
-		for x.reloj.ahora().Unix() < hora+2*x.r.Red.Perfil.Dia {
-			x.pasos(3, time.Second)
-		}
-		for i := range x.as {
-			e, err := x.as[i].ParaExaminar(ctx, 0, hora)
-			var dos *DosCarreras
-			switch {
-			case !y.dos && (err != nil || e == nil):
-				t.Errorf("%s: el puesto %d dice %+v %v", y.que, i+1, e, err)
-			case y.dos && (!errors.As(err, &dos) || e != nil):
-				t.Errorf("%s: el puesto %d elige una: %+v %v", y.que, i+1, e, err)
-			case y.dos && (dos.Carreras[0] == dos.Carreras[1] || !slices.Contains([][2]int{{3, 9}, {9, 3}, {6, 3}, {3, 3}}, dos.Puestos) || (dos.Puestos == [2]int{3, 3}) != strings.Contains(y.que, "del mismo puesto")):
-				t.Errorf("%s: no dice bien quién abrió cada una: %v", y.que, err)
+// Ataque: uno de los nueve, una semana en la que va antes, abre otra carrera y esconde lo que escribieron sus equipos. Los demás la esperan tres DIA, y hasta entonces nadie sabe qué se examina. Los plazos de quien examina empiezan a contar ahí: a los tres primeros del
+// sorteo les quedan los mismos días que a los de detrás, y todavía no se ha llamado a nadie más. Antes ya se les había acabado, y ganaba quien contestara en el acto.
+func TestEsconderOtraCarreraNoLeQuitaElTiempoAQuienExamina(t *testing.T) {
+	x := nuevaAula(t, nil)
+	va := x.porSitio(0)
+	c, u := x.carrera("la buena", x.r.Puestos[va[1]], 0, 100)
+	mala := x.anda(x.abreEn("la que esconde", va[0], 0), false, 10, []string{"suya 1", "suya 2"}, .1, .5)
+	x.enOtroOrden(u, mesaQueEsconde(t, mala))
+	p, dia := examenes.PlazosDe(x.r.Red, 0), x.r.Red.Perfil.Dia
+	lo := func(ahora int64) (saben int) {
+		x.reloj.en(ahora, 0)
+		for _, a := range x.as {
+			a.pasoEnsenar(t.Context())
+			if e, err := a.ParaExaminar(t.Context(), 0, p.Abre); err == nil && e != nil && e.Carrera == c.ID {
+				saben++
+			} else if !errors.Is(err, ErrTodavia) {
+				t.Errorf("dice %+v %v", e, err)
 			}
 		}
+		return saben
 	}
+	if n := lo(p.Cuenta - 1); n != 0 {
+		t.Errorf("un momento antes lo saben %d: la prueba no prueba nada", n)
+	}
+	if n := lo(p.Cuenta); n != 9 {
+		t.Errorf("cuando empiezan a contar los plazos lo saben %d de los nueve", n)
+	}
+	for ahora := p.Cuenta; ahora < p.Cuenta+min(2*dia, p.Tanda); ahora++ {
+		if e := (examenes.Encargo{}); !e.Toca(p, 18, 2, ahora) || e.Toca(p, 18, 3, ahora) {
+			t.Fatalf("a los %d s de saberlo, ya no es solo de los tres primeros", ahora-p.Cuenta)
+		}
+	}
+}
+
+// unaVezMal es una cadena que no contesta una vez a una pregunta: la raíz de las cuentas de una semana.
+type unaVezMal struct {
+	cadena.Cadena
+	falta int
+}
+
+func (c *unaVezMal) Raiz(ctx context.Context, e uint32) ([32]byte, error) {
+	if c.falta > 0 {
+		c.falta--
+		return [32]byte{}, errors.New("el servidor de la cadena no contesta")
+	}
+	return c.Cadena.Raiz(ctx, e)
+}
+
+// De quién se conoce sale a quién le toca examinar: a dos puestos honrados no les puede salir otra gente. Pasados tres DIA desde que se abría el examen, a uno recién encendido le bastaba con que la cadena no le contestara una vez, o con que
+// estuvieran apagados los demás, para quedarse con la lista con la que nació la red, y sin decirlo. Ahora dice que le falta algo. Solo si las cuentas las han perdido todos se hace como si nadie tuviera historia.
+func TestPorUnFalloNoSaleOtraGenteConocida(t *testing.T) {
+	ctx, p := t.Context(), &publicos{m: map[string][]byte{}}
+	x := nuevaAula(t, nil)
+	x.conNotas(p)
+	x.naceCon(map[string]int64{"de la lista": 1000})
+	c, u := x.carrera("la de la semana 0", x.r.Puestos[0], 0, 100) // enseñan a y b
+	x.todas(u)
+	x.epoca(0, x.nodos(3))
+	x.notaSinMejora(p, 0, c)
+	x.madurar(0)
+	x.hastaPagada(0, 60)
+	dia := x.r.Red.Perfil.Dia
+	x.reloj.en(max(x.r.Reglas.FinEpoca(7)+(1+diasRegistros)*dia+1, x.reloj.ahora().Unix()), 0)
+	const noSabe, conHistoria, soloLista = "no lo sabe", "conoce a quien enseñó", "conoce solo a la lista"
+	mira := func(que string, i int, quiero string) {
+		t.Helper()
+		k, err := x.as[i].Conocen(ctx, 7)
+		conoce := func(quien string) bool {
+			return slices.ContainsFunc(k, func(y libro.DePuesto) bool { return y.Hizo[x.dir(quien)] > 0 })
+		}
+		dice := noSabe
+		switch {
+		case err == nil && conoce("a"):
+			dice = conHistoria
+		case err == nil && conoce("de la lista"):
+			dice = soloLista
+		case k != nil || !errors.Is(err, ErrTodavia):
+			dice = "no dice que le falte nada"
+		}
+		if dice != quiero {
+			t.Errorf("%s, el puesto %d %s, y se esperaba que %s: %v (%v)", que, i+1, dice, quiero, k, err)
+		}
+	}
+	apaga := func(si bool) {
+		for i := 2; i < len(x.as); i++ {
+			x.apagado[i].Store(si)
+		}
+	}
+	for _, i := range []int{0, 1} { // recién encendidos: no recuerdan nada
+		x.as[i].ensenaban.m, x.as[i].ensenaban.pagadas = nil, nil
+	}
+	x.as[0].c.Cadena = &unaVezMal{x.as[0].c.Cadena, 1}
+	mira("la cadena no contesta una vez", 0, noSabe)
+	mira("y un momento después, sí", 0, conHistoria)
+	x.vaciar(0, 0, 1)
+	apaga(true)
+	mira("empieza de cero, y los demás están apagados", 1, noSabe)
+	apaga(false)
+	mira("y cuando vuelven", 1, conHistoria)
+	x.vaciar(0, todos()...)
+	for _, a := range x.as {
+		a.ensenaban.m, a.ensenaban.pagadas = nil, nil
+	}
+	mira("no las tiene nadie", 2, noSabe)
+	x.reloj.mas(time.Duration(11*dia) * time.Second)
+	mira("once DIA después", 2, noSabe)
+	x.reloj.mas(time.Duration(2*dia) * time.Second)
+	mira("trece DIA después", 2, soloLista)
 }

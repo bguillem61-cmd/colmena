@@ -817,8 +817,8 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 	if p.V != 1 || p.Red != a.r.TextoRed() {
 		return nil, no(http.StatusConflict, "otra_red", "La propuesta es de otra red.")
 	}
-	a.firmaMu.Lock()
-	defer a.firmaMu.Unlock()
+	a.firmaMu[quien].Lock()
+	defer a.firmaMu[quien].Unlock()
 	f, err := a.mirarCadena(ctx)
 	if err != nil {
 		return nil, no(http.StatusServiceUnavailable, "sin_cadena", "Este puesto no consigue leer la cadena.")
@@ -835,10 +835,8 @@ func (a *Asiento) FirmarPropuesta(ctx context.Context, s tipos.Sobre, firme bool
 	if p.Epoca < f.proxima {
 		return nil, no(http.StatusConflict, "cerrada", "Esa época ya está cerrada en la cadena.")
 	}
-	if a.veces == nil || len(a.veces) > 1000 {
-		a.veces = map[[3]uint32]int{}
-	}
-	if a.veces[[3]uint32{p.Epoca, p.Intento, uint32(quien)}]++; a.veces[[3]uint32{p.Epoca, p.Intento, uint32(quien)}] > maxPropuestas {
+	veces, esta := &a.veces[quien], [2]uint32{p.Epoca, p.Intento}
+	if apuntarEn(veces, esta, (*veces)[esta]+1); (*veces)[esta] > maxPropuestas {
 		return nil, no(http.StatusTooManyRequests, "muchas", "Ese puesto ya ha propuesto demasiadas veces en este intento.")
 	}
 	// Nadie puede saltarse una época anterior que todavía tiene algo que pagar.

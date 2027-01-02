@@ -418,6 +418,13 @@ func leerCarpeta(carpeta string) (m Mesa, err error) {
 	return m, err
 }
 
+// DeRegistros lee una carrera de la carpeta en la que guarda sus registros un puesto. Aquí no se lleva.
+func DeRegistros(carpeta string) (Mesa, error) {
+	m, err := leerCarpeta(carpeta)
+	m.copia, m.carpeta = false, ""
+	return m, err
+}
+
 // quienAbre mira en lo guardado quién abrió de verdad la carrera: quien firmó su primer paso o, si aún no ha dado ninguno y es la que abrió este ordenador, él.
 func (m *Mesa) quienAbre(carpeta string) {
 	f, err := os.Open(filepath.Join(carpeta, premios.FApuntes))

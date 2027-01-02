@@ -101,6 +101,9 @@ que tarda. La que sigue a otra dice a cuál (`sigue_a`) y la `huella` con la que
 ([protocolo](../../spec/PROTOCOLO.md), «De dónde puede partir una carrera»). Los dos contadores miran los mismos casos escritos a mano (`pruebas/comienzos.json`), y `python3 pruebas/encadenar.py --casos 5000` los
 compara con miles al azar.
 
+**Cuál se paga si esa semana hay varias y no tiene nota.** La que va antes ([PROTOCOLO](../../spec/PROTOCOLO.md), sección 5, «Cuál va antes»): de las que duraron un DIA o más, la del puesto que va primero en el orden de esa semana, que sale del azar público; y
+tiene que tener trabajo comprobado. Lo que duró llega hasta que la tomó otra mesa con los votos de la mitad del trabajo o menos, si pasó (`tomada`, también en `semana.py`): de una carrera de la que se fueron todos se queda con el mando quien quiera. `contable2.py` mira las carreras que enseña el puesto y dice si la que se pagó era esa (`por_turno` y `la_que_vale`, en `semana.py`). `python3 pruebas/diferencial.py turnos 20000 1` compara la regla con la del programa.
+
 **Lo que ocupa.** Lo que escriben los equipos son 3,9 bytes por ficha, y 0,44 comprimido (carrera de cuatro equipos del 30 de diciembre: 14,6 millones de fichas, 57 MB, 6,5 comprimidos). Los puestos lo guardan comprimido. Volver a poner
 las notas cuesta 0,4 milésimas de segundo cada una: 5.352 notas de esa carrera, en 2,2 segundos y ninguna distinta.
 

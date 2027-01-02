@@ -23,7 +23,7 @@ func elEjemplo() (*libro.Reglas, libro.Entrada) {
 	p.Ensenar = perfil.Ensenar{Parte: 700, Meta: 10_000}
 	r := redfalsa.Nueva(redfalsa.Opciones{Semilla: "aspirante", Perfil: p})
 	return r.Reglas, libro.Entrada{Epoca: 8, Azar: r.Azar, Presupuesto: big.NewInt(1_000_000), // 700.000 para enseñar
-		Ensenanza: &libro.Ensenanza{Carrera: sha("1"), Ultimo: sha("2"), Nota: sha("3"), Mejora: 4000, Unidades: map[common.Address]int64{d(0xa): 3000, d(0xb): 2000, d(0xc): 1000},
+		Ensenanza: &libro.Ensenanza{Carrera: sha("1"), Ultimo: sha("2"), Nota: sha("3"), Puesto: 5, Mejora: 4000, Unidades: map[common.Address]int64{d(0xa): 3000, d(0xb): 2000, d(0xc): 1000},
 			Aspirantes: []libro.DeAspirante{{Aspirante: sha("4"), Carrera: sha("5"), Ultimo: sha("6"), Nota: sha("7"), Mejora: 6500, Supera: 7200,
 				Unidades: map[common.Address]int64{d(0xb): 500, d(0xd): 2500, d(0xe): 800, d(0xf): 200}}},
 			Antes: &libro.Ensenaban{Semana: 1, Semanas: 2, De: map[common.Address]int64{d(0xa): 5000, d(0xb): 1500, d(0xd): 1000}}}}
@@ -39,7 +39,7 @@ func TestElEjemploHechoAMano(t *testing.T) {
 	l := func(n int) string { return fmt.Sprintf("0x%040x", n) }
 	quiero := strings.Join([]string{
 		fmt.Sprintf("rv1/resumen e=8 red=%s u=282187 uso=0 meta=1000 ref=-", r.TextoRed()), // 231.000 + 51.187
-		"n " + sha("1") + " " + sha("2") + " " + sha("3") + " 4000 6000 231000",
+		"n " + sha("1") + " " + sha("2") + " " + sha("3") + " 4000 6000 231000 5",
 		"e " + l(0xa) + " 3000", "e " + l(0xb) + " 2000", "e " + l(0xc) + " 1000",
 		"a " + sha("4") + " " + sha("5") + " " + sha("6") + " " + sha("7") + " 6500 4000 1 2 1500 51187", // su respaldo: 500 de b y, de d, los 1.000 que hizo entonces
 		"x " + l(0xb) + " 500", "x " + l(0xd) + " 1000", // e y f no enseñaban antes a la IA de la red: no cobran
@@ -204,6 +204,7 @@ func TestLeerLoDeUnaAspirante(t *testing.T) {
 	}
 	for que, cambia := range map[string]func(en *libro.Ensenanza){
 		"sin nota": func(en *libro.Ensenanza) { en.Aspirantes[0].Nota = "" }, "sin nombre": func(en *libro.Ensenanza) { en.Aspirantes[0].Aspirante = "ella" },
+		"con un puesto que no existe": func(en *libro.Ensenanza) { en.Puesto = 10 }, "con un puesto sin carrera": func(en *libro.Ensenanza) { en.Carrera, en.Ultimo, en.Nota = "", "", "" },
 		"con historia de hace muy poco": func(en *libro.Ensenanza) { en.Antes.Semana = 2 }, "con la misma dos veces": func(en *libro.Ensenanza) { en.Aspirantes = append(en.Aspirantes, en.Aspirantes[0]) },
 	} {
 		_, en := elEjemplo()

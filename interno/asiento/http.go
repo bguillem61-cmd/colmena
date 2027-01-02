@@ -462,7 +462,9 @@ func (a *Asiento) postPropuestas(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer soltar()
-	f, err := a.FirmarPropuesta(r.Context(), c.Sobre, r.URL.Query().Get("firme") == "1")
+	ctx, fin := context.WithTimeout(r.Context(), a.t.Firmar) // lo que espera quien la propone (reunirFirmas). Uno malo no colgaría
+	defer fin()
+	f, err := a.FirmarPropuesta(ctx, c.Sobre, r.URL.Query().Get("firme") == "1")
 	if err != nil {
 		var z *Rechazo
 		if errors.As(err, &z) {
@@ -481,7 +483,9 @@ func (a *Asiento) postVetos(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer soltar()
-	f, err := a.FirmarVeto(r.Context(), strings.TrimPrefix(strings.ToLower(c.ID), "0x"))
+	ctx, fin := context.WithTimeout(r.Context(), a.t.Firmar)
+	defer fin()
+	f, err := a.FirmarVeto(ctx, strings.TrimPrefix(strings.ToLower(c.ID), "0x"))
 	if err != nil {
 		a.negar(w, r, err)
 		return

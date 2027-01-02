@@ -59,7 +59,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
 - `control.puestos_ajenos`: cuántos puestos no son de la empresa, de 0 a 9. La web enseña el número más bajo de los que contestan:
   con 0 dice «Los 9 son nuestros»; si nadie lo manda, «sin datos».
 - `incidencias`: la web no enseña `texto`, que podría ser cualquier cosa. Si empieza por «El puesto N» escribe su propia frase
-  con ese número; si no, solo que hubo una avería. La misma, contada por varias puertas con menos de 5 minutos de diferencia, sale una
+  con ese número; si dice que en una semana hay varias carreras con trabajo, otra con la semana, los puestos que las abrieron y el de la que vale; si no, solo que hubo una avería. La misma, contada por varias puertas con menos de 5 minutos de diferencia, sale una
   vez. Arriba del todo solo sale la que siguen viendo dos servidores distintos; la que ve uno solo va en su plegado, y lo dice. La que empieza en el
   futuro no cuenta. Los simulacros salen de `hechos.json`, no de las puertas.
 - Las puertas ven datos parecidos pero no iguales. Para «ordenadores» y «ensenan» la web enseña la cifra más alta a la que llegan al menos dos

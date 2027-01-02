@@ -5,6 +5,7 @@
     sorteo2.py CARPETA --carreras DIR[,DIR…] [--malas F]    además, saca unidades.json de los registros de las carreras con el segundo programa de cuentas (mejora/premios/semana.py)
     sorteo2.py CARPETA --ensayo red.json                    además, saca unidades.json de las semanas pagadas de la red de prueba: CARPETA/semanas, comprobadas con lo que hay en la cadena (pruebas/contable2.py)
     sorteo2.py --casos                                      lee de la entrada un caso por línea, {"azar": hex, "unidades": {cuenta: n}}, y escribe el orden de cada uno (lo usa la prueba de Go)
+    sorteo2.py --examen                                     lo mismo con el sorteo de quién examina cada semana (quien_examina), y escribe el orden y cuántas cuentas van por tandas
 
 No mira la firma BLS de drand, que pide una biblioteca: que el azar sea el de su ronda lo comprueba «red silla aceptar», y cualquiera en https://api.drand.sh.
 """
@@ -24,12 +25,38 @@ def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def orden(azar: bytes, unidades: dict[str, int]) -> list[str]:
+def por_suerte(antes: bytes, unidades: dict[str, int]) -> list[str]:
     """Cada cuenta saca un número entre 0 y 1 de su propio sha256, y va delante quien tenga menor -ln(número)/unidades: así la suerte es proporcional a las unidades."""
     def sitio(c: str):
-        n = int.from_bytes(hashlib.sha256(b"rv1/nacer" + azar + bytes.fromhex(c[2:])).digest()[:8], "big") >> 11
+        n = int.from_bytes(hashlib.sha256(antes + bytes.fromhex(c[2:])).digest()[:8], "big") >> 11
         return -((Decimal(2 * n + 1) / Decimal(1 << 54)).ln()) / Decimal(unidades[c]), c
     return sorted((c for c in unidades if unidades[c] > 0), key=sitio)
+
+
+def orden(azar: bytes, unidades: dict[str, int]) -> list[str]:
+    return por_suerte(b"rv1/nacer" + azar, unidades)
+
+
+def quien_examina(azar: bytes, semana: int, aspirante: str, filas: dict[str, dict[str, int]], hicieron: dict[str, int]) -> tuple[list[str], int]:
+    """A quién se llama para examinar una semana, por orden, y cuántos de los primeros van por tandas (spec/PROTOCOLO.md, «Quién contesta»). filas es la gente conocida: «puesto 3», «lista 4», «lista»…, y lo que hizo cada cuenta.
+    En cada vuelta se baraja el orden de las filas y de cada una sale la primera que no haya salido ya. hicieron es lo de esa semana, en la carrera de la IA de la red: de ahí sale el relleno, detrás.
+    aspirante es el nombre de la que se examina, o nada si es la IA de la red. Qué carrera es no entra en el sorteo: su identificador lo elige quien la abre."""
+    con = lambda que: f"rv1/examen/{que}".encode() + azar + aspirante.encode() + semana.to_bytes(4, "big")
+    tandas, todos, minimo, sin_nadie = (12, 18, 3, 12) if aspirante else (18, 30, 2, 30)
+    quedan = {f: por_suerte(con(f), hizo) for f, hizo in filas.items() if semana < 52 or not f.startswith("lista ")}
+    salen, vuelta = [], 0
+    while len(salen) < tandas and any(quedan.values()):
+        for h, f in sorted((hashlib.sha256(con(f"{f}/vuelta {vuelta}")).digest(), f) for f in quedan if quedan[f]):
+            if f.startswith("lista ") and int.from_bytes(h[-8:], "big") % 52 >= 52 - semana:
+                continue  # la lista, en el sitio de un puesto que falta, entra cada vez en menos vueltas
+            nuevas = [c for c in quedan[f] if c not in salen]
+            salen, quedan[f] = salen + nuevas[:1], nuevas[1:]
+            if len(salen) == tandas:
+                break
+        vuelta += 1
+    conocidas = len(salen)
+    salen += [c for c in por_suerte(con("relleno"), hicieron) if c not in salen]
+    return (salen[:sin_nadie], min(len(salen), sin_nadie)) if conocidas < minimo else (salen[:todos], conocidas)
 
 
 def canonico(o) -> bytes:
@@ -105,12 +132,12 @@ def de_semanas(regla: dict, carpeta: Path, red: dict) -> dict:
             if c2.raiz_de(t) != raiz or not t.split("\n", 1)[0].split(" ")[1] == f"e={e}":
                 raise SystemExit(f"NO CUADRA: las cuentas de la semana {e} no son las que se pagaron")
             paga = cuenta = False
-            for l in t.splitlines()[1:]:
+            for l in c2.lineas(t)[1:]:
                 x = l.split(" ")
                 if x[0] == "d" and x[5] != "0":
                     u["repasos"][x[3]] = u["repasos"].get(x[3], 0) + 1
-                elif x[0] == "n":  # lo último es lo que se creó por enseñar a la IA de la red: si fue cero, lo de cada uno no cuenta. Y si se pagó sin nota (la cuarta casilla), no cuenta nada de esa semana: nadie ha mirado si se enseñó algo
-                    paga, cuenta = x[6] != "0", x[6] == "0" or x[3] != "-"
+                elif x[0] == "n":  # la séptima casilla es lo que se creó por enseñar a la IA de la red: si fue cero, lo de cada uno no cuenta. Y si se pagó sin nota (la cuarta casilla), o no es de ninguno de los nueve puestos (la octava), no cuenta nada de esa semana: nadie ha mirado si se enseñó algo, o la pudo llenar a solas quien la tomó
+                    paga, cuenta = x[6] != "0", x[7] != "-" and (x[6] == "0" or x[3] != "-")
                 elif cuenta and (x[0] == "x" or x[0] == "e" and paga):
                     hizo[x[1]] = max(hizo.get(x[1], 0), int(x[2]))
         u["semanas"].append(hizo)
@@ -123,6 +150,11 @@ def main() -> None:
         for l in sys.stdin:
             c = json.loads(l)
             print(json.dumps(orden(bytes.fromhex(c["azar"]), c["unidades"])))
+        return
+    if a == ["--examen"]:
+        for l in sys.stdin:
+            c = json.loads(l)
+            print(json.dumps(quien_examina(bytes.fromhex(c["azar"]), c["semana"], c["aspirante"], c["filas"], c["hicieron"])))
         return
     if not a or a[0].startswith("-"):
         raise SystemExit(__doc__)

@@ -41,6 +41,7 @@ const (
 	FAjustes, FManifiesto, FBanco, FApuntes, DRespuestas = "mesa.json", "manifiesto.json", "banco.jsonl", "apuntes.jsonl", "respuestas"
 
 	maxApunte = 16 << 20 // bytes de una línea de la cadena
+	maxFirma  = 200      // letras de la firma de un aporte: las de verdad son 132, y se tiene en la memoria
 )
 
 // Conf son los ajustes de una carrera. Su identificador es el sha256 de todos ellos: nadie puede enseñar otros con el mismo nombre.
@@ -55,6 +56,8 @@ type Conf struct {
 	ParteDe    string // sha256 de lo ya aprendido de lo que parte; vacío si parte de cero
 	SigueA     string // la carrera a la que sigue, si no parte de lo que usa la red
 	Huella     string // de los números con los que empieza
+	Desde      int64  // cuándo dice quien la abrió que lo hizo, en milésimas (relevo.desde): de ahí sale de qué semana es y cuánto duró. 0 = no lo dice
+	Primera    string // la cuenta que la abre (relevo.primera): su primer paso solo lo puede cerrar ella
 	Manifiesto string
 	Banco      string
 	Respuestas int64 // por ejercicio
@@ -143,6 +146,12 @@ func LeerConf(b []byte) (Conf, error) {
 		return mal("falta un sha256")
 	}
 	_, c.Atada = relevo["final"]
+	c.Primera, _ = relevo["primera"].(string)
+	if n, ok := relevo["desde"].(json.Number); ok { // escrito como lo escribe la mesa: sin decimales ni exponente
+		if v, err := strconv.ParseInt(string(n), 10, 64); err == nil && v > 0 {
+			c.Desde = v
+		}
+	}
 	if x, hay := relevo["sin_repasar"]; hay {
 		n, _ := x.(json.Number)
 		v, err := strconv.ParseInt(string(n), 10, 64)
@@ -260,8 +269,9 @@ type Apunte struct {
 	esperan []entrada // los de recién llegados, hasta que alguien los repase
 	repasos []repasado
 	fuera   []common.Address
-	ronda   int64    // la de azar público con la que se sortea qué se repasa de lo que lleva
-	azar    []tirada // el de los sorteos que ya han salido
+	ronda   int64          // la de azar público con la que se sortea qué se repasa de lo que lleva
+	azar    []tirada       // el de los sorteos que ya han salido
+	manda   common.Address // la mesa que manda después de este apunte (Seguir)
 }
 
 type tirada struct {
@@ -322,7 +332,9 @@ func leerCuerpo(e *Apunte, c objeto) (*Apunte, error) {
 	if !e.Paso {
 		return e, nil
 	}
-	e.Fin, e.Huella = string(c["fin"]) == "true", palabra(c["huella"])
+	if e.Fin, e.Huella = string(c["fin"]) == "true", palabra(c["huella"]); len(e.Huella) > 64 {
+		return nil, mal
+	}
 	for _, k := range []struct {
 		de string
 		a  *[]entrada
@@ -335,7 +347,7 @@ func leerCuerpo(e *Apunte, c objeto) (*Apunte, error) {
 			o, _ := abrir(x)
 			n := entrada{id: palabra(o["id"]), nombre: palabra(o["nombre"]), resp: palabra(o["resp"]), firma: palabra(o["f"])}
 			m := reAporte.FindStringSubmatch(n.nombre)
-			if m == nil || m[2] != palabra(o["cuenta"]) || !esSha(n.id) || !esSha(n.resp) {
+			if m == nil || m[2] != palabra(o["cuenta"]) || !esSha(n.id) || !esSha(n.resp) || len(n.firma) > maxFirma {
 				return nil, mal
 			}
 			n.cuenta = common.HexToAddress(m[2])
@@ -425,7 +437,18 @@ func Abrir(carpeta, hasta string) (*Registros, error) {
 		return nil, err
 	}
 	defer f.Close()
-	s := bufio.NewScanner(f)
+	if err := r.Leer(f, hasta, true); err != nil {
+		return nil, err
+	}
+	if hasta != "" && r.Ultimo() != hasta {
+		return nil, ErrOtraCadena
+	}
+	return r, nil
+}
+
+// Leer pone detrás de los que hay los apuntes que vienen ahí, uno por línea, hasta el que se diga; «», todos. Si uno no vale se para, y los de antes se quedan. lineas: si cada uno se queda en la memoria también tal como está escrito, que ocupa más que lo demás.
+func (r *Registros) Leer(de io.Reader, hasta string, lineas bool) error {
+	s := bufio.NewScanner(de)
 	s.Buffer(make([]byte, 0, 64<<10), maxApunte+1)
 	for (hasta == "" || r.Ultimo() != hasta) && s.Scan() {
 		if len(bytes.TrimSpace(s.Bytes())) == 0 {
@@ -436,13 +459,13 @@ func Abrir(carpeta, hasta string) (*Registros, error) {
 			err = r.Seguir(e)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("la cadena de la carrera falla en el apunte %d: %w", len(r.Cadena)+1, err)
+			return fmt.Errorf("la cadena de la carrera falla en el apunte %d: %w", len(r.Cadena)+1, err)
+		}
+		if !lineas {
+			e.Linea = nil
 		}
 	}
-	if hasta != "" && r.Ultimo() != hasta && s.Err() == nil {
-		return nil, ErrOtraCadena
-	}
-	return r, s.Err()
+	return s.Err()
 }
 
 // ErrSinPasos: esa carrera no tiene todavía ningún apunte.
@@ -479,13 +502,25 @@ func LeerSuelto(d *json.Decoder) (*Apunte, error) {
 // ErrOtraCadena: el apunte que se busca no está en esta cadena. O le faltan los últimos, o es otra rama.
 var ErrOtraCadena = errors.New("ese apunte no está en la cadena de la carrera")
 
-// Seguir pone un apunte detrás de los que hay, si es el que toca.
+// Seguir pone un apunte detrás de los que hay, si es el que toca y lo firma quien puede: cada paso, la mesa que manda, que es la que dicen los ajustes o, después de un relevo, la que lo firmó. El primero es siempre un paso: antes nadie tiene con qué votar
+// otra mesa. Si los votos de un relevo valen lo dice el programa de la carrera; aquí lo puede firmar cualquiera.
 func (r *Registros) Seguir(e *Apunte) error {
 	if e.Anterior != r.Ultimo() {
 		return errors.New("no sigue al anterior")
 	}
-	if n := len(r.Cadena); n > 0 && (e.Ms < r.Cadena[n-1].Ms || r.Cadena[n-1].Fin) {
-		return errors.New("es de antes que el anterior, o de después de acabar")
+	manda := common.HexToAddress(r.Conf.Primera)
+	if n := len(r.Cadena); n > 0 {
+		if manda = r.Cadena[n-1].manda; e.Ms < r.Cadena[n-1].Ms || r.Cadena[n-1].Fin {
+			return errors.New("es de antes que el anterior, o de después de acabar")
+		}
+	} else if !e.Paso {
+		return errors.New("el primer apunte no es un paso")
+	}
+	if e.Paso && e.Quien != manda {
+		return errors.New("no lo firma la mesa que manda")
+	}
+	if e.manda = manda; !e.Paso {
+		e.manda = e.Quien
 	}
 	r.Cadena = append(r.Cadena, e)
 	return nil

@@ -66,8 +66,9 @@ Llevar una mesa no da monedas por sí sola. Lo que da monedas es el trabajo comp
 
 ## Abrir una carrera nueva
 
-Casi nunca hace falta. Los servidores que llevan alguno de los nueve puestos procuran que siempre haya una: si no ven ninguna en marcha, la abre el
-puesto al que le toca por sorteo, y los demás la copian. Cada carrera acaba con su semana, y entonces sale la siguiente.
+Casi nunca hace falta. Los servidores que llevan alguno de los nueve puestos procuran que siempre haya una. Cada semana un sorteo público los pone en orden:
+la abre el que va antes, y los demás la copian. Cada carrera acaba con su semana, y entonces sale la siguiente. Si hay varias, tu mesa copia la del puesto que
+va antes, que es la que se paga.
 
 También puede abrirla cualquiera:
 
@@ -92,7 +93,7 @@ sigue igual: guarda los registros con los que se paga, y sus turnos para abrir c
 
 - Tiene que poder entrarse por el puerto 8080. Si es otro: `--puerto-mesa 8090`. Si desde fuera se llega por otra dirección: `--url-mesa http://IP:PUERTO`.
 - Para que no lleve ninguna carrera: `--sin-carreras`.
-- De las carreras que acaban guarda los registros y lo aprendido, y borra lo que ocupa. Quedan las cinco últimas.
+- De las carreras que acaban guarda los registros y lo aprendido, y borra lo que ocupa. Quedan las cinco últimas. Si deja una a medias por otra de un puesto que va antes, la guarda entera un día, por si tiene que volver a ella.
 
 ## Lo que todavía no hay
 

@@ -8,8 +8,9 @@ Hacen falta mesa.json, manifiesto.json, banco.jsonl, apuntes.jsonl y respuestas/
 - La cadena se comprueba entera: firmas, enlaces, sorteos, votos, y que cada aporte y cada repaso lo firmó su cuenta.
 - De los aportes de los apuntes de esas horas (`--desde` <= ms < `--hasta`), también de los que esperan, se comprueba que sus respuestas son las del apunte y se vuelven a poner **todas** las notas.
 
-Sale con 0 y escribe un JSON: `carrera`, `apuntes`, `ultimo` (el sha256 del último apunte) y `malas`, los aportes que dicen alguna nota que no es, o contestan un ejercicio que no les tocaba. Si algo
-no cuadra, sale con 1 y dice qué. Lo que no mira: los números del añadido, que eso lo rehace cada mesa (relevo.py), ni si el azar publicado es el de drand (`azares`: cuántos lleva).
+Sale con 0 y escribe un JSON: `carrera`, `apuntes`, `ultimo` (el sha256 del último apunte) y `malas`, los aportes que dicen alguna nota que no es, o contestan un ejercicio que no les tocaba. Y a qué
+hora, en milésimas, tomó el mando otra mesa por primera vez sin que se pueda saber que la gente la quería (0, nunca): `pocos`, con los votos de la mitad del trabajo o menos; `pronto`, con los de más, pero
+en los primeros pasos, cuando la mitad la junta cualquiera. Si algo no cuadra, sale con 1 y dice qué. Lo que no mira: los números del añadido, que eso lo rehace cada mesa (relevo.py), ni si el azar publicado es el de drand (`azares`: cuántos lleva).
 Solo biblioteca estándar.
 """
 
@@ -216,6 +217,13 @@ def olvidar(e: ca.Apunte) -> None:
     e.s, e.votos, e.c = {}, [], {k: e.c[k] for k in ("ms", "azar", "paso") if k in e.c}
 
 
+def tomada(cad: ca.Cadena) -> dict:
+    """Cuándo tomó el mando por primera vez, en una cadena ya comprobada, una mesa a la que no consta que siguiera la gente. Para eso basta con una cuenta que haya trabajado algo en una carrera de la que se
+    fueron todos, y desde ahí puede alargarla y llenarla a solas: lo que venga detrás no es de quien la abrió (interno/libro/turno.go y premios/semana.py)."""
+    la = lambda vale: next((e.c["ms"] for e in cad.es if e.pocos and vale(e)), 0)
+    return {"pocos": la(lambda e: not e.pronto), "pronto": la(lambda e: e.pronto)}
+
+
 def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corrector=CORRECTOR, sabidas=None, ejercicios_de=None, reloj="") -> dict:
     """Lanza Falsa si algo no cuadra. `sabidas`: {ronda: azar} de drand, para comparar el que publica la carrera; si falta alguna, lanza cadena.Faltan. None: eso no se mira.
     `ejercicios_de`: el fichero de la aspirante a la que se enseña, o vacío si es la IA con la que nació la red; los ejercicios tienen que ser los que salen de lo que practica y de una ronda pública. None: no se mira.
@@ -284,7 +292,7 @@ def comprobar(carpeta, carrera="", desde=0, hasta=1 << 62, vocabulario="", corre
     if reloj and ejercicios_de is not None:
         from . import niveles
         niveles.apuntar(d, _de_verdad(d), conf, reloj)
-    return {"carrera": ident, "apuntes": len(cad.es), "ultimo": cad.ultimo, "malas": malas, "pasos": cad.paso, "fin": cad.fin, "aportes": len(vistos), "notas": notas.puestas, "azares": sum(len(e.c["azar"]) for e in cad.es if e.tipo == "paso")}
+    return {"carrera": ident, "apuntes": len(cad.es), "ultimo": cad.ultimo, "malas": malas, **tomada(cad), "pasos": cad.paso, "fin": cad.fin, "aportes": len(vistos), "notas": notas.puestas, "azares": sum(len(e.c["azar"]) for e in cad.es if e.tipo == "paso")}
 
 
 def _de_verdad(d: Path) -> Path:

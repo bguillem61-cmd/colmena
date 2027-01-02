@@ -54,7 +54,7 @@ func (x casoDeComienzo) sale(t *testing.T) string {
 		return r, true
 	}
 	c := Comienzos{Receta: "buena", Registros: registros, Parches: func(e uint32) []string { return x.Parches[min(int(e), len(x.Parches)-1)] },
-		EpocaEn: func(seg int64) (uint32, bool) { return uint32(seg / 7), seg >= 0 }, Sentado: func(q common.Address, _ int64) bool { return q == puesto },
+		EpocaEn: func(seg int64) (uint32, bool) { return uint32(seg / 7), seg >= 0 }, Puesto: func(q common.Address, _ int64) int { return map[common.Address]int{puesto: 1}[q] },
 		Pagada: func(_ context.Context, e uint32) string { return x.Pagadas[strconv.Itoa(int(e))] },
 		Nota: func(_ context.Context, e uint32) (*notas.Aprobada, error) {
 			n, ok := x.Notas[strconv.Itoa(int(e))]

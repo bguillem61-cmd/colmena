@@ -1,6 +1,7 @@
 package asiento
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -45,17 +46,36 @@ func tramoDe(l *libro.Reglas, e uint32) (desde, hasta, corte int64) {
 type eleccion struct {
 	x     *tipos.Ensenado // nil = ninguna
 	s     *carreras.Semana
-	m     int64       // la mejora de la nota
-	visto int64       // desde cuándo se sabe, en milésimas
-	falta error       // hay una que habría que pagar, y sus registros no están enteros
-	todas []candidata // las que se podrían pagar, también la elegida
-	ella  laQueCobra  // la aspirante que cobra (aspirantes.go)
+	r     *premios.Registros
+	de    int        // de qué puesto es la semana, de 1 a 9; 0 = de ninguno (Comienzos.deQuienEs)
+	m     int64      // la mejora de la nota
+	visto int64      // desde cuándo se sabe, en milésimas
+	falta error      // hay una que va antes, y sus registros no están enteros
+	esa   candidata  // cuál; sin registros, si es que no se conoce ninguna
+	noSe  error      // no se puede saber cuál va antes
+	ella  laQueCobra // la aspirante que cobra (aspirantes.go)
 }
 
-// candidata es una carrera que se podría pagar esa semana: sus registros hasta el corte, y lo que se enseñó.
+// candidata es una carrera que se podría pagar esa semana: sus registros hasta el corte, y lo que se enseñó. Sin s, no se ha podido comprobar.
 type candidata struct {
 	r *premios.Registros
 	s *carreras.Semana
+}
+
+// pocos es cuándo la tomó otra mesa con los votos de casi nadie. 0 = nunca, o no se sabe.
+func (x candidata) pocos() int64 {
+	if x.s == nil {
+		return 0
+	}
+	return x.s.Pocos
+}
+
+// tomada es cuándo la tomó por primera vez otra mesa a la que no consta que siguiera la gente, con pocos votos o en los primeros pasos, en milésimas. 0 = nunca.
+func (x candidata) tomada() int64 {
+	if x.s == nil {
+		return 0
+	}
+	return cmp.Or(min(x.s.Pocos, x.s.Pronto), x.s.Pocos, x.s.Pronto)
 }
 
 func (l eleccion) ensenanza() *libro.Ensenanza {
@@ -64,7 +84,7 @@ func (l eleccion) ensenanza() *libro.Ensenanza {
 	}
 	x := &libro.Ensenanza{Aspirantes: l.ella.d, Antes: l.ella.antes}
 	if l.x != nil {
-		x.Carrera, x.Ultimo, x.Nota, x.Mejora, x.Unidades = l.x.Carrera, l.x.Ultimo, l.x.Nota, l.m, l.s.Unidades
+		x.Carrera, x.Ultimo, x.Nota, x.Puesto, x.Mejora, x.Unidades = l.x.Carrera, l.x.Ultimo, l.x.Nota, l.de, l.m, l.s.Unidades
 	}
 	return x
 }
@@ -80,9 +100,6 @@ func (l eleccion) propone() *tipos.Ensenado {
 	}
 	return x
 }
-
-// mejorQue: más unidades; si son las mismas, la de identificador menor.
-func mejorQue(a, b *carreras.Semana) bool { return a.T > b.T || a.T == b.T && a.Carrera < b.Carrera }
 
 // pagable dice por qué no se puede pagar una carrera en una semana, o "" si se puede. r llega al menos hasta el corte. El error es que no se puede saber.
 func pagable(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, nota *notas.Aprobada) (string, error) {
@@ -100,41 +117,152 @@ func pagable(ctx context.Context, c Comienzos, r *premios.Registros, e uint32, n
 	return "", nil
 }
 
+// sePaga es pagable y, si no hay nota, que la carrera sea de esa semana. Se mira al elegir y al firmar, y no en CarreraVale: de la que sigue otra puede contar un paso que cerró tarde. Una que cierra su primer paso antes de abrirse no cuadra, y se ve sin
+// comprobarla entera: si no, quien tuvo un puesto podría abrir una cada semana con un primer paso de entonces, esconder sus ficheros y hacer esperar a los demás.
+func sePaga(ctx context.Context, c Comienzos, reglas *libro.Reglas, r *premios.Registros, e uint32, nota *notas.Aprobada) (string, error) {
+	if w, ok := reglas.SemanaDeCarrera(r.Conf.Desde); nota == nil && (!ok || w != e) {
+		return "no es de esa semana, por cuándo se abrió", nil
+	}
+	if _, abrio, ok := r.Abrio(); nota == nil && ok && abrio < r.Conf.Desde {
+		return "dice que se abrió después de cerrar su primer paso", nil
+	}
+	return pagable(ctx, c, r, e, nota)
+}
+
+// turno de una carrera en su semana, para saber cuál va antes: solo hace falta si hay varias y no hay nota. pocos: cuándo la tomó otra mesa con los votos de casi nadie (carreras.Tomada). Sin comprobarla no se sabe, y entonces sale el mejor que puede
+// tener.
+func (c Comienzos) turno(ctx context.Context, reglas *libro.Reglas, r *premios.Registros, e uint32, pocos int64) (t libro.Turno, err error) {
+	orden, err := c.Orden(ctx, e)
+	if err != nil {
+		return t, err
+	}
+	sitio, fue := tipos.NumPuestos, false
+	if i := c.queLaAbrio(r); i > 0 {
+		quien, _, _ := r.Abrio()
+		sitio, fue = orden[i-1], c.Puesto(quien, reglas.FinEpoca(e)-1) != i
+	}
+	return turnoCon(reglas, sitio, fue, r, e, pocos), nil
+}
+
+// turnoCon es lo mismo cuando ya se sabe el sitio de quien la abrió, y si seguía en él al acabar la semana.
+func turnoCon(reglas *libro.Reglas, sitio int, fue bool, r *premios.Registros, e uint32, pocos int64) libro.Turno {
+	ultimo := r.Conf.Desde
+	_, hasta, _ := tramoDe(reglas, e)
+	if pocos > 0 {
+		hasta = min(hasta, pocos)
+	}
+	for _, x := range r.Antes(hasta).Cadena {
+		if x.Paso {
+			ultimo = x.Ms
+		}
+	}
+	return reglas.TurnoDe(r.Conf.ID, sitio, fue, r.Conf.Desde, ultimo)
+}
+
+// vaAntes dice si de dos carreras de una semana sin nota vale la primera: la que tiene trabajo comprobado y, si lo tienen las dos, o ninguna, la que va antes. De la que no tiene s no se sabe todavía lo que se enseñó.
+//
+// pasado: cuando ya manda quien propone (propone.go) se comparan también dos cadenas de la misma carrera, y una que tomó otra mesa puede durar más que la de verdad. Entonces, de las de un mismo puesto va primero la que no tomó nadie. Sigue siendo un solo
+// orden entre todas, las de una carrera y las de otras, y hace falta que lo sea.
+func (c Comienzos) vaAntes(ctx context.Context, reglas *libro.Reglas, a, b candidata, e uint32, pasado ...bool) (bool, error) {
+	if a.s != nil && b.s != nil && (a.s.T > 0) != (b.s.T > 0) {
+		return a.s.T > 0, nil
+	}
+	x, err := c.turno(ctx, reglas, a.r, e, a.pocos())
+	if err != nil {
+		return false, err
+	}
+	y, err := c.turno(ctx, reglas, b.r, e, b.pocos())
+	if slices.Contains(pasado, true) && (a.tomada() > 0) != (b.tomada() > 0) && x.Sitio == y.Sitio && x.Fue == y.Fue && x.Corta == y.Corta && (!x.Corta || x.Dura == y.Dura) {
+		return b.tomada() > 0, err
+	}
+	return x.Antes(y), err
+}
+
+// porTurno da las carreras que se podrían pagar una semana, contando de cada una solo lo cerrado hasta una hora, en milésimas. Primero, la que va antes, por lo que se sepa ya de cada una: al comprobar la que sale primera se puede ver que no duró lo que
+// parecía, y entonces va más atrás. porque: por qué de una no se sabe todavía si se podría pagar. sabido: solo lo que ya se conocía aquí a esa hora (loSabido).
+func porTurno(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada, corte int64, sabido ...int64) (l []carreras.Una, porque map[string]error, err error) {
+	desde, hasta, _ := tramoDe(reglas, e)
+	va := map[string]libro.Turno{}
+	porque = map[string]error{}
+	for _, u := range g.Todas() {
+		if u.Registros = loSabido(u, sabido...).Antes(corte); !u.Registros.Tiene(desde, hasta) {
+			continue
+		}
+		por, err := sePaga(ctx, c, reglas, u.Registros, e, nota)
+		if por != "" {
+			continue
+		}
+		l, porque[u.Conf.ID] = append(l, u), err
+	}
+	if len(l) < 2 {
+		return l, porque, nil
+	}
+	for _, u := range l {
+		pocos := int64(0)
+		if s, _ := g.Hecha(u.Conf.ID, u.Registros.Ultimo(), desde, hasta); s != nil {
+			pocos = s.Pocos
+		}
+		if va[u.Conf.ID], err = c.turno(ctx, reglas, u.Registros, e, pocos); err != nil {
+			return nil, nil, err
+		}
+	}
+	slices.SortFunc(l, func(a, b carreras.Una) int {
+		if va[a.Conf.ID].Antes(va[b.Conf.ID]) {
+			return -1
+		}
+		return 1
+	})
+	return l, porque, nil
+}
+
 // elegir busca, entre las carreras guardadas, la que toca pagar por una semana. Las que no se conocen, o de las que falta algo, no se pueden pagar.
 func elegir(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada) (l eleccion) {
 	_, _, corte := tramoDe(reglas, e)
 	return elegirA(ctx, g, reglas, c, e, nota, corte)
 }
 
-// elegirA es lo mismo, contando de cada carrera solo lo cerrado hasta una hora, en milésimas.
-func elegirA(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada, corte int64) (l eleccion) {
+// elegirA es lo mismo, contando de cada carrera solo lo cerrado hasta una hora, en milésimas. Va por su orden hasta la primera que cuadra y tiene trabajo comprobado: de las que van detrás no hace falta ni tener lo que escribieron los equipos, así que con
+// esconderlo nadie que vaya detrás hace esperar a los demás. Si al comprobar una se ve que la tomó otra mesa con los votos de casi nadie, se ordenan otra vez: con eso solo puede ir más atrás, nunca más adelante, así que la que queda primera ya comprobada
+// va antes que todas.
+func elegirA(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, nota *notas.Aprobada, corte int64, sabido ...int64) (l eleccion) {
 	desde, hasta, _ := tramoDe(reglas, e)
-	for _, u := range g.Todas() {
-		r := u.Registros.Antes(corte)
-		if !r.Tiene(desde, hasta) {
-			continue
+	hay, porque, err := porTurno(ctx, g, reglas, c, e, nota, corte, sabido...)
+	if err != nil {
+		return eleccion{noSe: err}
+	}
+	contada := map[string]bool{}
+	for i := 0; i < len(hay); i++ {
+		u := hay[i]
+		r, s, err := u.Registros, (*carreras.Semana)(nil), porque[u.Conf.ID]
+		if err == nil {
+			s, err = g.Semana(ctx, u.Conf.ID, r.Ultimo(), desde, hasta)
 		}
-		if por, err := pagable(ctx, c, r, e, nota); err != nil {
-			l.falta = fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err)
-			continue
-		} else if por != "" {
-			continue
-		}
-		s, err := g.Semana(ctx, u.Conf.ID, r.Ultimo(), desde, hasta)
-		switch {
-		case errors.Is(err, carreras.ErrNoCuadra):
-			continue // no es una carrera de verdad
-		case err != nil:
-			l.falta = fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err)
-			continue
-		}
-		l.todas = append(l.todas, candidata{r, s})
-		if l.s == nil || mejorQue(s, l.s) {
-			l.s, l.x = s, &tipos.Ensenado{Carrera: s.Carrera, Ultimo: s.Ultimo}
-			l.visto = max(s.Visto, u.VistoHasta(len(r.Cadena)))
-			if nota != nil {
-				l.x.Nota, l.m = nota.Sha256, nota.Mejora
+		if s != nil && s.Pocos > 0 && len(hay) > 1 && !contada[u.Conf.ID] {
+			contada[u.Conf.ID] = true
+			if hay, porque, err = porTurno(ctx, g, reglas, c, e, nota, corte, sabido...); err != nil {
+				return eleccion{noSe: err}
 			}
+			i, l = -1, eleccion{}
+			continue
+		}
+		if errors.Is(err, carreras.ErrNoCuadra) {
+			continue // no es una carrera de verdad
+		} else if err != nil {
+			if l.falta == nil {
+				l.falta, l.esa.r = fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err), r
+			}
+			continue
+		}
+		if l.s != nil && s.T == 0 {
+			continue
+		}
+		l.s, l.r, l.x, l.de = s, r, &tipos.Ensenado{Carrera: s.Carrera, Ultimo: s.Ultimo}, c.deQuienEs(reglas, candidata{r, s}, e, nota)
+		l.visto = max(s.Visto, u.VistoHasta(len(r.Cadena)))
+		if nota != nil {
+			l.x.Nota, l.m = nota.Sha256, nota.Mejora
+		}
+		if s.T > 0 {
+			break
 		}
 	}
 	if nota != nil && l.x == nil && l.falta == nil {
@@ -148,6 +276,20 @@ func elegirA(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Co
 // sabeIA falla si este puesto no sabe seguro a qué IA se enseñó en una semana, con qué receta y desde dónde. Que le falte ese fichero no quiere decir que lo enseñado no valga: no se mira hasta que lo tenga.
 func (a *Asiento) sabeIA(ctx context.Context, e uint32) error {
 	return a.c.Vigencias.AlMenos(ctx, a.r.UltimoTurno(e, a.ahora().Unix()))
+}
+
+// sabeSillas falla si este puesto no sabe seguro quién ocupaba los nueve al acabar una semana. De quién abrió una carrera depende si se paga, y además se escribe en las cuentas: con una historia más corta le saldrían otras que a los demás.
+func (a *Asiento) sabeSillas(ctx context.Context, e uint32) error {
+	if a.c.Cadena == nil || a.r.Sillas().Al() >= a.r.FinEpoca(e) {
+		return nil
+	}
+	c, fin := context.WithTimeout(ctx, a.t.Peticion)
+	defer fin()
+	ahora, err := a.c.Cadena.Ahora(c)
+	if err != nil {
+		return fmt.Errorf("no puedo leer la hora de la cadena: %w", err)
+	}
+	return a.sil.AlMenos(c, min(ahora, a.r.FinEpoca(e)))
 }
 
 // iaSabida es una marca de cuándo supo este puesto que la red pasaba a enseñar a otra IA.
@@ -179,6 +321,9 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	if err := a.sabeIA(ctx, e); err != nil {
 		return l, err
 	}
+	if err := a.sabeSillas(ctx, e); err != nil {
+		return l, err
+	}
 	nota, err := a.notaParaCerrar(ctx, e)
 	if err != nil {
 		return l, err
@@ -186,12 +331,18 @@ func (a *Asiento) elegir(ctx context.Context, e uint32) (l eleccion, err error) 
 	if nota != nil {
 		a.c.Carreras.Pide(nota.Carrera)
 	}
-	l = elegir(ctx, a.c.Carreras, a.r, a.comienzos(), e, nota)
+	if l, si := a.fijada(ctx, e, nota); si {
+		return l, nil
+	}
+	if l = elegir(ctx, a.c.Carreras, a.r, a.comienzos(), e, nota); l.noSe != nil {
+		return l, l.noSe
+	}
 	if _, _, corte := tramoDe(a.r, e); l.x == nil && l.falta == nil && a.c.Carreras.Mirado() < a.preguntarDesde(corte) {
 		l.falta = errors.New("acabo de arrancar y todavía no he preguntado a todos si hay alguna carrera")
 	} else if l.x == nil && l.falta == nil && corte < 1000*a.abierto { // quien lo ocupaba antes la habría visto
 		l.falta = errors.New("este puesto es nuevo y no conoce ninguna carrera de esa semana: puede que otro puesto o alguna puerta la tenga")
 	}
+	a.fijar(e, l)
 	return l, nil
 }
 
@@ -205,10 +356,10 @@ func (a *Asiento) esperoHasta(e uint32) int64 {
 // de verdad.
 func esperaRegistros(dia int64) int64 { return max(diasRegistros*dia, min(15*60, 20*dia)) }
 
-// miEnsenado es lo que este puesto pondría en una propuesta. Si hay una carrera que pagar y aún faltan registros, espera unos días antes de cerrar sin ella. sinElla: sin mirar qué aspirante cobra.
+// miEnsenado es lo que este puesto pondría en una propuesta. Si a la carrera que va antes le faltan registros, la espera unos días antes de pagar la siguiente, o de cerrar sin ninguna. sinElla: sin mirar qué aspirante cobra.
 func (a *Asiento) miEnsenado(ctx context.Context, e uint32, sinElla ...bool) (eleccion, error) {
 	l, err := a.elegir(ctx, e)
-	if err == nil && l.x == nil && l.falta != nil && a.ahora().Unix() < a.esperoHasta(e) {
+	if err == nil && l.falta != nil && a.ahora().Unix() < a.esperoHasta(e) {
 		err = fmt.Errorf("espero a tener enteros los registros de lo que se enseñó en la época %d: %w", e, l.falta)
 	}
 	if err == nil && a.ensena() && !slices.Contains(sinElla, true) {
@@ -252,6 +403,11 @@ func (a *Asiento) revisarLaDeLaRed(ctx context.Context, e uint32, x *tipos.Ensen
 		return l, noPuedo(err)
 	}
 	exigible := cuando.Add(-a.t.Gracia).UnixMilli()
+	// Quien firmó unas cuentas ya publicadas miró su reloj, y cuando se publicaron lo dice la cadena, que puede ir un poco por detrás: por unos segundos no se vetan.
+	manda := a.mandaQuienPropone(e, cuando.Add(entre(a.ahora().Sub(cuando), 0, a.t.Gracia)).Unix())
+	if manda && mia.x != nil && !a.laPuedenMirar(ctx, e, mia.x) {
+		mia = eleccion{}
+	}
 	falta := func(carrera, que string, v ...any) error {
 		z := no(http.StatusConflict, codRegistros, que, v...)
 		z.IDs = []string{carrera}
@@ -277,8 +433,13 @@ func (a *Asiento) revisarLaDeLaRed(ctx context.Context, e uint32, x *tipos.Ensen
 		return l, no(http.StatusConflict, "nota", "La nota aprobada de esa semana no es la que dice la propuesta.")
 	}
 	desde, hasta, corte := tramoDe(a.r, e)
-	r, err := a.hasta(ctx, x, quien)
-	if u, ok := a.c.Carreras.La(x.Carrera); err != nil && ok && len(u.Registros.Antes(corte).Cadena) > 0 && u.VistoHasta(1) <= exigible {
+	var r *premios.Registros
+	if manda { // no se mira si la cadena es la de aquí: se hacen las cuentas con la suya (propone.go)
+		r, err = a.laDeQuienPropone(ctx, e, x, quien)
+	} else {
+		r, err = a.hasta(ctx, x, quien)
+	}
+	if u, ok := a.c.Carreras.La(x.Carrera); err != nil && !manda && ok && len(u.Registros.Antes(corte).Cadena) > 0 && u.VistoHasta(1) <= exigible {
 		return l, falta(x.Carrera, "La cadena de la carrera %.12s… que hay aquí, y que es la buena, no pasa por el último apunte de la propuesta.", x.Carrera)
 	} else if err != nil {
 		return l, noPuedo(err)
@@ -286,14 +447,19 @@ func (a *Asiento) revisarLaDeLaRed(ctx context.Context, e uint32, x *tipos.Ensen
 	if n := len(r.Cadena); n == 0 || r.Cadena[n-1].Ms >= corte {
 		return l, no(http.StatusConflict, "ensenado", "El último apunte de la propuesta es de después del cierre de esa semana.")
 	}
-	por, err := pagable(ctx, a.comienzos(), r, e, nota)
+	c := a.comienzos()
+	por, err := sePaga(ctx, c, a.r, r, e, nota)
+	if (err != nil || por != "") && r.Conf.SigueA != "" { // de la que sigue puede haber dos cadenas, y partir de la que aquí no está
+		a.c.Carreras.TraerAnteriores(ctx, a.basesDesde(quien), x.Carrera)
+		por, err = sePaga(ctx, c, a.r, r, e, nota)
+	}
 	for _, i := range ordenDesde(quien) { // si sigue a otra que aquí no está, la tendrá quien propone, o los demás
 		var f laAnterior
 		if !errors.As(err, &f) {
 			break
 		}
 		if i != a.yo && a.pedirCarrera(ctx, i, f.carrera) == nil {
-			por, err = pagable(ctx, a.comienzos(), r, e, nota)
+			por, err = sePaga(ctx, c, a.r, r, e, nota)
 		}
 	}
 	if err != nil {
@@ -303,22 +469,48 @@ func (a *Asiento) revisarLaDeLaRed(ctx context.Context, e uint32, x *tipos.Ensen
 		return l, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %s.", por)
 	}
 	// ¿Es ese el último? Lo que he sabido hace un momento no es motivo para negarse, como con los trabajos.
-	u, _ := a.c.Carreras.La(x.Carrera)
-	if n := len(r.Cadena); len(u.Registros.Antes(corte).Cadena) > n {
-		if v := u.VistoHasta(n + 1); v > 0 && v <= exigible {
-			return l, falta(x.Carrera, "A la propuesta le faltan los últimos %d apuntes de la carrera %.12s….", len(u.Registros.Antes(corte).Cadena)-n, x.Carrera)
+	u, ok := a.c.Carreras.La(x.Carrera)
+	if !ok {
+		return l, noPuedo(errors.New("acabo de quitar sus registros"))
+	}
+	n, mio, v := len(r.Cadena), u.Registros.Antes(corte), u.VistoHasta(len(r.Cadena)+1)
+	if manda { // Solo se mira contra lo que pagaría este puesto: si no, alargándola un poco antes de cada intento no se acabaría nunca. Y si a la de aquí la tomó otra mesa después de donde acaba la suya, tampoco: la que no tomó nadie la firman todos (vaAntes).
+		if mio, v = mia.r, mia.visto; mia.x == nil || mia.x.Carrera != x.Carrera || (candidata{mia.r, mia.s}).tomada() > r.Cadena[n-1].Ms {
+			v = 0
 		}
 	}
-	s, err := a.c.Carreras.Semana(ctx, x.Carrera, x.Ultimo, desde, hasta)
+	if v > 0 && v <= exigible && len(mio.Cadena) > n {
+		if _, pasa := mio.Hasta(x.Ultimo); pasa {
+			return l, falta(x.Carrera, "A la propuesta le faltan los últimos %d apuntes de la carrera %.12s….", len(mio.Cadena)-n, x.Carrera)
+		}
+	}
+	var s *carreras.Semana
+	if manda {
+		s, err = a.comprobarla(ctx, e, quien, x.Carrera, x.Ultimo)
+	} else {
+		s, err = a.c.Carreras.Semana(ctx, x.Carrera, x.Ultimo, desde, hasta)
+	}
 	if errors.Is(err, carreras.ErrNoCuadra) {
 		return l, no(http.StatusConflict, "ensenado", "Esa carrera no se paga: %v.", err)
 	} else if err != nil {
 		return l, noPuedo(err)
 	}
-	if mia.x != nil && mia.x.Carrera != x.Carrera && mejorQue(mia.s, s) && mia.visto <= exigible {
-		return l, falta(mia.x.Carrera, "Esa semana se paga la carrera %.12s…, en la que se enseñó más.", mia.x.Carrera)
+	suya := candidata{r, s}
+	// Entre dos carreras, la que va antes. Pasado el plazo, de la misma vale la de quien propone, menos si la tomó otra mesa sin que conste que la siguiera la gente, y con eso va detrás de la de aquí: separarse de una honrada a solas, sin un relevo, solo
+	// lo puede hacer quien tiene el mando. Si no, al que le tocaba justo entonces se quedaba con la semana de otro, con una versión escrita a solas.
+	if nota == nil && mia.x != nil && mia.visto <= exigible && (mia.x.Carrera != x.Carrera || manda && suya.tomada() > 0) {
+		if antes, err := c.vaAntes(ctx, a.r, candidata{mia.r, mia.s}, suya, e, manda); err != nil {
+			return l, noPuedo(err)
+		} else if antes {
+			return l, falta(mia.x.Carrera, "Esa semana se paga la carrera %.12s…, que va antes.", mia.x.Carrera)
+		}
 	}
-	if l.x, l.s = x, s; nota != nil {
+	if nota == nil && mia.esa.r != nil && mia.esa.r.Conf.ID != x.Carrera && cuando.Unix() < a.esperoHasta(e) { // se la espera, como quien propone
+		if antes, err := c.vaAntes(ctx, a.r, mia.esa, suya, e); err != nil || antes {
+			return l, noPuedo(cmp.Or(err, mia.falta))
+		}
+	}
+	if l.x, l.s, l.r, l.de = x, s, r, c.deQuienEs(a.r, suya, e, nota); nota != nil {
 		l.m = nota.Mejora
 	}
 	return l, nil
@@ -374,12 +566,14 @@ func (a *Asiento) pasoEnsenar(ctx context.Context) {
 		return
 	}
 	a.seguro("ensenado", func() error {
+		a.buscarAnteriores(ctx)
 		c, fin := context.WithTimeout(ctx, a.t.Peticion)
 		proxima, err := a.c.Cadena.ProximaEpoca(c)
 		fin()
 		if err != nil {
 			return err
 		}
+		defer a.pasoEncargos(ctx, proxima)
 		for e := proxima; a.ahora().Unix() >= a.r.CierreEntrega(e); e++ {
 			if l, err := a.elegir(ctx, e); err != nil {
 				return err

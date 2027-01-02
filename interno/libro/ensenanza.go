@@ -12,6 +12,7 @@ type Ensenanza struct {
 	Carrera  string                   // sha256 de sus ajustes; vacío si no hay ninguna que pagar de la IA de la red
 	Ultimo   string                   // sha256 del último apunte que entra
 	Nota     string                   // sha256 de la nota aprobada; vacío si no la hay
+	Puesto   int                      // de cuál de los nueve es la semana, de 1 a 9: el que ocupaba entonces quien cerró su primer paso. 0 = de ninguno: no lo ocupaba, o después la tomó otra mesa con los votos de casi nadie
 	Mejora   int64                    // lo que mejoró según esa nota, en milésimas de punto; sin nota, 0
 	Unidades map[common.Address]int64 // por cuenta
 
@@ -22,6 +23,7 @@ type Ensenanza struct {
 // Ensenado es lo que sale: va en el resumen, en la línea «n».
 type Ensenado struct {
 	Carrera, Ultimo, Nota string // vacíos si no hay
+	Puesto                int    // de cuál de los nueve puestos es la semana, de 1 a 9; 0 = de ninguno. De cada uno cuenta para la historia la última suya; las de ninguno, no (HistoriaDeEnsenar)
 	Mejora                int64
 	T                     int64    // unidades de todos
 	U                     *big.Int // monedas que se crean por enseñar, en unidades de 20 wei
@@ -85,7 +87,7 @@ func (r *Reglas) ensenado(presupuesto *big.Int, x *Ensenanza) *Ensenado {
 	if x == nil || x.Carrera == "" {
 		return k
 	}
-	if k.Carrera, k.Ultimo, k.Nota = x.Carrera, x.Ultimo, x.Nota; x.Nota != "" {
+	if k.Carrera, k.Ultimo, k.Nota, k.Puesto = x.Carrera, x.Ultimo, x.Nota, x.Puesto; x.Nota != "" {
 		k.Mejora = min(max(x.Mejora, 0), MaxMejora)
 	}
 	k.Cuentas, k.T = porCuentas(x.Unidades)

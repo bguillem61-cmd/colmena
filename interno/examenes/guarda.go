@@ -1,6 +1,8 @@
 package examenes
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/libro"
 	"colmena/interno/perfil"
 	"colmena/interno/puerta/enlace"
 
@@ -51,6 +54,8 @@ type Guarda struct {
 	semanas map[uint32]*Semana
 	envian  map[string]*envio // quién está mandando el suyo ahora mismo, o esperando a que se le abra
 
+	acuerdos map[uint32]*Acuerdo // cómo va este servidor con los demás en qué se examina (acuerdo.go). Solo en la de la red
+
 	// Los de cada aspirante van en su propia guarda, dentro de esta: así ninguna tapa ni borra los de otra. Lo que ocupa sitio en la memoria se cuenta entre todas.
 	otras  map[string]*Guarda // por el nombre de la aspirante. Solo en la de la red
 	dentro *Guarda            // la de la red, en las de las aspirantes
@@ -58,18 +63,25 @@ type Guarda struct {
 
 // Semana es lo que se sabe del examen de una semana.
 type Semana struct {
-	Encargo Encargo     `json:"encargo"`
-	Azar    string      `json:"azar"`  // el de su ronda
-	Orden   []string    `json:"orden"` // cuentas, por el orden del sorteo
-	Tengo   []*Recibido `json:"tengo"`
+	Encargo   Encargo     `json:"encargo"`
+	Azar      string      `json:"azar"`      // el de su ronda
+	Orden     []string    `json:"orden"`     // cuentas, por el orden del sorteo
+	Conocidas int         `json:"conocidas"` // cuántas de ellas, de las primeras, van por tandas (Orden). Detrás, el relleno
+	De        []string    `json:"de"`        // de qué fila salió cada una de las conocidas, o vacío (Orden)
+	Tengo     []*Recibido `json:"tengo"`
+	ConNota   bool        `json:"-"` // la cadena ya tiene su nota, aprobada o anunciada. Al arrancar se vuelve a mirar
 }
 
 // Recibido es un examen que está aquí.
 type Recibido struct {
 	Firmado
-	Visto int64      `json:"visto"`          // cuándo llegó, en milésimas
-	Nota  *Corregido `json:"nota,omitempty"` // lo que sale de él, cuando se ha corregido
+	Visto int64      `json:"visto"`           // cuándo llegó, en milésimas
+	Nota  *Corregido `json:"nota,omitempty"`  // lo que sale de él, cuando se ha corregido
+	Falla int        `json:"falla,omitempty"` // las veces que ha hecho fallar al programa que corrige
 }
+
+// maxFallos son las veces que se intenta corregir uno que hace fallar al programa. Después no vale: las notas esperan a que se corrija el que va antes, y con mandar uno así esperarían para siempre.
+const maxFallos = 3
 
 const semanasGuardadas = 4
 
@@ -156,7 +168,7 @@ func (g *Guarda) leer() *Guarda {
 	for _, f := range l {
 		var s Semana
 		b, err := os.ReadFile(f)
-		if err != nil || json.Unmarshal(b, &s) != nil || s.Encargo.vale() != nil {
+		if err != nil || json.Unmarshal(b, &s) != nil || s.Encargo.vale() != nil || s.Conocidas == 0 && len(s.Orden) > 0 || s.De == nil {
 			continue // se vuelve a calcular, y los exámenes se le piden a los demás
 		}
 		s.Tengo = slices.DeleteFunc(s.Tengo, func(r *Recibido) bool { _, err := os.Stat(g.ruta(s.Encargo.Semana, r.Cuenta)); return err != nil })
@@ -192,32 +204,64 @@ func escribir(ruta string, b []byte) error {
 	return err
 }
 
-// Poner lo que se examina de una semana. Si ya estaba lo mismo, no hace nada. Si estaba otra cosa, es que faltaba alguna carrera cuando se miró, y los exámenes que hubiera de aquello se olvidan.
-func (g *Guarda) Poner(e Encargo, az [32]byte, unidades map[common.Address]int64) error {
+// Poner es Abrir con el sorteo de esa gente.
+func (g *Guarda) Poner(e Encargo, az [32]byte, conocida []libro.DePuesto, esaSemana map[common.Address]int64) error {
+	return g.Abrir(Sortea(e, az, conocida, esaSemana))
+}
+
+// Abrir el examen que se ha acordado de una semana. Si ya estaba lo mismo, no hace nada. Si estaba otra cosa, los exámenes que hubiera de aquello se olvidan: lo que ya se ha examinado de otra cosa no cuenta. Si lo que se examina es lo mismo y a quien le toca
+// son otros, se cambia el sorteo, y de los exámenes se quedan los de quien sigue en él.
+func (g *Guarda) Abrir(f Fijado) error {
+	e := f.Encargo
 	if err := e.vale(); err != nil {
 		return err
 	}
+	n := &Semana{Encargo: e, Azar: f.Azar, Orden: append([]string{}, f.Orden...), Conocidas: f.Conocidas, De: append([]string{}, f.De...), Tengo: []*Recibido{}}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if s := g.semanas[e.Semana]; s != nil {
-		if s.Encargo == e {
-			return nil
-		}
+	var sobran []*Recibido
+	switch s := g.semanas[e.Semana]; {
+	case s == nil:
+	case s.Encargo != e || s.Azar != n.Azar:
 		delete(g.semanas, e.Semana)
 		if err := os.RemoveAll(g.carpeta(e.Semana)); err != nil {
 			return err
 		}
+	case s.Es(e, n.Orden, n.Conocidas) && slices.Equal(s.De, n.De):
+		return nil
+	default:
+		for _, r := range s.Tengo {
+			if n.Lugar(r.Cuenta) >= 0 {
+				n.Tengo = append(n.Tengo, r)
+			} else {
+				sobran = append(sobran, r)
+			}
+		}
 	}
-	s := &Semana{Encargo: e, Azar: hex.EncodeToString(az[:]), Orden: []string{}, Tengo: []*Recibido{}}
-	for _, c := range Orden(az, e, unidades) {
-		s.Orden = append(s.Orden, dir(c))
-	}
-	if err := g.guardar(s); err != nil {
+	if err := g.guardar(n); err != nil {
 		return err
 	}
-	g.semanas[e.Semana] = s
+	g.semanas[e.Semana] = n
+	for _, r := range sobran {
+		os.Remove(g.ruta(e.Semana, r.Cuenta))
+	}
 	g.quitar(e.Semana)
 	return nil
+}
+
+// ConNota apunta si una semana ya tiene nota en la cadena, aprobada o anunciada. Mientras la tenga, este puesto no le dice a nadie más que le toca: son horas de tarjeta, y ya no cambiarían nada. Al que esté contestando se le coge igual. Si tres puestos
+// paran la que se había anunciado, se vuelve a llamar a los que tocan a esa hora.
+func (g *Guarda) ConNota(semana uint32, si bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if s := g.semanas[semana]; s != nil {
+		s.ConNota = si
+	}
+}
+
+// Es dice si de esa semana se examina lo mismo y se les pide a los mismos, por el mismo orden. Es lo que tiene que ser igual en todos los puestos.
+func (s Semana) Es(e Encargo, orden []string, conocidas int) bool {
+	return s.Encargo == e && s.Conocidas == conocidas && slices.Equal(s.Orden, orden)
 }
 
 // De una semana, una copia de lo que se sabe. ok es falso si aquí no está abierta.
@@ -264,49 +308,126 @@ func (s Semana) Lugar(cuenta string) int { return slices.Index(s.Orden, strings.
 // Vale dice si ese examen se ha corregido y vale.
 func (r *Recibido) Vale() bool { return r.Nota != nil && r.Nota.NoVale == "" }
 
-// Mejores son los exámenes buenos que hay, por el orden del sorteo.
-func (s Semana) Mejores() (l []*Recibido) {
+// mejores son los exámenes buenos que pueden entrar en la nota, por el orden del sorteo, y cuántos son de los que van por tandas: los primeros. De cada puesto cuenta uno, el mejor puesto en el sorteo. En dos vueltas salen dos de cada uno, y cuando se ha
+// ido casi toda la gente de los demás, los dos del puesto malo, que contestan siempre, eran dos de los tres.
+func (s Semana) mejores() (l []*Recibido, conocidos int) {
+	var hay []*Recibido
 	for _, r := range s.Tengo {
-		if r.Vale() {
-			l = append(l, r)
+		if r.Vale() && s.Lugar(r.Cuenta) >= 0 {
+			hay = append(hay, r)
 		}
 	}
-	slices.SortFunc(l, func(a, b *Recibido) int { return s.Lugar(a.Cuenta) - s.Lugar(b.Cuenta) })
+	slices.SortFunc(hay, func(a, b *Recibido) int { return s.Lugar(a.Cuenta) - s.Lugar(b.Cuenta) })
+	ya := map[string]bool{}
+	for _, r := range hay {
+		i := s.Lugar(r.Cuenta)
+		if i < len(s.De) {
+			if ya[s.De[i]] {
+				continue
+			}
+			ya[s.De[i]] = true
+		}
+		if l = append(l, r); i < s.Conocidas {
+			conocidos++
+		}
+	}
+	return l, conocidos
+}
+
+// Cierre dice qué exámenes entran en la nota de esa semana a una hora (Unix), o nada si todavía hay que esperar a alguno. Por orden:
+//   - los tres primeros del sorteo, en cuanto estén. Si solo se conoce a dos, los dos;
+//   - al acabarse el plazo de cada tanda, los tres mejor puestos de las que ya han acabado. Uno que llega antes de que le toque no se pone por delante de nadie: quien se inventa las respuestas contesta en el acto;
+//   - cuando ya no queda más tiempo, los que haya de gente conocida, de la tanda que sean, aunque solo sean dos. A una aspirante, ni entonces;
+//   - y solo si no llegan, también el relleno, detrás de ellos. El de una semana puede ser entero de quien abrió la carrera, que apunta a cuentas suyas el trabajo que quiere.
+func (s Semana) Cierre(p Plazos, ahora int64) []*Recibido {
+	l, conocidos := s.mejores()
+	minimo, primeros := s.Encargo.Minimo(), min(PorTanda, s.Conocidas)
+	if primeros >= minimo && conocidos >= primeros && s.Lugar(l[primeros-1].Cuenta) == primeros-1 {
+		return l[:primeros]
+	}
+	if ahora >= p.Cierra {
+		if conocidos += min(len(l)-conocidos, s.rellenan(conocidos)); conocidos < minimo {
+			return nil
+		}
+		return l[:min(conocidos, PorTanda)]
+	}
+	if conocidos >= PorTanda && ahora >= s.Encargo.vence(p, s.Lugar(l[PorTanda-1].Cuenta)) {
+		return l[:PorTanda]
+	}
+	return nil
+}
+
+// rellenan dice cuántos del relleno pueden entrar, con los que hay de gente conocida. Si bastan esos, ninguno. Si solo hay uno, otro más, y vale el menor de los dos: cuando entraban dos, al puesto que abría la carrera le convenía que su cuenta conocida callara. Con otro honrado
+// eran dos, y mandaba el menor; callándose, entraban dos de los suyos y la nota la ponía él.
+func (s Semana) rellenan(conocidos int) int {
+	switch {
+	case conocidos >= s.Encargo.Minimo():
+		return 0
+	case conocidos == 1:
+		return 1
+	}
+	return s.Encargo.relleno()
+}
+
+// Sobran son las cuentas que todavía no han contestado y ya no pueden entrar en la nota: las del relleno, si han contestado bastantes de gente conocida, y las que salieron de un puesto detrás de otra que ya ha contestado. No se las llama: son casi dos horas de tarjeta.
+func (s Semana) Sobran() (l []string) {
+	_, conocidos := s.mejores()
+	ya := map[string]int{} // de cada fila, el lugar de la mejor puesta que ha contestado
+	for _, r := range s.Tengo {
+		if i := s.Lugar(r.Cuenta); r.Vale() && i >= 0 && i < len(s.De) {
+			if j, hay := ya[s.De[i]]; !hay || i < j {
+				ya[s.De[i]] = i
+			}
+		}
+	}
+	for i, c := range s.Orden {
+		j, hay := 0, false
+		if i < len(s.De) {
+			j, hay = ya[s.De[i]]
+		}
+		if (i >= s.Conocidas && conocidos >= s.Encargo.Minimo() || hay && j < i) && !slices.ContainsFunc(s.Tengo, func(r *Recibido) bool { return r.Cuenta == c }) {
+			l = append(l, c)
+		}
+	}
 	return l
 }
 
-// Cierre dice qué exámenes entran en la nota de esa semana a una hora (Unix), o nada si todavía hay que esperar a alguno. Los tres primeros del sorteo, en cuanto estén. Pasado su plazo, los tres
-// mejor puestos que haya. Y cuando ya no queda más tiempo, dos; a una aspirante, ni entonces.
-func (s Semana) Cierre(p Plazos, ahora int64) []*Recibido {
-	l := s.Mejores()
-	primeros, minimo := min(PorTanda, len(s.Orden)), s.Encargo.Minimo()
-	switch {
-	case len(l) >= minimo && len(l) >= primeros && s.Lugar(l[primeros-1].Cuenta) == primeros-1: // con dos que enseñen, los dos
-	case ahora >= p.Abre+p.Tanda && len(l) >= PorTanda:
-	case ahora >= p.Cierra && len(l) >= minimo:
-	default:
-		return nil
-	}
-	return l[:min(len(l), PorTanda)]
+// Hay dice cuántos exámenes que valgan hay ya de los que pueden entrar en la nota.
+func (s Semana) Hay() int {
+	l, conocidos := s.mejores()
+	return min(len(l), conocidos+s.rellenan(conocidos))
 }
 
-// Faltan dice cuántos exámenes que valgan faltan para que haya nota, cuando ya se ha acabado el plazo de los primeros a los que se llamó. Antes, 0: es pronto para decirlo.
+// Faltan dice cuántos faltan para que haya nota, cuando ya se ha acabado el plazo de los primeros a los que se llamó. Antes, 0: es pronto para decirlo.
 func (s Semana) Faltan(p Plazos, ahora int64) int {
-	if ahora < p.Abre+p.Tanda {
+	if ahora < p.Cuenta+p.Tanda {
 		return 0
 	}
-	return max(s.Encargo.Minimo()-len(s.Mejores()), 0)
+	return max(s.Encargo.Minimo()-s.Hay(), 0)
 }
 
-// Abiertos dice si ya se puede enseñar lo que contestó cada uno. Antes no: quien no ha acabado el suyo lo copiaría.
+// Abiertos dice si ya se puede enseñar lo que contestó cada uno. Antes no: quien no ha acabado el suyo lo copiaría. Uno que no vale no cuenta: como se puede cambiar por otro (Cambiar), con mandarlo se verían los de los demás antes de contestar de verdad. Los de una aspirante, hasta que
+// se acaba la segunda tanda: donde los DIA son más cortos, contestarla entera cuesta más que lo que dura una, y los tres primeros valen aunque lleguen después.
 func (s Semana) Abiertos(p Plazos, ahora int64) bool {
-	n := 0
+	n, primeros, acaba := 0, min(PorTanda, s.Conocidas), p.Cuenta+p.Tanda
+	if s.Encargo.Aspirante != "" {
+		acaba += p.Tanda
+	}
 	for _, r := range s.Tengo {
-		if i := s.Lugar(r.Cuenta); i >= 0 && i < PorTanda {
+		if i := s.Lugar(r.Cuenta); i >= 0 && i < primeros && r.Vale() {
 			n++
 		}
 	}
-	return ahora >= p.Abre+p.Tanda || n >= min(PorTanda, len(s.Orden))
+	return ahora >= acaba || n >= primeros
+}
+
+// Admite dice si a esa hora vale el examen de quien ha salido en ese lugar. De los que van por tandas vale también el de los tres siguientes a los llamados: otro servidor puede haber contado un repaso que aquí no está. Al relleno se le llama
+// entero, y no le hace falta.
+func (s Semana) Admite(p Plazos, lugar int, ahora int64) bool {
+	if 0 <= lugar && lugar < s.Conocidas {
+		lugar = max(lugar-PorTanda, 0)
+	}
+	return s.Encargo.Toca(p, s.Conocidas, lugar, ahora)
 }
 
 // Rechazo es por qué no se admite un examen.
@@ -320,17 +441,16 @@ func (r *Rechazo) Error() string { return r.Detalle }
 
 func no(estado int, codigo, detalle string) error { return &Rechazo{estado, codigo, detalle} }
 
-// LeToca mira si a esa cuenta le toca examinar esa semana y todavía no lo ha hecho. holgura son los puestos de más que se admiten: otro servidor puede haber contado un repaso que aquí no está.
-func (g *Guarda) LeToca(semana uint32, cuenta string, ahora int64, holgura int) (Encargo, error) {
+// LeToca mira si se admite el examen de esa cuenta, y todavía no está aquí.
+func (g *Guarda) LeToca(semana uint32, cuenta string, ahora int64) (Encargo, error) {
 	s, ok := g.De(semana)
 	if !ok {
 		return Encargo{}, no(http.StatusNotFound, "semana", "Aquí no hay ningún examen de esa semana.")
 	}
-	n := s.Encargo.Llamados(PlazosDe(g.red, semana), ahora)
 	switch i := s.Lugar(cuenta); {
 	case i < 0:
 		return Encargo{}, no(http.StatusForbidden, "sorteo", "Esa cuenta no ha salido en el sorteo de quién examina esa semana.")
-	case n == 0 || i >= n+holgura:
+	case !s.Admite(PlazosDe(g.red, semana), i, ahora):
 		return Encargo{}, no(http.StatusForbidden, "turno", "A esa cuenta todavía no le toca examinar, o ya es tarde.")
 	case slices.ContainsFunc(s.Tengo, func(r *Recibido) bool { return r.Cuenta == strings.ToLower(cuenta) }):
 		return Encargo{}, no(http.StatusConflict, "repetido", "Aquí ya está el examen de esa cuenta.")
@@ -341,7 +461,7 @@ func (g *Guarda) LeToca(semana uint32, cuenta string, ahora int64, holgura int) 
 // Recibir guarda el examen de alguien a quien le toca. b va comprimido.
 func (g *Guarda) Recibir(semana uint32, f Firmado, b []byte, ahora int64) error {
 	f.Cuenta = strings.ToLower(f.Cuenta)
-	e, err := g.LeToca(semana, f.Cuenta, ahora, PorTanda)
+	e, err := g.LeToca(semana, f.Cuenta, ahora)
 	if err != nil {
 		return err
 	}
@@ -379,6 +499,43 @@ func (g *Guarda) Recibir(semana uint32, f Firmado, b []byte, ahora int64) error 
 	return nil
 }
 
+// Otro dice si ese examen es distinto del que hay aquí de la misma cuenta, y este ya se ha corregido: entonces hay que ver cuál cuenta (Cambiar).
+func (g *Guarda) Otro(semana uint32, f Firmado) bool {
+	s, _ := g.De(semana)
+	return slices.ContainsFunc(s.Tengo, func(r *Recibido) bool { return r.Cuenta == f.Cuenta && r.Sha256 != f.Sha256 && r.Nota != nil })
+}
+
+// CuentaAntes dice de dos exámenes de la misma cuenta, los dos ya corregidos, cuál cuenta: el que vale y, si valen los dos, el que dice que ha mejorado menos. Así a los nueve puestos les queda el mismo, y quien da uno a cada uno no gana nada: con el menor solo habría
+// sacado lo mismo.
+func CuentaAntes(a, b Firmado, deA, deB Corregido) bool {
+	if deA.NoVale != "" || deB.NoVale != "" {
+		return deA.NoVale == "" && deB.NoVale != ""
+	}
+	return cmp.Or(cmp.Compare(deA.Supera, deB.Supera), cmp.Compare(deA.Mejora, deB.Mejora), cmp.Compare(a.Sha256, b.Sha256)) < 0
+}
+
+// Cambiar el examen de una cuenta por otro que ha firmado ella y que tiene otro puesto, si es el que cuenta. b va sin comprimir, y nota es lo que sale de él. El primero que llegaba se quedaba el sitio para siempre, valiera o no: una cuenta que diera a unos servidores uno que vale y a
+// otros uno que no los dejaba pidiendo notas distintas, y nunca había seis firmas.
+func (g *Guarda) Cambiar(semana uint32, f Firmado, b []byte, nota Corregido) (bool, error) {
+	z := Comprimir(b)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	s := g.semanas[semana]
+	if s == nil || len(z) > MaxComprimido || Revisar(s.Encargo, f, b) != nil {
+		return false, nil
+	}
+	i := slices.IndexFunc(s.Tengo, func(r *Recibido) bool { return r.Cuenta == f.Cuenta })
+	if i < 0 || s.Tengo[i].Nota == nil || !CuentaAntes(f, s.Tengo[i].Firmado, nota, *s.Tengo[i].Nota) {
+		return false, nil
+	}
+	if err := escribir(g.ruta(semana, f.Cuenta), z); err != nil {
+		return false, err
+	}
+	g.reg.Warn("una cuenta ha dado a cada puesto un examen distinto: me quedo con el que cuenta", "semana", semana, "cuenta", f.Cuenta, "no_valia", s.Tengo[i].Nota.NoVale, "mejora_milesimas", nota.Mejora)
+	s.Tengo[i] = &Recibido{Firmado: f, Visto: time.Now().UnixMilli(), Nota: &nota}
+	return true, g.guardar(s)
+}
+
 func mayuscula(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 // Leer da un examen que está aquí, abierto.
@@ -411,10 +568,16 @@ func (g *Guarda) Corregir(ctx context.Context, corregir func(ctx context.Context
 			continue
 		}
 		cs, err := corregir(ctx, s.AzarDe(), l)
-		if err != nil && len(l) > 1 && ctx.Err() == nil { // que uno malo no deje sin nota a los demás: de uno en uno
-			for i := range l {
-				if c, e := corregir(ctx, s.AzarDe(), l[i:i+1]); e == nil && len(c) == 1 {
-					fallos = append(fallos, g.apuntar(s.Encargo.Semana, cuentas[i], c[0]))
+		if err != nil && ctx.Err() == nil { // que uno malo no deje sin nota a los demás: de uno en uno
+			for i, b := range l {
+				c, falla := cs, err
+				if len(l) > 1 {
+					c, falla = corregir(ctx, s.AzarDe(), l[i:i+1])
+				}
+				if falla == nil && len(c) == 1 {
+					fallos = append(fallos, g.apuntar(s.Encargo.Semana, cuentas[i], &c[0]))
+				} else if _, falla = corregir(ctx, s.AzarDe(), [][]byte{b[:bytes.IndexByte(b, '\n')+1]}); falla == nil { // con su cabecera sola el programa funciona: falla por lo que contesta, y no por este ordenador
+					fallos = append(fallos, g.apuntar(s.Encargo.Semana, cuentas[i], nil))
 				}
 			}
 		}
@@ -423,7 +586,7 @@ func (g *Guarda) Corregir(ctx context.Context, corregir func(ctx context.Context
 			continue
 		}
 		for i, c := range cs {
-			fallos = append(fallos, g.apuntar(s.Encargo.Semana, cuentas[i], c))
+			fallos = append(fallos, g.apuntar(s.Encargo.Semana, cuentas[i], &c))
 		}
 	}
 	return errors.Join(fallos...)
@@ -452,7 +615,8 @@ func (g *Guarda) corregida(az [32]byte, sha string) (Corregido, bool) {
 	return Corregido{}, false
 }
 
-func (g *Guarda) apuntar(semana uint32, cuenta string, c Corregido) error {
+// apuntar lo que sale de un examen; nil, que ha hecho fallar al programa que corrige.
+func (g *Guarda) apuntar(semana uint32, cuenta string, c *Corregido) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	s := g.semanas[semana]
@@ -461,7 +625,13 @@ func (g *Guarda) apuntar(semana uint32, cuenta string, c Corregido) error {
 	}
 	for _, r := range s.Tengo {
 		if r.Cuenta == cuenta {
-			r.Nota = &c
+			if c == nil {
+				if r.Falla++; r.Falla < maxFallos {
+					break
+				}
+				c = &Corregido{NoVale: "hace fallar al programa que lo corrige"}
+			}
+			r.Nota = c
 			if c.NoVale != "" {
 				g.reg.Warn("un examen no vale", "semana", semana, "cuenta", cuenta, "porque", c.NoVale)
 			} else {
@@ -479,19 +649,33 @@ func (g *Guarda) apuntar(semana uint32, cuenta string, c Corregido) error {
 
 // EnLista es lo que enseña un puesto del examen de una semana.
 type EnLista struct {
-	Encargo Encargo   `json:"encargo"`
-	Azar    string    `json:"azar"`
-	Orden   []string  `json:"orden"`
-	Abre    int64     `json:"abre"`
-	Tanda   int64     `json:"tanda"`
-	Tope    int64     `json:"tope"`
-	Tengo   []Firmado `json:"tengo"`
-	Abierto bool      `json:"abierto"` // si ya se puede leer lo que contestó cada uno
+	Encargo   Encargo   `json:"encargo"`
+	Azar      string    `json:"azar"`
+	Orden     []string  `json:"orden"`
+	Conocidas int       `json:"conocidas"` // cuántas de Orden, las primeras, van por tandas. A las demás se las llama en Relleno
+	De        []string  `json:"de"`        // de qué fila salió cada una de las conocidas, o vacío
+	Abre      int64     `json:"abre"`      // los plazos (Plazos)
+	Cuenta    int64     `json:"cuenta"`
+	Tanda     int64     `json:"tanda"`
+	Relleno   int64     `json:"relleno"`
+	Cierra    int64     `json:"cierra"`
+	Tope      int64     `json:"tope"`
+	Tengo     []Firmado `json:"tengo"`
+	Abierto   bool      `json:"abierto"`            // si ya se puede leer lo que contestó cada uno
+	ConNota   bool      `json:"con_nota,omitempty"` // ya tiene nota en la cadena: a quien no haya empezado, no le toca
+	Sobran    []string  `json:"sobran,omitempty"`   // a estas, tampoco: ya no pueden entrar en la nota (Semana.Sobran)
 }
 
-// Lista es GET /v1/examenes.
+// Fijado es lo que tiene que ser igual en los nueve.
+func (x EnLista) Fijado() Fijado {
+	return Semana{Encargo: x.Encargo, Azar: x.Azar, Orden: x.Orden, Conocidas: x.Conocidas, De: x.De}.Fijado()
+}
+
+// Lista es GET /v1/examenes. En Examenes están los que ya se han acordado, que son los que se contestan; en Fijan, lo que dice este puesto para que los nueve acaben en lo mismo. Lo que quiere decir la huella de uno que ya está en Examenes no se repite en Fijan: los servidores se piden esto cada
+// minuto, y pesaba el doble.
 type Lista struct {
 	Examenes []EnLista `json:"examenes"`
+	Fijan    []Fija    `json:"fijan"`
 }
 
 // La que se pide: la de la red o, con «?aspirante=», la de una. Si no la hay, una vacía.
@@ -505,7 +689,7 @@ func (g *Guarda) laQuePide(r *http.Request) *Guarda {
 // Rutas son las de un puesto. hora es la de la red.
 func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 	m.HandleFunc("GET /v1/examenes", func(w http.ResponseWriter, _ *http.Request) {
-		l := Lista{Examenes: []EnLista{}}
+		l := Lista{Examenes: []EnLista{}, Fijan: g.fijan(hora())}
 		var todas []Semana
 		for _, x := range g.Guardas() {
 			todas = append(todas, x.Todas()...)
@@ -515,7 +699,7 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 			if hora() >= p.Tope {
 				continue
 			}
-			x := EnLista{Encargo: s.Encargo, Azar: s.Azar, Orden: s.Orden, Abre: p.Abre, Tanda: p.Tanda, Tope: p.Tope, Tengo: []Firmado{}, Abierto: s.Abiertos(p, hora())}
+			x := EnLista{Encargo: s.Encargo, Azar: s.Azar, Orden: s.Orden, Conocidas: s.Conocidas, De: s.De, Abre: p.Abre, Cuenta: p.Cuenta, Tanda: p.Tanda, Relleno: p.Relleno, Cierra: p.Cierra, Tope: p.Tope, Tengo: []Firmado{}, Abierto: s.Abiertos(p, hora()), ConNota: s.ConNota, Sobran: s.Sobran()}
 			for _, r := range s.Tengo {
 				f := r.Firmado
 				if !x.Abierto { // con ella, cualquiera puede empezar una entrega a su nombre en otro puesto
@@ -524,6 +708,15 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 				x.Tengo = append(x.Tengo, f)
 			}
 			l.Examenes = append(l.Examenes, x)
+		}
+		for _, x := range l.Examenes {
+			h := x.Fijado().Huella()
+			for i, f := range l.Fijan {
+				if _, hay := f.Que[h]; hay {
+					l.Fijan[i].Que = maps.Clone(f.Que) // el otro lo está leyendo quien lleva el acuerdo
+					delete(l.Fijan[i].Que, h)
+				}
+			}
 		}
 		responder(w, http.StatusOK, l)
 	})
@@ -536,7 +729,7 @@ func (g *Guarda) Rutas(m *http.ServeMux, hora func() int64) {
 		}
 		q := r.URL.Query()
 		f := Firmado{Cuenta: strings.ToLower(q.Get("cuenta")), Sha256: q.Get("sha256"), Firma: q.Get("firma")}
-		e, err := g.LeToca(uint32(n), f.Cuenta, hora(), PorTanda) // antes de leer nada
+		e, err := g.LeToca(uint32(n), f.Cuenta, hora()) // antes de leer nada
 		if err == nil {
 			if fallo := f.Es(e); fallo != nil {
 				err = no(http.StatusForbidden, "firma", mayuscula(fallo.Error())+".")

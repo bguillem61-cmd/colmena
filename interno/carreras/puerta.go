@@ -65,7 +65,7 @@ func (g *Guarda) getLista(w http.ResponseWriter, r *http.Request) {
 		n := len(u.Registros.Cadena)
 		p, ajena := g.deAspirante(u.Registros)
 		l.Carreras = append(l.Carreras, EnLista{ID: u.Conf.ID, Nombre: u.Conf.Nombre, Apuntes: n, Ultimo: u.Registros.Ultimo(), Fin: n > 0 && u.Registros.Cadena[n-1].Fin, Primera: ajena && g.entra(u.Conf.ID, p),
-			DeCualquiera: ajena || n > 0 && g.c.Reservada != nil && !g.c.Reservada(u.Registros)})
+			DeCualquiera: ajena || n > 0 && g.c.Reservada != nil && !g.c.Reservada(u.Registros), Hechas: g.hechasDe(u.Conf.ID)})
 	}
 	responder(w, r, http.StatusOK, l)
 }
@@ -75,7 +75,7 @@ func (g *Guarda) getFichero(w http.ResponseWriter, r *http.Request) {
 	case "config", premios.FAjustes:
 		g.servir(w, r, premios.FAjustes)
 	case premios.FManifiesto, premios.FBanco, premios.FApuntes:
-		g.servir(w, r, f)
+		g.servir(w, r, f) // de la cadena, la que se pida (laPedida)
 	case "fichero":
 		g.escrito(w, r, r.URL.Query().Get("ruta"))
 	case "apuntes":
@@ -88,7 +88,7 @@ func (g *Guarda) getFichero(w http.ResponseWriter, r *http.Request) {
 // escrito enseña lo que escribió un equipo. El nombre lo dice quien pregunta: solo vale si es justo el de uno de esos ficheros. Está comprimido: a quien lo sabe
 // abrir se le da así, y a los demás, abierto.
 func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
-	k := g.carrera(r.PathValue("id"))
+	k := g.laPedida(r)
 	if k == nil || !reEscrito.MatchString(ruta) {
 		noEsta(w, r)
 		return
@@ -122,9 +122,18 @@ func (g *Guarda) escrito(w http.ResponseWriter, r *http.Request, ruta string) {
 	io.Copy(w, z)
 }
 
+// laPedida es la carrera por la que se pregunta. Si se tienen varias cadenas suyas, la que se sigue, o la que pase por donde se diga: «apunte», o «huella» de un paso. nil si no está.
+func (g *Guarda) laPedida(r *http.Request) *carrera {
+	k, q := g.carrera(r.PathValue("id")), r.URL.Query()
+	if c := (cual{apunte: q.Get("apunte"), huella: q.Get("huella")}); k != nil && c != (cual{}) {
+		return k.con(c)
+	}
+	return k
+}
+
 // servir enseña un fichero de una carrera. ruta la elige este programa, nunca quien pregunta.
 func (g *Guarda) servir(w http.ResponseWriter, r *http.Request, ruta string) {
-	k := g.carrera(r.PathValue("id"))
+	k := g.laPedida(r)
 	if k == nil {
 		noEsta(w, r)
 		return
@@ -147,7 +156,7 @@ func (g *Guarda) servir(w http.ResponseWriter, r *http.Request, ruta string) {
 
 // getApuntes da los que van desde uno, doscientos como mucho; con solo=ids, únicamente sus identificadores.
 func (g *Guarda) getApuntes(w http.ResponseWriter, r *http.Request) {
-	k := g.carrera(r.PathValue("id"))
+	k := g.laPedida(r)
 	if k == nil {
 		noEsta(w, r)
 		return

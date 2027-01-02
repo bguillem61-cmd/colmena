@@ -34,8 +34,8 @@ export interface Averia {
   fin_ms: number | null | undefined; // null = sigue
   /** De qué puesto hablan. null: de otra cosa; su texto podría ser cualquiera, y no se enseña. */
   puesto: number | null;
-  /** La nota de una semana no sale sola, porque hay dos carreras: qué semana y qué puestos las abrieron (DosCarreras, interno/asiento/examinar.go). */
-  nota: { semana: number; puestos: [number, number] } | null;
+  /** En una semana hay más de una carrera con trabajo: qué semana, qué puestos las abrieron y el de la que vale (hayVarias, cmd/red/notas_solas.go). */
+  carreras: { semana: number; puestos: number[]; vale: number } | null;
   /** Cuántos servidores distintos la cuentan, y cuántos de ellos dicen que sigue. */
   cuentan: number;
   siguen: number;
@@ -54,11 +54,11 @@ export function averias(l: Leido[], ahora = Date.now()): Averia[] {
   for (const { a, de } of todas) {
     const n = /^El puesto ([1-9]) /.exec(String(a.texto));
     const puesto = n && Number(n[1]);
-    const dos = /nota de la semana (\d{1,5}) no sale sola: [^;]*? puesto ([1-9])\b[^;]*? puesto ([1-9])\b/.exec(String(a.texto).slice(0, 2000));
-    const nota = dos && { semana: Number(dos[1]), puestos: [Number(dos[2]), Number(dos[3])] as [number, number] };
+    const v = /en la semana (\d{1,5}) hay \d+ carreras con trabajo: ([^;]*?)\. Vale la primera, la del puesto ([1-9])\b/.exec(String(a.texto).slice(0, 2000));
+    const carreras = v && { semana: Number(v[1]), puestos: [...new Set([...v[2]!.matchAll(/ puesto ([1-9])\b/g)].map((y) => Number(y[1])))].sort(), vale: Number(v[3]) };
     const fin_ms = a.fin_ms === null ? null : num(a.fin_ms) ?? undefined;
-    let x = r.find((y) => y.puesto === puesto && y.nota?.semana === nota?.semana && (nota !== null || a.ms - y.ms < A_LA_VEZ)); // de la nota de una semana cada servidor se entera a su hora
-    if (!x) r.push((x = { ms: a.ms, fin_ms, puesto, nota, cuentan: 0, siguen: 0, de: new Set(), aun: new Set() }));
+    let x = r.find((y) => y.puesto === puesto && y.carreras?.semana === carreras?.semana && (carreras !== null || a.ms - y.ms < A_LA_VEZ)); // de las carreras de una semana cada servidor se entera a su hora
+    if (!x) r.push((x = { ms: a.ms, fin_ms, puesto, carreras, cuentan: 0, siguen: 0, de: new Set(), aun: new Set() }));
     else if (x.fin_ms !== null) x.fin_ms = fin_ms === null ? null : Math.max(x.fin_ms ?? 0, fin_ms ?? 0) || undefined;
     x.de.add(de);
     if (fin_ms === null) x.aun.add(de);
@@ -67,7 +67,7 @@ export function averias(l: Leido[], ahora = Date.now()): Averia[] {
 }
 
 /** Con una frase nuestra. */
-const comoAveria = (x: Averia, sigue: boolean): string => (x.nota ? t.estado.averiaNota(x.nota.semana, ...x.nota.puestos, x.cuentan > 1, sigue) : x.puesto ? t.estado.averiaPuesto(x.puesto, x.cuentan > 1, sigue) : t.estado.averiaOtra(x.cuentan > 1, sigue));
+const comoAveria = (x: Averia, sigue: boolean): string => (x.carreras ? t.estado.averiaCarreras(x.carreras.semana, x.carreras.puestos.slice(0, -1).join(", "), x.carreras.puestos.at(-1)!, x.carreras.vale, x.cuentan > 1, sigue) : x.puesto ? t.estado.averiaPuesto(x.puesto, x.cuentan > 1, sigue) : t.estado.averiaOtra(x.cuentan > 1, sigue));
 
 /** Los que examinan a la IA o los que le enseñan, hasta donde llegan al menos dos servidores. nuestros y otros salen del mismo para que cuadren. */
 export const ordenadores = (l: Leido[], cuales: "ordenadores" | "ensenan" = "ordenadores"): { nuestros: number; otros: number } | null =>
@@ -236,7 +236,7 @@ function averiaAbierta(l: Averia[], sePregunta: boolean, ver: () => void): Node 
   const abiertas = l.filter((x) => x.siguen > 1);
   const a = abiertas.at(-1);
   return a ? h("div", { clase: "nota mal con-icono averia", role: "note" }, icono("aviso"),
-    h("p", null, h("strong", null, `${e.averiaAbierta} `), [comoAveria(a, true), e.averiaDesde(fechaHora(a.ms)), abiertas.length > 1 && e.averiaMas(abiertas.length - 1), (a.puesto || a.nota) && sePregunta && e.averiaIgual].filter(Boolean).join(" "), " ",
+    h("p", null, h("strong", null, `${e.averiaAbierta} `), [comoAveria(a, true), e.averiaDesde(fechaHora(a.ms)), abiertas.length > 1 && e.averiaMas(abiertas.length - 1), (a.puesto || a.carreras) && sePregunta && e.averiaIgual].filter(Boolean).join(" "), " ",
       h("button", { type: "button", clase: "boton enlace", onclick: ver }, e.averiaVer))) : null;
 }
 

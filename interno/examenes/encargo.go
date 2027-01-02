@@ -1,7 +1,7 @@
 // Paquete examenes: el examen de cada semana lo pone la propia red. De él sale la nota, que dice cuánto ha mejorado el modelo.
 //
-// Nadie elige nada. Qué se examina, con qué preguntas y quién contesta sale de los registros de la carrera, que para entonces ya están cerrados, y de un número público que hasta ese momento no
-// sabía nadie. Contestan unos pocos ordenadores de los que enseñan, por sorteo, y firman lo suyo. La nota es la del medio de tres: con uno solo que mienta no cambia.
+// Nadie elige nada. Primero se cierra todo: a una hora (Plazos.Cuenta), cada puesto fija qué se examina con lo que sabe entonces. Después sale un número público que hasta ese momento no sabía nadie, y de él, con qué preguntas y quién contesta. Contestan
+// unos pocos ordenadores de la gente que ya solía enseñar, por sorteo, y firman lo suyo. La nota es la del medio de tres: con uno solo que mienta no cambia.
 package examenes
 
 import (
@@ -11,9 +11,9 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"colmena/interno/azar"
@@ -31,11 +31,16 @@ const (
 	PorTanda = 3
 	// Minimo de exámenes para que haya nota: con uno solo mandaría una persona.
 	Minimo = 2
-	// maxOrden es hasta dónde llega el sorteo. El de una aspirante acaba antes, y hacen falta los tres exámenes siempre: puede que casi nadie tenga sitio para su modelo y, bajando y bajando, acabaría
-	// examinándola solo la gente de quien la propuso. Con el 5 % del trabajo de la semana decidiría 72 notas de cada 100; así, 2 (spec/PROTOCOLO.md, 5.3).
-	maxOrden, ordenDeElla = 30, 12
-	// diasAbrir son los DIA que se esperan, acabada la semana, antes de fijar qué se examina: lo que tarda de sobra en llegar a todos el final de la carrera.
+	// maxConocidos son los de la gente conocida a los que se llega en el sorteo, y maxOrden, contando a los que van detrás, el relleno: los demás que enseñaron esa semana. A ellos se llega siempre. Cuando los conocidos podían llenar los treinta,
+	// bastaba con que se hubieran ido para que no hubiera nota; sin nota no hay historia, y a la semana siguiente se llamaba a los mismos.
+	maxConocidos, maxOrden = 18, 30
+	// El de una aspirante acaba antes, hacen falta los tres exámenes siempre, y de relleno entra uno como mucho: puede que casi nadie tenga sitio para su modelo y, bajando y bajando, acabaría examinándola solo la gente de quien la propuso.
+	conocidosDeElla, ordenDeElla, rellenoDeElla = 12, 18, 1
+	// diasAbrir son los DIA que se esperan, acabada la semana, antes de mirar qué se examina: lo que tarda de sobra en llegar a todos el final de la carrera.
 	diasAbrir = 1
+	// diasCuenta son los que pasan desde entonces hasta que se fija. Son los que puede hacer esperar quien esconde los ficheros de una carrera suya (asiento.ParaExaminar). Hasta que pasan no sale el azar ni corre ningún plazo: cuando salía antes,
+	// un puesto elegía lo que se examinaba sabiendo ya las preguntas y a quién le tocaba.
+	diasCuenta = 3
 	// diasTanda son los DIA que tienen los que tocan antes de llamar a otros tres, y segundosTanda lo que se les da como poco si en esta red hay sitio.
 	diasTanda, segundosTanda = 2, 600
 	// diasFirmar son los que quedan, desde que valen dos, para juntar las firmas.
@@ -144,12 +149,30 @@ func Suyas(preguntas int, ella, red map[string][]int) int {
 	return min((2*preguntas*n+len(red))/(2*max(len(red), 1)), preguntas) // al más cercano
 }
 
-// Llamados son cuántos del sorteo tienen que contestar este a una hora. Los de una aspirante, el doble cada vez: hará falta quien tenga sitio para otro modelo. Valen igual los tres primeros.
-func (e Encargo) Llamados(p Plazos, ahora int64) int {
+// porTanda son los que se llaman cada vez. A una aspirante, el doble: hará falta quien tenga sitio para otro modelo. Valen igual los tres primeros.
+func (e Encargo) porTanda() int {
 	if e.Aspirante != "" {
-		return min(2*p.Llamados(ahora), ordenDeElla)
+		return 2 * PorTanda
 	}
-	return p.Llamados(ahora)
+	return PorTanda
+}
+
+// llama es desde cuándo tiene que contestar quien ha salido en ese lugar del sorteo, contando desde 0. conocidas son los que van por tandas, delante (Orden). Al relleno se le llama entero, cuando ya queda poco.
+func (e Encargo) llama(p Plazos, conocidas, lugar int) int64 {
+	if lugar >= conocidas {
+		return p.Relleno
+	}
+	return p.Cuenta + int64(lugar/e.porTanda())*p.Tanda
+}
+
+// vence es cuándo se le acaba el plazo a su tanda, y se llama a la siguiente.
+func (e Encargo) vence(p Plazos, lugar int) int64 {
+	return p.Cuenta + int64(lugar/e.porTanda()+1)*p.Tanda
+}
+
+// Toca dice si a una hora tiene que contestar quien ha salido en ese lugar, o ha tenido que hacerlo. Un lugar que no es ninguno (-1) no toca nunca.
+func (e Encargo) Toca(p Plazos, conocidas, lugar int, ahora int64) bool {
+	return lugar >= 0 && e.llama(p, conocidas, lugar) <= ahora && ahora < p.Tope
 }
 
 // Minimo de exámenes para que este tenga nota.
@@ -160,21 +183,16 @@ func (e Encargo) Minimo() int {
 	return Minimo
 }
 
-// Papeletas con las que se sortea quién examina a una aspirante: lo que ha enseñado cada cuenta esa semana a la IA de la red más lo que dice la historia de enseñar. Solo con lo primero, si la gente se va a
-// enseñar a una aspirante que gusta, los pocos que queden examinarían a todas.
-func Papeletas(esaSemana, historia map[common.Address]int64) map[common.Address]int64 {
-	l := maps.Clone(historia)
-	if l == nil {
-		l = map[common.Address]int64{}
+// relleno que puede entrar en la nota.
+func (e Encargo) relleno() int {
+	if e.Aspirante != "" {
+		return rellenoDeElla
 	}
-	for c, n := range esaSemana {
-		l[c] += n
-	}
-	return l
+	return PorTanda
 }
 
-// Poca dice si a la IA de la red se le enseñó esa semana menos de la cuarta parte que en la historia. Con la gente enseñando a una aspirante, los pocos que queden podrían examinarse a sí mismos: esa nota paga,
-// pero no basta para que la red cambie sola lo que usa. En la historia está también lo que se enseñó a la aspirante que cobra: sin eso, a las quince semanas los que quedan ya no parecerían pocos.
+// Poca dice si a la IA de la red se le enseñó esa semana menos de la cuarta parte que en la historia. Con la gente enseñando a una aspirante, los pocos que queden podrían examinarse a sí mismos, si de la gente conocida no contestan dos:
+// esa nota paga, pero no basta para que la red cambie sola lo que usa. En la historia está también lo que se enseñó a la aspirante que cobra: sin eso, a las trece semanas, de media, los que quedan ya no parecerían pocos.
 func Poca(esaSemana, historia map[common.Address]int64) bool {
 	suma := func(m map[common.Address]int64) (n float64) {
 		for _, x := range m {
@@ -185,69 +203,157 @@ func Poca(esaSemana, historia map[common.Address]int64) bool {
 	return 4*suma(esaSemana) < suma(historia)
 }
 
-// Plazos del examen de una semana, en segundos Unix.
+// Plazos del examen de una semana, en segundos Unix. A los tres primeros se los llama en Cuenta, y cada tanda de gente conocida tiene hasta que se llama a la siguiente: la primera, hasta Cuenta + Tanda.
 type Plazos struct {
-	Abre   int64 // de la carrera cuenta lo cerrado hasta aquí: lo que se examina ya no cambia
-	Tanda  int64 // cuánto se espera a los que tocan antes de llamar a otros tres
-	Cierra int64 // desde aquí basta con dos exámenes
-	Tope   int64 // lo más tarde que puede caducar la acción que aprueba la nota: después no contaría
+	Abre    int64 // de la carrera cuenta lo cerrado hasta aquí
+	Cuenta  int64 // y de eso, lo que cada puesto conoce a esta hora: aquí se fija qué se examina. Después sale el azar, y desde aquí se cuentan las tandas. Hasta entonces puede que se espere a los ficheros de otra carrera
+	Tanda   int64 // lo que dura cada una
+	Relleno int64 // desde aquí se llama también, a todos a la vez, a los que van detrás de la gente conocida
+	Cierra  int64 // desde aquí basta con dos exámenes y, si no los hay de gente conocida, entra el relleno
+	Tope    int64 // lo más tarde que puede caducar la acción que aprueba la nota: después no contaría
 }
 
 // PlazosDe una semana en una red.
 func PlazosDe(red perfil.Red, semana uint32) Plazos {
 	d := red.Perfil.Dia
 	fin := red.Contratos.Genesis + (int64(semana)+1)*red.Perfil.Epoca()
-	p := Plazos{Abre: fin + diasAbrir*d, Tope: fin + (libro.DiasMadurez-cadena.DiasAviso-1)*d}
+	p := Plazos{Abre: fin + diasAbrir*d, Cuenta: fin + (diasAbrir+diasCuenta)*d, Tope: fin + (libro.DiasMadurez-cadena.DiasAviso-1)*d}
 	p.Cierra = p.Tope - diasFirmar*d
 	p.Tanda = min(max(diasTanda*d, segundosTanda), (p.Cierra-p.Abre)*3/5)
+	p.Relleno = max(p.Cuenta, p.Cierra-2*p.Tanda)
 	return p
 }
 
-// Ronda es la primera que sale cuando ya no se puede cambiar nada: ni lo que se examina, ni lo que ha hecho cada uno.
-func (p Plazos) Ronda() uint64 { return azar.Ronda(p.Abre) + 1 }
+// Ronda es la primera que sale cuando ya no se puede cambiar nada: ni lo que se examina, ni lo que ha hecho cada uno. De ella salen las preguntas y el sorteo. Cuando era la de Abre, quien llevaba la carrera enseñaba otro paso, u otra carrera entera,
+// hecho con las preguntas y sus soluciones delante.
+func (p Plazos) Ronda() uint64 { return azar.Ronda(p.Cuenta) + 1 }
 
-// Llamados son cuántos del sorteo tienen que contestar a una hora, o han tenido que hacerlo.
-func (p Plazos) Llamados(ahora int64) int {
-	if ahora < p.Abre || ahora >= p.Tope {
-		return 0
+// Orden es el del sorteo de quién examina, y conocidas, cuántos de los primeros van por tandas. Primero, la gente conocida, por vueltas entre los puestos de los que viene (porVueltas). Detrás, el relleno: los demás que han enseñado esa semana,
+// según lo que han hecho. Solo entra en la nota si al final no hay bastantes exámenes de gente conocida (Semana.Cierre).
+//
+// Lo de esa semana no decide solo: quien abre la carrera puede apuntar a cuentas suyas el trabajo que quiera, y antes le tocaba a él examinar lo que había hecho él. Lo que enseñaba ya cada uno, eso no lo puede
+// hinchar. Si se conoce a menos gente de la que hace falta para que haya nota, como en las primeras semanas de una red que nace sin lista, no hay a quién esperar: van todos por tandas. A una aspirante, entonces, tampoco la examinan más de doce.
+//
+// de dice de qué fila salió cada una de las conocidas, si vienen de tres filas o más: entonces, en la nota entra como mucho una de cada una (Semana.mejores). Si no, nada, y no se mira: en una red en la que solo abren uno o dos puestos no habría
+// nunca tres.
+func Orden(az [32]byte, e Encargo, conocida []libro.DePuesto, esaSemana map[common.Address]int64) (orden []common.Address, conocidas int, de []string) {
+	tandas, todos, igual := maxConocidos, maxOrden, maxOrden
+	if e.Aspirante != "" {
+		tandas, todos, igual = conocidosDeElla, ordenDeElla, conocidosDeElla
 	}
-	return int(min(PorTanda*(1+(ahora-p.Abre)/p.Tanda), maxOrden))
+	orden, de = porVueltas(az, e, conocida, tandas)
+	conocidas = len(orden)
+	for _, c := range sortear(az, e, "relleno", esaSemana) { // con otra suerte: los conocidos a los que no se ha llegado son los que la tuvieron mala, y con la misma irían detrás de todos
+		if !slices.Contains(orden[:conocidas], c) {
+			orden = append(orden, c)
+		}
+	}
+	if conocidas < e.Minimo() {
+		orden = orden[:min(len(orden), igual)]
+		return orden, len(orden), nil
+	}
+	if len(slices.Compact(slices.Sorted(slices.Values(de)))) < PorTanda {
+		de = nil
+	}
+	return orden[:min(len(orden), todos)], conocidas, de
 }
 
-// Orden es el del sorteo. Cada cuenta tiene tanta suerte como trabajo suyo se ha comprobado esa semana en esa carrera: repartirse en muchas no da más. Lo que sale de una cuenta depende solo de lo
-// suyo, así que dos puestos que hayan contado un repaso de más o de menos ordenan igual a los otros.
-func Orden(az [32]byte, e Encargo, unidades map[common.Address]int64) []common.Address {
+// porVueltas sortea hasta tantas cuentas entre la gente conocida. La de cada puesto es una fila, ya sorteada según lo que hizo cada una en su semana. En cada vuelta se baraja el orden de las filas, y de cada una sale la primera que no haya salido ya:
+// tenga quien tenga un puesto, y sigan o no los de los demás, suya es una de cada vuelta. La lista con la que nace la red, en el sitio de un puesto que falta, entra en cada vuelta con probabilidad (52 − semana)/52, que es lo que pesa (libro.Conocida).
+//
+// Todo sale de sha256 sobre el azar público, y con enteros menos la suerte de cada cuenta. La fórmula está en el protocolo: cualquiera la puede repetir en otro lenguaje.
+func porVueltas(az [32]byte, e Encargo, conocida []libro.DePuesto, cuantas int) (orden []common.Address, de []string) {
+	type fila struct {
+		nombre  string
+		cuentas []common.Address // las que quedan
+		entra   uint64           // de cada 52 vueltas, en cuántas
+		turno   [32]byte         // en esta vuelta
+	}
+	var l []*fila
+	for _, x := range conocida {
+		f := &fila{nombre: nombreDe(x), entra: libro.SemanasDeLaLista}
+		if x.Lista && x.Puesto > 0 {
+			f.entra -= min(uint64(e.Semana), f.entra)
+		}
+		if f.entra > 0 {
+			f.cuentas = sortear(az, e, f.nombre, x.Hizo)
+			l = append(l, f)
+		}
+	}
+	for v := 0; ; v++ {
+		l = slices.DeleteFunc(l, func(f *fila) bool { return len(f.cuentas) == 0 })
+		if len(l) == 0 {
+			return orden, de
+		}
+		for _, f := range l {
+			f.turno = resumen(az, e, f.nombre+"/vuelta "+strconv.Itoa(v))
+		}
+		slices.SortFunc(l, func(a, b *fila) int { return bytes.Compare(a.turno[:], b.turno[:]) })
+		for _, f := range l {
+			if binary.BigEndian.Uint64(f.turno[24:])%libro.SemanasDeLaLista >= f.entra { // los últimos bytes: los primeros ya dicen el orden
+				continue
+			}
+			i := slices.IndexFunc(f.cuentas, func(c common.Address) bool { return !slices.Contains(orden, c) })
+			if i < 0 {
+				f.cuentas = nil
+				continue
+			}
+			orden, de, f.cuentas = append(orden, f.cuentas[i]), append(de, f.nombre), f.cuentas[i+1:]
+			if len(orden) == cuantas {
+				return orden, de
+			}
+		}
+	}
+}
+
+// nombreDe una fila en el sorteo: «puesto 3», «lista 3» en el sitio del 3, y «lista» si no hay historia.
+func nombreDe(x libro.DePuesto) string {
+	switch {
+	case x.Lista && x.Puesto == 0:
+		return "lista"
+	case x.Lista:
+		return "lista " + strconv.Itoa(x.Puesto)
+	}
+	return "puesto " + strconv.Itoa(x.Puesto)
+}
+
+// sortear ordena unas cuentas: cada una tiene tanta suerte como peso, y repartirse en muchas no da más. Lo que sale de una depende solo de lo suyo, así que dos puestos que hayan contado un repaso de más o de menos ordenan igual a las otras.
+func sortear(az [32]byte, e Encargo, cual string, pesos map[common.Address]int64) []common.Address {
 	type puesto struct {
 		c common.Address
 		k float64
 	}
 	var l []puesto
-	for c, n := range unidades {
+	for c, n := range pesos {
 		if n > 0 {
-			l = append(l, puesto{c, -math.Log(suerte(az, e, c)) / float64(n)})
+			l = append(l, puesto{c, -math.Log(suerte(az, e, cual, c)) / float64(n)})
 		}
 	}
 	slices.SortFunc(l, func(a, b puesto) int { return cmp.Or(cmp.Compare(a.k, b.k), bytes.Compare(a.c[:], b.c[:])) })
-	n := maxOrden
-	if e.Aspirante != "" {
-		n = ordenDeElla
-	}
-	r := make([]common.Address, 0, min(len(l), n))
-	for _, x := range l[:min(len(l), n)] {
+	r := make([]common.Address, 0, len(l))
+	for _, x := range l {
 		r = append(r, x.c)
 	}
 	return r
 }
 
-// suerte de una cuenta: un número entre 0 y 1, sin llegar a ninguno de los dos.
-func suerte(az [32]byte, e Encargo, c common.Address) float64 {
+// suerte de una cuenta en el sorteo de una fila, o en el del relleno: un número entre 0 y 1, sin llegar a ninguno.
+func suerte(az [32]byte, e Encargo, cual string, c common.Address) float64 {
+	h := resumen(az, e, cual, c[:]...)
+	return (float64(binary.BigEndian.Uint64(h[:8])>>11) + 0.5) / (1 << 53)
+}
+
+// resumen es el azar que le toca a una cosa en el examen de una semana, y a nada más. Lleva el nombre de la aspirante, si es el de una, para que a cada una la examinen otros. La carrera no: su identificador lo elige quien la abre, y probando nombres
+// le salían dos de los tres que examinan en todas las semanas.
+func resumen(az [32]byte, e Encargo, cual string, mas ...byte) (r [32]byte) {
 	h := sha256.New()
-	h.Write([]byte("rv1/examen/sorteo"))
+	h.Write([]byte("rv1/examen/" + cual))
 	h.Write(az[:])
-	h.Write([]byte(e.Carrera))
+	h.Write([]byte(e.Aspirante))
 	h.Write(binary.BigEndian.AppendUint32(nil, e.Semana))
-	h.Write(c[:])
-	return (float64(binary.BigEndian.Uint64(h.Sum(nil)[:8])>>11) + 0.5) / (1 << 53)
+	h.Write(mas)
+	h.Sum(r[:0])
+	return r
 }
 
 // Lugar de una cuenta en el sorteo, contando desde 0; -1 si no está.

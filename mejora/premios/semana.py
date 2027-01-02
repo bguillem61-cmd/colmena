@@ -213,12 +213,22 @@ def ensenado(carpeta, ultimo: str, desde: int, hasta: int, malas=(), no_cobra=la
 # --- Desde la puerta de un puesto ---
 
 
+def la_cadena(raiz: str, que: str) -> bytes:
+    """Los apuntes de una carrera. De una misma puede haber dos cadenas, y no siempre se paga la que sigue un puesto: se pide la que pasa por un apunte («apunte=…») o por un paso con esa huella («huella=…»). Si no la tiene, o su
+    programa es de antes, la que siga."""
+    try:
+        return c2.bajar(f"{raiz}/apuntes.jsonl?{que}")
+    except OSError:
+        return c2.bajar(f"{raiz}/apuntes.jsonl")
+
+
 def bajar(base: str, conf_id: str, ultimo: str, desde: int, hasta: int, d: Path) -> tuple[dict, list[dict]]:
     """Los registros de una carrera que hacen falta para una semana, tal como los enseña un puesto. Nada se cree: todo va atado por su sha256 al identificador y al último apunte."""
     raiz = f"{base}/v1/carrera/{conf_id}"
     (d / "respuestas").mkdir(parents=True, exist_ok=True)
-    for n in ("mesa.json", "manifiesto.json", "banco.jsonl", "apuntes.jsonl"):
+    for n in ("mesa.json", "manifiesto.json", "banco.jsonl"):
         (d / n).write_bytes(c2.bajar(f"{raiz}/{n}"))
+    (d / "apuntes.jsonl").write_bytes(la_cadena(raiz, f"apunte={ultimo}"))
     # La cadena se deja justo hasta donde llegan las cuentas: lo de después no es de esta semana.
     ls = [l for l in (d / "apuntes.jsonl").read_bytes().split(b"\n") if l.strip()]
     conf, es = cadena(d, ultimo)
@@ -248,7 +258,7 @@ def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada,
     """Por qué una carrera no parte de donde puede para pagarse en la semana `e`; «» si parte bien. Las reglas, en LEEME.md, «De dónde parte una carrera».
 
     De una semana dicen: `parches`, lo aprendido que usaba la red; `pagada`, la carrera que se pagó por enseñar, si sus cuentas están cerradas; y `nota`, la aprobada.
-    `registros`: (ajustes, apuntes) de otra carrera. `receta`: la de la IA a la que se enseña; si no se dice, la de red.json."""
+    `registros`: (ajustes, apuntes) de otra carrera, con la cadena que tenga un paso con esa huella. `receta`: la de la IA a la que se enseña; si no se dice, la de red.json."""
     if es_de_otra(conf, red["contratos"].get("liquidador", "")):
         return "se abrió para otra red"
     receta = receta or red["perfil"]["ensenar"].get("receta") or ""
@@ -258,7 +268,7 @@ def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada,
         return "no parte de lo aprendido que se usaba esa semana"
     if van >= ESLABONES:
         return "sigue a demasiadas carreras sin que se pagara ninguna"
-    suya, suyos = registros(conf["sigue_a"])
+    suya, suyos = registros(conf["sigue_a"], conf["huella"])
     pide(suya["id"] == conf["sigue_a"], "el puesto enseña otra carrera en vez de la que se sigue")
     if (suya.get("aspirante") or "") != (conf.get("aspirante") or ""):
         return "sigue a una carrera en la que se enseña a otra IA"
@@ -277,20 +287,138 @@ def mal_comienzo(conf: dict, es: list[dict], e: int, red: dict, parches, pagada,
     if receta not in ("", suya["receta"]):
         return "la carrera a la que sigue no es como las que paga la red"
     n = nota(w)
-    if n and n["carrera"] == suya["id"]:
-        if n["apunte"] not in {x["id"] for x in suyos}:
-            return "la carrera a la que sigue no pasa por lo que se examinó"
-    elif not suyos[0]["paso"] or sentado(suyos[0]["quien"], suyos[0]["ms"] // 1000) is None:
-        return "la carrera a la que sigue no tiene nota y no la abrió ninguno de los nueve puestos"
+    examinada = n and n["carrera"] == suya["id"] and n["apunte"] in {x["id"] for x in suyos}  # si se examinó otra cadena de la misma carrera, esta vale si valdría sin nota
+    if not examinada and (not suyos[0]["paso"] or sentado(suyos[0]["quien"], suyos[0]["ms"] // 1000) is None):
+        return "la carrera a la que sigue no tiene nota, o no pasa por lo que se examinó, y no la abrió ninguno de los nueve puestos"
     mal = mal_comienzo(suya, suyos, w, red, parches, pagada, nota, sentado, registros, van + 1, receta)
     return mal and "la carrera a la que sigue: " + mal
 
 
-def solo_cadena(base: str, conf_id: str) -> tuple[dict, list[dict]]:
-    """Los ajustes y los apuntes de una carrera, hasta donde los tenga un puesto."""
-    conf, es, antes = ajustes(c2.bajar(f"{base}/v1/carrera/{conf_id}/mesa.json")), [], conf_id
-    for l in filter(bytes.strip, c2.bajar(f"{base}/v1/carrera/{conf_id}/apuntes.jsonl").split(b"\n")):
-        x = eslabon(l)
+# --- Qué carrera vale cuando esa semana hay varias y no tiene nota. En Go, interno/libro/orden.go y turno.go ---
+
+PUESTOS = 9
+
+
+def cortesia(dia: int) -> int:
+    """Los segundos de antes de una semana en los que lo que se abre ya es de ella."""
+    return min(7 * dia // 20, 3 * 3600)
+
+
+def ronda_del_orden(red: dict, e: int) -> int:
+    """La de azar público de la que sale el orden de los nueve puestos en una semana."""
+    dia = red["perfil"]["dia"]
+    return (red["contratos"]["genesis"] + 7 * dia * e - cortesia(dia) - c2.GEN_DRAND) // c2.PERIODO + 1
+
+
+def orden_de_la_semana(azar: bytes) -> list[int]:
+    """En qué sitio va cada puesto, contando los dos desde 0."""
+    l = sorted(range(PUESTOS), key=lambda i: hashlib.sha256(f"rv1/carreras/semana\n{azar.hex()}\n{i}".encode()).digest())
+    return [l.index(i) for i in range(PUESTOS)]
+
+
+def semana_de(red: dict, abrio) -> int | None:
+    """De qué semana es una carrera, por cuándo dice que se abrió (`relevo.desde`, en milésimas). Cada una es de una sola; las de antes de que empiece la red, de la primera. None: no lo dice."""
+    dia = red["perfil"]["dia"]
+    return max(0, abrio - 1000 * (red["contratos"]["genesis"] - cortesia(dia))) // (7000 * dia) if type(abrio) is int and 0 < abrio < 2**63 else None
+
+
+def turno(conf: dict, es: list[dict], sitio: int, hasta: int, dia: int, pocos=0, fue=False) -> tuple:
+    """Por qué va antes o después que otra de su semana: de menor a mayor. Primero, las que duraron un DIA o más, desde que se abrieron hasta su último paso de la semana, por el sitio de quien las abrió; si son del mismo puesto, antes la de quien
+    lo ocupaba al acabar la semana, y después la que más duró. Detrás, las demás, y de esas la que más duró. `hasta`: el fin de la semana, en milésimas. `pocos`: cuándo la tomó otra mesa con los votos de la mitad del trabajo o menos; lo que duró
+    llega hasta ahí (0, nunca). `fue`: quien la abrió ya no tenía el puesto al acabar la semana."""
+    abrio, hasta = conf["relevo"]["desde"], min(hasta, pocos or hasta)
+    dura = max((x["ms"] for x in es if x["paso"] and x["ms"] < hasta), default=abrio) - abrio
+    return (1, -dura, sitio, fue, conf["id"]) if dura < 1000 * dia else (0, sitio, fue, -dura, conf["id"])
+
+
+def tomada(conf: dict, es: list[dict]) -> dict:
+    """Cuándo tomó el mando de una carrera de `solo_cadena`, en milésimas, otra mesa a la que no consta que siguiera la gente: `pocos` y `pronto`, como en enjambre/registros.py. Sale de las reglas de la carrera, sin lo que escribieron los equipos.
+    Si no hay ningún relevo no hace falta ni mirarlas. NoVale si no las cumple: entonces no es una carrera de verdad."""
+    if all(x["paso"] for x in es):
+        return {"pocos": 0, "pronto": 0}
+    from enjambre import cadena as ca
+    from enjambre import registros
+    try:
+        cad = ca.Cadena(conf)
+        for x in es:
+            e = ca.leer_apunte(leer(x["linea"]))
+            cad.comprobar(e)
+            cad.sumar(e)
+            registros.olvidar(e)
+    except (ValueError, KeyError, TypeError) as y:
+        raise NoVale(f"la cadena no cumple las reglas de la carrera: {type(y).__name__} {y}") from None
+    return registros.tomada(cad)
+
+
+def es_de_nadie(toma: dict, es: list[dict], hasta: int, apunte: str | None) -> bool:
+    """¿La tomó otra mesa, sin que conste que la siguiera la gente, antes de lo que se examina? Entonces la semana no es de quien la abrió, ni le da historia a nadie: lo que venga detrás lo pudo escribir a solas quien la tomó. `toma`: lo que da `tomada`.
+    `apunte`: el de la nota; si no hay, cuenta hasta el último paso de la semana, que acaba en `hasta`."""
+    n = next((i + 1 for i, x in enumerate(es) if x["id"] == apunte), 0) if apunte else len(es)
+    ultimo = max((x["ms"] for x in es[:n] if x["paso"] and (apunte or x["ms"] < hasta)), default=0)
+    return any(0 < toma[k] <= ultimo for k in ("pocos", "pronto"))
+
+
+def por_turno(red: dict, cad, base: str, fichero, e: int, parches, pagada, sentado, ia: str, azar) -> list[dict]:
+    """Las carreras que enseña un puesto y se podrían pagar sin nota en una semana, la que va antes la primera. De cada una: cuál es, hasta qué apunte cuenta, qué puesto la abrió y, si no se sabe de dónde parte, qué falta. Los argumentos, como en `de_un_puesto`."""
+    dia, l = red["perfil"]["dia"], []
+    ini = red["contratos"]["genesis"] + 7 * dia * e
+    desde, hasta, corte, receta = 1000 * ini, 1000 * (ini + 7 * dia), 1000 * (ini + 17 * dia), ia_de(red, fichero, ia)["receta"]
+    for i in [x["id"] for x in leer(c2.bajar(f"{base}/v1/carreras"))["carreras"] if not x.get("de_cualquiera")]:
+        falta = ""
+        try:
+            conf, es = solo_cadena(base, i)
+            es = [x for x in es if x["ms"] < corte]
+            if semana_de(red, conf["relevo"].get("desde")) != e or not any(x["paso"] and desde <= x["ms"] < hasta for x in es) or (conf.get("aspirante") or "") != ia or receta not in ("", conf["receta"]) or not es[0]["paso"] or es[0]["ms"] < conf["relevo"]["desde"]:
+                continue  # lo último: cierra su primer paso antes de abrirse, y eso no cuadra
+            silla = sentado(es[0]["quien"], es[0]["ms"] // 1000)
+        except NoVale:
+            continue  # no es una carrera de verdad
+        if silla is None:
+            continue
+        try:
+            if mal_comienzo(conf, es, e, red, parches, pagada, lambda w: nota_de(red, cad, fichero, w), sentado, lambda k, h: solo_cadena(base, k, h), receta=receta):
+                continue
+        except (NoVale, OSError) as x:
+            falta = str(x)
+        l.append({"carrera": i, "ultimo": es[-1]["id"], "puesto": silla + 1, "falta": falta, "_": (conf, es)})
+    if len(l) > 1:
+        sitio, va = orden_de_la_semana(azar(ronda_del_orden(red, e))), {}
+        for x in l:
+            conf, es = x["_"]
+            try:
+                va[x["carrera"]] = turno(conf, es, sitio[x["puesto"] - 1], hasta, dia, tomada(conf, es)["pocos"], sentado(es[0]["quien"], hasta // 1000 - 1) != x["puesto"] - 1)
+            except NoVale:
+                pass  # tampoco es una carrera de verdad
+        l = sorted((x for x in l if x["carrera"] in va), key=lambda x: va[x["carrera"]])
+    return [sin(x, {"_"}) for x in l]
+
+
+def la_que_vale(l: list[dict], contar) -> tuple[dict | None, list[dict]]:
+    """De las de `por_turno`, la primera que cuadra y tiene trabajo comprobado o, si no lo tiene ninguna, la primera que cuadra; y aquellas de antes de las que no se puede saber. `contar`: lo que enseñó cada cuenta en una; NoVale si no cuadra, y
+    OSError si falta algo. Las que van detrás ni se miran."""
+    vacia, faltan = None, []
+    for x in l:
+        try:
+            u = None if x["falta"] else contar(x)
+        except NoVale:
+            continue
+        except OSError:
+            u = None
+        if u is None:
+            faltan.append(x)
+        elif any(u.values()):
+            return x, faltan
+        else:
+            vacia = vacia or x
+    return vacia, faltan
+
+
+def solo_cadena(base: str, conf_id: str, huella="") -> tuple[dict, list[dict]]:
+    """Los ajustes y los apuntes de una carrera, hasta donde los tenga un puesto. `huella`: de sus cadenas, la que pasó por ahí."""
+    raiz = f"{base}/v1/carrera/{conf_id}"
+    conf, es, antes = ajustes(c2.bajar(f"{raiz}/mesa.json")), [], conf_id
+    for l in filter(bytes.strip, (la_cadena(raiz, f"huella={huella}") if huella else c2.bajar(f"{raiz}/apuntes.jsonl")).split(b"\n")):
+        x = eslabon(l) | {"linea": l}
         pide(x["anterior"] == antes, "la cadena de la carrera que se sigue está rota")
         es.append(x)
         antes = x["id"]
@@ -340,12 +468,13 @@ def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultim
         pide(not p["receta"] or conf["receta"] == p["receta"], "esa carrera no sigue la receta de esa IA")
         # Una aspirante parte de lo aprendido que dice su fichero o, si no dice nada, del modelo tal como es; y su cadena acaba en una carrera suya con nota: es lo que se pagó, o se pudo pagar.
         mal = mal_comienzo(conf, es, e, red, lambda w: {p["parte_de"]} if suya(w) else parches(w), lambda w: (nota_en(w) or {}).get("carrera") if suya(w) else pagada(w), nota_en,
-                           lambda q, t: 0 if suya(epoca(t)) else sentado(q, t), lambda i: solo_cadena(base, i), receta=p["receta"])
+                           lambda q, t: 0 if suya(epoca(t)) else sentado(q, t), lambda i, h: solo_cadena(base, i, h), receta=p["receta"])
         pide(not mal, "esa carrera no se podía pagar: " + mal)
         if aprobada:
             pide(aprobada["carrera"] == carrera and aprobada["apunte"] in {x["id"] for x in es}, "la nota es de otra carrera")
         else:
             pide(es[0]["paso"] and sentado(es[0]["quien"], es[0]["ms"] // 1000) is not None, "sin nota, solo se paga una carrera que abriera uno de los nueve puestos")
+            pide(semana_de(red, conf["relevo"].get("desde")) == e, "sin nota, solo se paga una carrera que se abriera para esa semana")
         voc = ""
         if p["vocabulario"]:
             (d / "tokenizer.json").write_bytes(fichero(p["vocabulario"]))
@@ -365,9 +494,11 @@ def de_un_puesto(red: dict, cad, base: str, fichero, e: int, carrera: str, ultim
                 de.write_bytes(fichero(ia))
         dice = registros.comprobar(d, carrera, desde, hasta, vocabulario=voc, corrector=local and environ.get("RED_CORRECTOR") or registros.CORRECTOR, ejercicios_de=de)
         pide(dice["ultimo"] == ultimo, "la cadena no acaba donde dicen las cuentas")
+        # De qué puesto es la semana, que va en las cuentas de la de la red: del que tenía entonces quien cerró su primer paso. De ninguno, si después la tomó otra mesa sin la gente.
+        silla = None if suya(e) or not es[0]["paso"] or es_de_nadie(dice, es, hasta, (aprobada or {}).get("apunte")) else sentado(es[0]["quien"], es[0]["ms"] // 1000)
         empresa, admitidas = {x.lower() for x in red["cuentas_empresa"]}, {x.lower() for x in red.get("cuentas_admitidas") or ()}
         u = ensenado(d, ultimo, desde, hasta, [x["nombre"] for x in dice["malas"]], lambda c: c in empresa or bool(admitidas) and c not in admitidas)
-    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "mejora": sin_lo_ya_dicho(aprobada, lambda w: nota_de(red, cad, fichero, w, ia if suya(e) else "")), "unidades": u, "malas": dice["malas"]}
+    return {"carrera": carrera, "ultimo": ultimo, "nota": nota, "puesto": None if silla is None else silla + 1, "mejora": sin_lo_ya_dicho(aprobada, lambda w: nota_de(red, cad, fichero, w, ia if suya(e) else "")), "unidades": u, "malas": dice["malas"]}
 
 
 def nota_de(red: dict, cad, fichero, e: int, aspirante="") -> dict | None:

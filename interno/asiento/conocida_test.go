@@ -2,7 +2,6 @@ package asiento
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -22,7 +21,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 )
 
-// La gente conocida (libro.Conocida) decide qué carrera se examina cuando hay varias. Cuánto se paga, y a quién, no cambia.
+// La gente conocida (libro.Conocida) decide qué carrera de una aspirante se examina cuando hay varias. Con las de la IA de la red no se la mira: vale la del puesto que va antes (turno_test.go). Cuánto se paga, y a quién, no cambia.
 
 // naceCon hace que la red nazca con esa lista: nombres de alumnos, con sus puntos.
 func (x *aula) naceCon(quienes map[string]int64) {
@@ -93,132 +92,6 @@ func TestLasPrimerasSemanasSeExaminaDondeEstaLaGenteDeLaLista(t *testing.T) {
 	}
 }
 
-// Con dos carreras de la IA de la red que se podrían pagar, los nueve dicen que lo decida una persona, enseñe quien enseñe en cada una: a la que se examina le ponen la nota los que enseñan en ella. Un día se eligió sola la que tenía más de la mitad
-// de la gente conocida, y bastaba una cuenta con mucho peso, o abrir las dos y que otro puesto abriera una tercera, para que el tramposo se pusiera la nota.
-func TestConDosCarrerasDeLaRedDecideUnaPersona(t *testing.T) {
-	ctx := context.Background()
-	hacen := func(x *aula, n int, quien ...string) (l []falsa.Aporte) {
-		for i, q := range quien {
-			l = append(l, falsa.Aporte{Quien: x.alumno(q), Fichas: n, Por: x.alumno(quien[(i+1)%len(quien)])})
-		}
-		return l
-	}
-	de := func(x *aula, nombre string, puesto int, cuando float64, n int, quien ...string) *falsa.Carrera {
-		c := falsa.Nueva(t.TempDir(), nombre, x.r.Puestos[puesto], "")
-		c.Paso(x.ms(0, cuando), false, hacen(x, n, quien...))
-		return c
-	}
-	entera := func(x *aula) *falsa.Carrera { // dura toda la semana y acaba a su hora, un rato antes que ella
-		c := de(x, "la buena", 2, 0.1, 100, "a", "b", "c", "nuevo")
-		for _, cuando := range []float64{0.4, 0.7} {
-			c.Paso(x.ms(0, cuando), false, hacen(x, 100, "a", "b", "c", "nuevo"))
-		}
-		c.Paso(x.ms(0, 0.98), true, hacen(x, 100, "a", "b", "c", "nuevo"))
-		return c
-	}
-	cuatro := map[string]int64{"a": 1000, "b": 1000, "c": 1000, "el malo": 1000}
-	for _, y := range []struct {
-		que   string
-		lista map[string]int64
-		hace  func(x *aula) []*falsa.Carrera
-	}{
-		{"casi todos están en la buena", cuatro, func(x *aula) []*falsa.Carrera {
-			return []*falsa.Carrera{de(x, "la buena", 2, 0.3, 100, "a", "b", "c", "nuevo"), de(x, "la mala", 8, 0.05, 5000, "el malo", "suya 1", "suya 2")}
-		}},
-		{"una sola cuenta conocida con más de la mitad del peso, y en la buena, gente nueva", map[string]int64{"el malo": 1001, "no viene": 1000}, func(x *aula) []*falsa.Carrera {
-			return []*falsa.Carrera{de(x, "la buena", 2, 0.3, 100, "n1", "n2", "n3"), de(x, "la mala", 8, 0.05, 5000, "el malo", "suya 1", "suya 2")}
-		}},
-		{"el puesto que abrió la buena abre otra con cuentas suyas", cuatro, func(x *aula) []*falsa.Carrera {
-			return []*falsa.Carrera{de(x, "la buena", 8, 0.3, 100, "a", "b", "c", "nuevo"), de(x, "la mala", 8, 0.05, 5000, "suya 3", "suya 1", "suya 2")}
-		}},
-		{"lo mismo, y otro puesto abre una tercera", cuatro, func(x *aula) []*falsa.Carrera {
-			return []*falsa.Carrera{de(x, "la buena", 8, 0.3, 100, "a", "b", "c", "nuevo"), de(x, "la mala", 8, 0.05, 5000, "suya 3", "suya 1", "suya 2"), de(x, "la de otro", 4, 0.2, 50, "n4", "n5", "n6")}
-		}},
-		{"la buena acaba a su hora, y en el hueco que queda hasta el fin de la semana otro abre la que la sigue", cuatro, func(x *aula) []*falsa.Carrera {
-			c := entera(x)
-			d := c.Tras(t.TempDir(), "la mala", x.r.Puestos[8], 4)
-			d.Paso(x.ms(0, 0.985), false, hacen(x, 50000, "suya 3", "suya 1", "suya 2"))
-			d.Paso(x.ms(0, 0.995), false, hacen(x, 50000, "suya 3", "suya 1", "suya 2"))
-			return []*falsa.Carrera{c, d}
-		}},
-		{"lo mismo, con otra suya en medio", cuatro, func(x *aula) []*falsa.Carrera {
-			c := entera(x)
-			d := c.Tras(t.TempDir(), "la mala", x.r.Puestos[8], 4)
-			d.Paso(x.ms(0, 0.985), false, hacen(x, 5000, "suya 3", "suya 1", "suya 2"))
-			e := d.Tras(t.TempDir(), "la otra mala", x.r.Puestos[8], 1)
-			e.Paso(x.ms(0, 0.995), false, hacen(x, 50000, "suya 3", "suya 1", "suya 2"))
-			return []*falsa.Carrera{c, d, e}
-		}},
-		{"lo mismo, y la de la semana siguiente ya ha empezado", cuatro, func(x *aula) []*falsa.Carrera {
-			c := entera(x)
-			d := c.Tras(t.TempDir(), "la mala", x.r.Puestos[8], 4)
-			d.Paso(x.ms(0, 0.985), false, hacen(x, 50000, "suya 3", "suya 1", "suya 2"))
-			e := c.Tras(t.TempDir(), "la de la semana siguiente", x.r.Puestos[3], 4)
-			e.Paso(x.ms(0, 0.99), false, hacen(x, 100, "a", "b", "c"))
-			e.Paso(x.ms(1, 0.01), false, hacen(x, 100, "a", "b", "c"))
-			return []*falsa.Carrera{c, d, e}
-		}},
-	} {
-		x := nuevaAula(t, nil)
-		x.naceCon(y.lista)
-		var us []string
-		for _, c := range y.hace(x) {
-			s := httptest.NewServer(c)
-			t.Cleanup(s.Close)
-			us = append(us, s.URL)
-		}
-		x.enOtroOrden(us...)
-		hora := x.r.Reglas.FinEpoca(0) + x.r.Red.Perfil.Dia
-		x.reloj.en(hora+1, 0)
-		for i, a := range x.as {
-			a.pasoEnsenar(ctx)
-			var dos *DosCarreras
-			if e, err := a.ParaExaminar(ctx, 0, hora); e != nil || !errors.As(err, &dos) {
-				t.Errorf("%s: el puesto %d elige él solo %+v (%v)", y.que, i+1, e, err)
-			}
-		}
-	}
-}
-
-// Con poca gente, una carrera puede cerrar tantos pasos antes de que empiece su semana como dentro: se abre en el último rato de la anterior. Si llega a su final, la que otro abra detrás tampoco sale sola.
-func TestConPocosPasosTambienDecideUnaPersona(t *testing.T) {
-	ctx := context.Background()
-	hacen := func(x *aula, n int, quien ...string) (l []falsa.Aporte) {
-		for i, q := range quien {
-			l = append(l, falsa.Aporte{Quien: x.alumno(q), Fichas: n, Por: x.alumno(quien[(i+1)%len(quien)])})
-		}
-		return l
-	}
-	for _, antes := range [][]float64{nil, {0.982}, {0.982, 0.986}, {0.982, 0.986, 0.99}, {0.955, 0.965, 0.975}} { // la última, antes de que acabe la carrera de esa semana: también es ya de la siguiente
-		x := nuevaAula(t, nil)
-		x.naceCon(map[string]int64{"a": 1000, "b": 1000, "c": 1000})
-		c := falsa.Nueva(t.TempDir(), "la buena", x.r.Puestos[2], "")
-		for _, f := range antes {
-			c.Paso(x.ms(0, f), false, hacen(x, 100, "a", "b", "c"))
-		}
-		c.Paso(x.ms(1, 0.5), false, hacen(x, 100, "a", "b", "c"))
-		c.Paso(x.ms(1, 0.98), true, hacen(x, 100, "a", "b", "c"))
-		d := c.Tras(t.TempDir(), "la del puesto malo", x.r.Puestos[8], len(antes)+2)
-		d.Paso(x.ms(1, 0.99), false, hacen(x, 50000, "suya 1", "suya 2", "suya 3"))
-		var us []string
-		for _, y := range []*falsa.Carrera{c, d} {
-			s := httptest.NewServer(y)
-			t.Cleanup(s.Close)
-			us = append(us, s.URL)
-		}
-		x.enOtroOrden(us...)
-		hora := x.r.Reglas.FinEpoca(1) + x.r.Red.Perfil.Dia
-		x.reloj.en(hora+1, 0)
-		for i, a := range x.as {
-			a.pasoEnsenar(ctx)
-			var dos *DosCarreras
-			if e, err := a.ParaExaminar(ctx, 1, hora); e != nil || !errors.As(err, &dos) {
-				t.Errorf("%d pasos antes de su semana y 2 dentro: el puesto %d elige él solo %+v (%v)", len(antes), i+1, e, err)
-			}
-		}
-	}
-}
-
 // Lo que pasa en una red sana sigue saliendo solo: una carrera que acaba a su hora, la de la semana siguiente que empieza un poco antes, una mesa que cae a mitad y otra que la sigue, y la de la semana de antes que cierra tarde su último paso.
 func TestEnUnaSemanaNormalLaNotaSaleSola(t *testing.T) {
 	ctx := context.Background()
@@ -248,8 +121,8 @@ func TestEnUnaSemanaNormalLaNotaSaleSola(t *testing.T) {
 			d := seguida(x, c.Tras(t.TempDir(), "la siguiente", x.r.Puestos[5], 3), 0, false, 100, 0.99)
 			return []*falsa.Carrera{c, seguida(x, d, 1, false, 100, 0.1)}, c
 		}},
-		{"la mesa cae a mitad, y otra la sigue hasta el final", 0, func(x *aula) ([]*falsa.Carrera, *falsa.Carrera) {
-			c := seguida(x, falsa.Nueva(t.TempDir(), "la primera", x.r.Puestos[2], ""), 0, false, 100, 0.1, 0.3)
+		{"la mesa cae a las pocas horas, y otra la sigue hasta el final", 0, func(x *aula) ([]*falsa.Carrera, *falsa.Carrera) {
+			c := seguida(x, falsa.Nueva(t.TempDir(), "la primera", x.r.Puestos[2], ""), 0, false, 100, 0.1, 0.2)
 			d := seguida(x, c.Tras(t.TempDir(), "la que sigue", x.r.Puestos[5], 2), 0, true, 200, 0.5, 0.7, 0.98)
 			return []*falsa.Carrera{c, d}, d
 		}},
@@ -283,12 +156,7 @@ func TestEnUnaSemanaNormalLaNotaSaleSola(t *testing.T) {
 
 // --- Con una sola carrera, que es lo normal ---
 
-// Como se hacía antes, para compararlo: la de más respaldo, y entre aspirantes, primero las que más tienen.
-func antesMasApoyada(antes *libro.Ensenaban, a, b *carreras.Semana) bool {
-	x, y := antes.Suma(a.Unidades), antes.Suma(b.Unidades)
-	return x > y || x == y && mejorQue(a, b)
-}
-
+// Como se hacía antes, para compararlo: cada cuenta, en la aspirante en la que más hizo.
 func antesApoyos(antes *libro.Ensenaban, por map[string]candidata) map[string]int64 {
 	donde := map[common.Address]string{}
 	for ia, k := range por {

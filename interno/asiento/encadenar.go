@@ -8,10 +8,12 @@ import (
 	"slices"
 
 	"colmena/interno/aspirantes"
+	"colmena/interno/azar"
 	"colmena/interno/carreras"
 	"colmena/interno/libro"
 	"colmena/interno/notas"
 	"colmena/interno/premios"
+	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -29,13 +31,17 @@ const maxEslabones = 8
 
 // Comienzos es con qué se mira de dónde parte una carrera.
 type Comienzos struct {
-	Receta  string                                     // de las carreras que paga la red; vacía = vale cualquiera
-	DeLaRed func(e uint32) (string, string, error)     // a qué IA enseñaba la red una semana, y con qué receta; nil = a la de siempre, con Receta
-	Parches func(e uint32) []string                    // lo aprendido que usaba la red en algún turno de una semana
-	EpocaEn func(seg int64) (uint32, bool)             // de qué semana es un momento
-	Sentado func(quien common.Address, seg int64) bool // si una cuenta ocupaba entonces uno de los nueve puestos
+	Receta  string                                    // de las carreras que paga la red; vacía = vale cualquiera
+	DeLaRed func(e uint32) (string, string, error)    // a qué IA enseñaba la red una semana, y con qué receta; nil = a la de siempre, con Receta
+	Parches func(e uint32) []string                   // lo aprendido que usaba la red en algún turno de una semana
+	EpocaEn func(seg int64) (uint32, bool)            // de qué semana es un momento
+	Puesto  func(quien common.Address, seg int64) int // cuál de los nueve puestos ocupaba entonces una cuenta, de 1 a 9; 0 = ninguno
+	// Orden de los nueve puestos en una semana: el sitio de cada uno, contando los dos desde 0. El error es que no se consigue el azar público.
+	Orden func(ctx context.Context, e uint32) ([tipos.NumPuestos]int, error)
 	// Registros de una carrera, si se tienen.
 	Registros func(id string) (*premios.Registros, bool)
+	// ConHuella es lo mismo, pero de las cadenas que se conozcan de ella, la que tiene un paso con esa huella. nil = solo se conoce una.
+	ConHuella func(id, huella string) (*premios.Registros, bool)
 	// Pagada es la carrera que se pagó por enseñar en una semana ya cerrada. Vacío si ninguna, o si no se sabe.
 	Pagada func(ctx context.Context, e uint32) string
 	// Nota aprobada de una semana.
@@ -74,7 +80,7 @@ func (c Comienzos) vale(ctx context.Context, r *premios.Registros, e uint32, van
 	if van == maxEslabones {
 		return errors.New("sigue a demasiadas carreras sin que se pagara ninguna")
 	}
-	a, ok := c.Registros(r.Conf.SigueA)
+	a, ok := c.anterior(r)
 	if !ok {
 		return laAnterior{r.Conf.SigueA}
 	}
@@ -113,6 +119,16 @@ func (c Comienzos) vale(ctx context.Context, r *premios.Registros, e uint32, van
 	return nil
 }
 
+// anterior da los registros de la carrera a la que sigue otra. Si de ella hay dos cadenas, la que pasa por donde empieza esta: quien la abrió partió de la que tenía él, y no tiene por qué ser la que se paga.
+func (c Comienzos) anterior(r *premios.Registros) (*premios.Registros, bool) {
+	if c.ConHuella != nil {
+		if a, ok := c.ConHuella(r.Conf.SigueA, r.Conf.Huella); ok {
+			return a, true
+		}
+	}
+	return c.Registros(r.Conf.SigueA)
+}
+
 // sola dice por qué una carrera a la que sigue otra no valía en su semana, sin mirar de dónde partía. certificada: eso ya lo miraron seis puestos, porque se pagó o, si es la de una aspirante, porque
 // aprobaron su nota. A las de las aspirantes no se les suele pagar, y si hubiera que llegar hasta la primera, al cabo de un mes ya nadie tendría sus registros.
 func (c Comienzos) sola(ctx context.Context, a *premios.Registros, w uint32, cerrada bool) (por string, certificada bool, err error) {
@@ -144,6 +160,9 @@ func (c Comienzos) sola(ctx context.Context, a *premios.Registros, w uint32, cer
 		}
 	}
 	por, err = c.abierta(a, w, nota)
+	if err == nil && por != "" && nota != nil && nota.Carrera == a.Conf.ID { // se examinó otra cadena de la misma carrera: esta vale si valdría sin nota
+		por, err = c.abierta(a, w, nil)
+	}
 	return por, false, err
 }
 
@@ -207,7 +226,7 @@ func (c Comienzos) Atras(r *premios.Registros, f func(huella string) (sigue bool
 		if r.Conf.ParteDe == "" || r.Conf.Huella != "" && !f(r.Conf.Huella) || r.Conf.SigueA == "" {
 			return nil
 		}
-		a, ok := c.Registros(r.Conf.SigueA)
+		a, ok := c.anterior(r)
 		if !ok {
 			return laAnterior{r.Conf.SigueA}
 		}
@@ -248,18 +267,48 @@ func (c Comienzos) abierta(r *premios.Registros, e uint32, nota *notas.Aprobada)
 	}
 	// Sin nota nadie ha mirado si de verdad enseñó algo, y unas cuentas nuevas se pueden avalar entre sí. Que la haya abierto uno de los nueve puestos no se
 	// puede inventar.
-	quien, ms, ok := r.Abrio()
-	if !ok {
+	if _, _, ok := r.Abrio(); !ok {
 		return "su primer paso no lo cerró quien la abrió", nil
 	}
-	if !c.Sentado(quien, ms/1000) {
+	if c.queLaAbrio(r) == 0 {
 		return "no tiene nota y no la abrió ninguno de los nueve puestos", nil
 	}
 	return "", nil
 }
 
+// queLaAbrio dice cuál de los nueve puestos abrió una carrera, de 1 a 9: el que ocupaba entonces quien cerró su primer paso. 0 = ninguno.
+func (c Comienzos) queLaAbrio(r *premios.Registros) int {
+	quien, ms, ok := r.Abrio()
+	if !ok {
+		return 0
+	}
+	return c.Puesto(quien, ms/1000)
+}
+
+// deQuienEs dice de qué puesto es una semana en las cuentas, de 1 a 9, que es de donde sale después quién pesa y quién examina: del que abrió la carrera. De ninguno si, antes de lo que se examina, tomó el mando otra mesa con los votos de casi nadie, o
+// en los primeros pasos. Se paga igual, pero lo que venga detrás lo pudo escribir a solas quien la tomó: contándola como de quien la abrió, al puesto que va el primero le bastaba con poner de cebo una que no diera trabajo a nadie, a la que se pasaban todos
+// los servidores, y seguir él la del segundo. Se quedaba con su parte del peso y con la del otro. Un relevo que votó la gente no cambia nada.
+func (c Comienzos) deQuienEs(reglas *libro.Reglas, x candidata, e uint32, nota *notas.Aprobada) int {
+	_, hasta, _ := tramoDe(reglas, e)
+	r, ultimo := x.r.Antes(hasta), int64(0) // sin nota no se ha examinado nada: cuenta hasta el último paso de la semana
+	if nota != nil {
+		r, _ = x.r.Hasta(nota.Apunte) // abierta ya ha mirado que pase por ahí
+	}
+	for _, y := range r.Cadena {
+		if y.Paso {
+			ultimo = y.Ms
+		}
+	}
+	for _, ms := range []int64{x.s.Pocos, x.s.Pronto} {
+		if ms > 0 && ms <= ultimo {
+			return 0
+		}
+	}
+	return c.queLaAbrio(x.r)
+}
+
 // comienzosCon son los de una red, con los registros que hay en g y las aspirantes que se conocen.
-func comienzosCon(l *libro.Reglas, g *carreras.Guarda, conoce func(string) (aspirantes.Aspirante, bool)) Comienzos {
+func comienzosCon(l *libro.Reglas, g *carreras.Guarda, conoce func(string) (aspirantes.Aspirante, bool), az azar.Fuente) Comienzos {
 	return Comienzos{Conoce: conoce, DeLaRed: func(e uint32) (string, string, error) {
 		ia, err := l.Aspirante(e)
 		if err != nil {
@@ -268,19 +317,38 @@ func comienzosCon(l *libro.Reglas, g *carreras.Guarda, conoce func(string) (aspi
 		x, err := l.Ensenar(e)
 		return ia, x.Receta, err
 	}, Parches: l.Parches, EpocaEn: l.EpocaEn,
-		Sentado: func(quien common.Address, seg int64) bool { _, ok := l.Sillas().De(quien, seg); return ok },
+		Puesto: func(quien common.Address, seg int64) int {
+			i, ok := l.Sillas().De(quien, seg)
+			if !ok {
+				return 0
+			}
+			return i + 1
+		},
+		Orden: func(ctx context.Context, e uint32) (sitio [tipos.NumPuestos]int, err error) {
+			v, err := az.Pedir(ctx, l.RondaDelOrden(e))
+			if err != nil {
+				return sitio, fmt.Errorf("no consigo el azar público del que sale qué puesto va antes en la semana %d: %w", e, err)
+			}
+			return libro.OrdenDeLaSemana(v.Azar), nil
+		},
 		Registros: func(id string) (*premios.Registros, bool) {
 			if g == nil {
 				return nil, false
 			}
 			u, ok := g.La(id)
 			return u.Registros, ok
+		},
+		ConHuella: func(id, huella string) (*premios.Registros, bool) {
+			if g == nil {
+				return nil, false
+			}
+			return g.ConHuella(id, huella)
 		}}
 }
 
 // comienzos es con qué lo mira este puesto.
 func (a *Asiento) comienzos() Comienzos {
-	c := comienzosCon(a.r, a.c.Carreras, Conocidas(a.r, a.c.Aspirantes))
+	c := comienzosCon(a.r, a.c.Carreras, Conocidas(a.r, a.c.Aspirantes), a.c.Azar)
 	c.Pagada, c.NotaDe = a.PagadaPorEnsenar, a.notaDeIA
 	c.Nota = a.notaDe
 	return c
@@ -345,60 +413,125 @@ func (a *Asiento) Atras(id, apunte, huella string, f func(huella string) (sigue 
 	return c.Atras(r, f)
 }
 
-// ParaSeguir da la última carrera de la que puede partir la siguiente, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde aunque la IA
-// de todos tarde en cambiar. ok es falso si no hay ninguna, o si la nota de la última dice que no mejora: entonces se vuelve a partir de lo que usa la red. Las de otra IA no cuentan. Y si la IA de ahora era
-// antes una aspirante, sus carreras de entonces las pudo abrir cualquiera: solo vale seguir una con nota que diga que superaba a la de la red.
-func (a *Asiento) ParaSeguir(ctx context.Context, semana ...uint32) (carrera, huella string, paso int, ok bool) {
+// ParaSeguir da la carrera de la que puede partir la que se abre para una semana, con la huella y el número de su último paso: así lo que se aprende una semana no se pierde aunque la IA de todos tarde en cambiar. suyas son las que la mesa de este
+// servidor llevó hasta el final. Si alguna es de la última semana, esa: ya rehízo y comprobó cada uno de sus pasos. Si no, la que vale de la semana más nueva (libro.Turno). Nunca la que cerró su último paso más tarde: eso lo elige cualquiera de los
+// nueve puestos, y con cerrar uno un momento después que la buena hacía que la siguiente partiera de lo suyo. Y de la semana que empieza, solo una que ya haya durado un DIA: si no, le bastaba con abrir el primero. De las que vienen después, ninguna; ni
+// una cuyo último paso todavía no haya pasado: con fecharla más tarde, la más nueva era la de cualquiera, fuera en el sitio que fuera.
+//
+// ok es falso si no hay ninguna, o si las notas dicen que no mejora (noMejora): entonces se vuelve a partir de lo que usa la red. Las de otra IA no cuentan. Y si la IA de ahora era antes una aspirante, sus carreras de entonces las pudo abrir cualquiera:
+// solo vale seguir una con nota que diga que superaba a la de la red.
+func (a *Asiento) ParaSeguir(ctx context.Context, semana uint32, suyas ...string) (carrera, huella string, paso int, ok bool) {
 	if a.c.Carreras == nil {
 		return "", "", 0, false
 	}
-	de, _ := a.r.EpocaEn(a.ahora().Unix())
-	if len(semana) > 0 {
-		de = semana[0]
-	}
-	ia, err := a.r.Aspirante(de)
+	ia, err := a.r.Aspirante(semana)
 	if err != nil {
 		return "", "", 0, false
 	}
-	var mejor *premios.Apunte
+	type una struct {
+		id, huella string
+		de, e      uint32 // de qué semana es, y en cuál cerró su último paso
+		pasos      int
+		r          *premios.Registros
+		pocos      int64 // cuándo la tomó otra mesa con los votos de casi nadie, si ya se sabe: antes de que acabe su semana no la ha comprobado nadie
+	}
+	var l []una
+	ahora := a.ahora().UnixMilli()
+	ultima := int64(-1) // la última semana, de las de antes de esta, de la que hay alguna
 	for _, u := range a.c.Carreras.Todas() {
 		if u.Conf.Aspirante != ia {
 			continue
 		}
 		var x *premios.Apunte
-		n := 0
-		for _, y := range u.Registros.Cadena {
-			if y.Paso {
-				x, n = y, n+1
+		y := una{id: u.Conf.ID, r: u.Registros}
+		for _, z := range u.Registros.Cadena {
+			if z.Paso {
+				x, y.pasos = z, y.pasos+1
 			}
 		}
 		// Hace falta que sus registros sigan aquí cuando se cierren las cuentas de la que la siga: duran un mes.
-		if x == nil || mejor != nil && x.Ms <= mejor.Ms || a.ahora().Unix()-x.Ms/1000 > diasParaSeguir*a.c.Red.Perfil.Dia || a.CarreraVale(ctx, u.Conf.ID, x.ID) != nil {
+		if x == nil || ahora-x.Ms > 1000*diasParaSeguir*a.c.Red.Perfil.Dia || x.Ms-ahora > min(relojDeMesa, 250*a.c.Red.Perfil.Dia) || a.CarreraVale(ctx, y.id, x.ID) != nil {
 			continue
 		}
-		e, _ := a.r.EpocaEn(x.Ms / 1000) // CarreraVale ya ha mirado que sea de alguna semana
-		if entonces, err := a.r.Aspirante(e); err != nil {
+		y.huella = x.Huella
+		y.e, _ = a.r.EpocaEn(x.Ms / 1000) // CarreraVale ya ha mirado que sea de alguna semana
+		if entonces, err := a.r.Aspirante(y.e); err != nil {
 			continue
 		} else if entonces != ia {
-			if nota, err := a.notaDeIA(ctx, ia, e); err != nil || nota == nil || nota.Carrera != u.Conf.ID || nota.Supera == 0 {
+			if nota, err := a.notaDeIA(ctx, ia, y.e); err != nil || nota == nil || nota.Carrera != y.id || nota.Supera == 0 {
 				continue
 			}
-			mejor, carrera, huella, paso, ok = x, u.Conf.ID, x.Huella, n, true
-			continue
 		}
-		mejor, carrera, huella, paso, ok = x, u.Conf.ID, x.Huella, n, true
-		if nota, err := a.notaDe(ctx, e); err == nil && nota != nil && nota.Carrera == u.Conf.ID && nota.Mejora == 0 {
-			ok = false
+		if t, hay := a.c.Carreras.Tomada(y.id); hay {
+			y.pocos = t.Pocos
+		}
+		if y.de, ok = a.r.SemanaDeCarrera(u.Conf.Desde); !ok || y.de >= semana && turnoCon(a.r, 0, false, u.Registros, y.de, y.pocos).Corta {
+			continue // las de una semana posterior, todas: si sus pasos ya han pasado, no llevan un DIA
+		}
+		if _, abrio, _ := u.Registros.Abrio(); abrio < u.Conf.Desde {
+			continue // no cuadra (sePaga)
+		}
+		if l = append(l, y); y.de < semana {
+			ultima = max(ultima, int64(y.de))
 		}
 	}
-	if !ok {
+	if len(l) == 0 {
 		return "", "", 0, false
 	}
-	return carrera, huella, paso, true
+	i := slices.IndexFunc(l, func(x una) bool { return int64(x.de) == ultima && slices.Contains(suyas, x.id) })
+	if i < 0 {
+		nueva := slices.MaxFunc(l, func(x, y una) int { return cmp.Compare(x.de, y.de) }).de
+		c, va := a.comienzos(), libro.Turno{}
+		for j, x := range l {
+			if x.de != nueva {
+				continue
+			}
+			suyo, err := c.turno(ctx, a.r, x.r, x.de, x.pocos)
+			if err != nil {
+				return "", "", 0, false // la siguiente se abre con azar del mismo sitio: si no contesta, tampoco se puede abrir
+			}
+			if i < 0 || suyo.Antes(va) {
+				i, va = j, suyo
+			}
+		}
+	}
+	x := l[i]
+	if a.noMejora(ctx, x.r) {
+		return "", "", 0, false
+	}
+	return x.id, x.huella, x.pasos, true
 }
 
-// diasParaSeguir son los DIA que puede llevar parada una carrera para que la siguiente parta de ella.
-const diasParaSeguir = 14
+const (
+	// diasParaSeguir son los DIA que puede llevar parada una carrera para que la siguiente parta de ella.
+	diasParaSeguir = 14
+	// relojDeMesa es lo que puede ir por delante la hora de un paso, en milésimas: lo que admiten las mesas (HOLGURA, en mejora/enjambre/cuentas.py). Donde un DIA dura segundos, que es solo en las redes de prueba, un cuarto de DIA.
+	relojDeMesa = 300_000
+)
+
+// noMejora dice si lo que lleva aprendido una carrera no le sirve a la red, según las notas que ya se conocen. Basta la suya, si ya ha salido. Si no, que casi siempre se sabe tarde, hacen falta las dos últimas de la línea de la que viene: la de una y la de
+// la siguiente, con cero las dos. Sin esto, la semana en que le tocaba a un puesto malo dejaba lo suyo, y de ahí partían todas las de después aunque las notas dijeran que no mejoraba. Con una sola no: una semana con poca gente también da cero, y se
+// tiraría lo aprendido de verdad.
+func (a *Asiento) noMejora(ctx context.Context, r *premios.Registros) bool {
+	c, suya, malas := a.comienzos(), r.Conf.ID, 0
+	for ok := true; ok; r, ok = c.Registros(r.Conf.SigueA) {
+		e, es := a.r.SemanaDeCarrera(r.Conf.Desde)
+		if !es {
+			continue
+		}
+		nota, err := a.notaDe(ctx, e)
+		switch {
+		case err != nil || nota == nil || nota.Carrera != r.Conf.ID: // no se conoce, o es de otra: no dice nada de esta línea
+		case nota.Mejora > 0:
+			return false
+		case r.Conf.ID == suya || malas == 1:
+			return true
+		default:
+			malas++
+		}
+	}
+	return false
+}
 
 // UltimoPagado es el último apunte con el que se ha pagado una carrera, según las cuentas de las últimas semanas cerradas. Vacío si no se le ha pagado nada, o si no se consigue saber.
 func (a *Asiento) UltimoPagado(ctx context.Context, id string) string {
@@ -417,6 +550,33 @@ func (a *Asiento) UltimoPagado(ctx context.Context, id string) string {
 		} else if r.Aspirante != nil && r.Aspirante.Carrera == id {
 			return r.Aspirante.Ultimo
 		}
+	}
+	return ""
+}
+
+// Examinado es el apunte que se examinó de una carrera, si la nota aprobada de su semana es de ella. Vacío si no la hay, o si no se consigue saber. Entre dos cadenas de la misma carrera, la buena es la que pasa por ahí.
+func (a *Asiento) Examinado(ctx context.Context, id string) string {
+	if a.c.Carreras == nil {
+		return ""
+	}
+	u, ok := a.c.Carreras.La(id)
+	if !ok {
+		return ""
+	}
+	e, ok := a.r.SemanaDeCarrera(u.Conf.Desde)
+	if !ok {
+		if e, ok = a.r.EpocaEn(u.Registros.Cadena[0].Ms / 1000); !ok {
+			return ""
+		}
+	}
+	suya := u.Conf.Aspirante
+	if ia, err := a.r.Aspirante(e); err != nil {
+		return ""
+	} else if ia == suya {
+		suya = ""
+	}
+	if n, err := a.notaDeIA(ctx, suya, e); err == nil && n != nil && n.Carrera == id {
+		return n.Apunte
 	}
 	return ""
 }

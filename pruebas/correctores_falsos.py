@@ -6,7 +6,7 @@ VECES = {"van": 0}
 
 
 def de_vez_en_cuando(ejercicio, texto: str) -> Nota:
-    """Una de cada trescientas notas, al revés, después de las primeras trescientas."""
+    """Una de cada cien notas, al revés. Con una de cada trescientas, en un ordenador lento no daba tiempo a poner ninguna en la semana que se paga, y no se probaba nada."""
     n = corregir_a_suertes(ejercicio, texto)
     VECES["van"] += 1
-    return n if VECES["van"] % 300 else Nota(not n.robusta)
+    return n if VECES["van"] % 100 else Nota(not n.robusta)

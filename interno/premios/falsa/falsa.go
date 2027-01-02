@@ -19,6 +19,7 @@ import (
 	"colmena/interno/aspirantes"
 	"colmena/interno/premios"
 	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/crypto"
 )
@@ -32,6 +33,8 @@ type Carrera struct {
 	Conf []byte
 
 	mu     sync.Mutex
+	donde  string
+	conf   mapa // sus ajustes, si todavía no dicen cuándo se abrió: lo dirán con su primer paso
 	manda  *ecdsa.PrivateKey
 	suya   mapa   // lo que llevan sus ajustes por enseñar a una IA de las que tienen nombre
 	abrio  string // el apunte con el que se abrió el paso de ahora
@@ -41,6 +44,8 @@ type Carrera struct {
 	ficha  int
 	lineas [][]byte
 	tasada bool
+	rama   string // de una que se separó de otra: lo que aprende desde entonces es distinto
+	comun  int    // y los pasos que tienen en común
 }
 
 // Aporte es lo que entrega un equipo en un paso: un ejercicio con dos respuestas, una bien y otra mal, de Fichas entre las dos.
@@ -130,7 +135,38 @@ func De(ia aspirantes.Aspirante, donde, nombre string, abre *ecdsa.PrivateKey, p
 	return nueva(donde, nombre, abre, mas, deIA(ia))
 }
 
+// Abierta crea una que dice cuándo se abrió, en milésimas. Las demás dicen que se abrieron a la hora de su primer paso: como eso va en sus ajustes, hasta entonces su identificador es otro.
+func Abierta(donde, nombre string, abre *ecdsa.PrivateKey, desde int64) *Carrera {
+	return nueva(donde, nombre, abre, mapa{}, nil).seAbrio(desde)
+}
+
+// TrasAbierta es Tras, diciendo cuándo se abrió.
+func (c *Carrera) TrasAbierta(donde, nombre string, abre *ecdsa.PrivateKey, pasos int, desde int64) *Carrera {
+	return c.Tras(donde, nombre, abre, pasos).seAbrio(desde)
+}
+
+func (c *Carrera) seAbrio(desde int64) *Carrera {
+	if c.conf == nil {
+		return c
+	}
+	conf := c.conf
+	delete(conf, "id")
+	conf["relevo"].(mapa)["desde"] = desde
+	conf["id"] = sobre.ID(Linea(conf))
+	de := c.Dir
+	c.ID, c.Conf, c.conf = conf["id"].(string), Linea(conf), nil
+	c.Dir = filepath.Join(c.donde, c.ID)
+	if de != c.Dir {
+		debe(0, os.Rename(de, c.Dir))
+	}
+	debe(0, os.WriteFile(filepath.Join(c.Dir, premios.FAjustes), c.Conf, 0o644))
+	return c
+}
+
 func (c *Carrera) huella(pasos int) string {
+	if c.rama != "" && pasos > c.comun {
+		return sobre.ID(fmt.Appendf(nil, "%s hasta %d, rama %s", c.ID, pasos, c.rama))
+	}
 	return sobre.ID(fmt.Appendf(nil, "%s hasta %d", c.ID, pasos))
 }
 
@@ -161,7 +197,7 @@ func ajustes(nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) (conf mapa, 
 func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) *Carrera {
 	conf, man, banco := ajustes(nombre, abre, mas, suya)
 	id := conf["id"].(string)
-	c := &Carrera{ID: id, Dir: filepath.Join(donde, id), Conf: Linea(conf), manda: abre, suya: suya}
+	c := &Carrera{ID: id, Dir: filepath.Join(donde, id), Conf: Linea(conf), donde: donde, conf: conf, manda: abre, suya: suya}
 	if err := os.MkdirAll(filepath.Join(c.Dir, premios.DRespuestas), 0o755); err != nil {
 		panic(err)
 	}
@@ -177,10 +213,18 @@ func nueva(donde, nombre string, abre *ecdsa.PrivateKey, mas, suya mapa) *Carrer
 func (c *Carrera) Rama(donde string) *Carrera {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, suya: c.suya, abrio: c.abrio, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas)}
+	r := &Carrera{ID: c.ID, Dir: filepath.Join(donde, c.ID), Conf: c.Conf, manda: c.manda, suya: c.suya, abrio: c.abrio, ids: slices.Clone(c.ids), paso: c.paso, numero: c.numero + 1000, ficha: c.ficha + 1_000_000, lineas: slices.Clone(c.lineas),
+		rama: fmt.Sprint(c.rama, " ", donde), comun: c.paso}
 	if err := os.CopyFS(r.Dir, os.DirFS(c.Dir)); err != nil {
 		panic(err)
 	}
+	return r
+}
+
+// RamaDe es una en la que lo de después lo firma otro, sin que nadie le haya dado el mando. No cumple las reglas.
+func (c *Carrera) RamaDe(donde string, firma *ecdsa.PrivateKey) *Carrera {
+	r := c.Rama(donde)
+	r.manda = firma
 	return r
 }
 
@@ -208,18 +252,46 @@ func (c *Carrera) apuntar(tipo string, k *ecdsa.PrivateKey, cuerpo mapa) string 
 	return sobre.ID(b)
 }
 
-// Relevo da el mando a otra mesa.
-func (c *Carrera) Relevo(ms int64, a *ecdsa.PrivateKey) {
+// Relevo da el mando a otra mesa, a la que votó la gente.
+func (c *Carrera) Relevo(ms int64, a *ecdsa.PrivateKey) { c.relevo(ms, a, "") }
+
+// RelevoDePocos se lo da con los votos de casi nadie; RelevoPronto, con los de la gente, pero en los primeros pasos. Aquí los votos no se escriben: lo dice el motivo, y de ahí lo lee Tomada.
+func (c *Carrera) RelevoDePocos(ms int64, a *ecdsa.PrivateKey) { c.relevo(ms, a, "pocos") }
+func (c *Carrera) RelevoPronto(ms int64, a *ecdsa.PrivateKey)  { c.relevo(ms, a, "pronto") }
+
+// Tomada es lo que diría el programa de la carrera de esos registros (carreras.Tomada): cuándo fue el primero de cada uno, en milésimas, o 0.
+func Tomada(r *premios.Registros) (pocos, pronto int64) {
+	for _, e := range slices.Backward(r.Cadena) {
+		if e.Paso {
+			continue
+		}
+		var s tipos.Sobre
+		debe(0, json.Unmarshal(e.Linea, &s))
+		var x struct{ Motivo string }
+		debe(0, json.Unmarshal(debe(sobre.Abrir(s, s.T)).Cuerpo, &x))
+		switch x.Motivo {
+		case "pocos":
+			pocos = e.Ms
+		case "pronto":
+			pronto = e.Ms
+		}
+	}
+	return pocos, pronto
+}
+
+func (c *Carrera) relevo(ms int64, a *ecdsa.PrivateKey, motivo string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.seAbrio(ms)
 	c.manda = a
-	c.apuntar("enjambre/relevo", a, mapa{"v": 1, "carrera": c.ID, "mandato": 1, "paso": c.paso, "anterior": c.ultimo(), "votos": []any{}, "ms": ms})
+	c.apuntar("enjambre/relevo", a, mapa{"v": 1, "carrera": c.ID, "mandato": 1, "paso": c.paso, "anterior": c.ultimo(), "votos": []any{}, "motivo": motivo, "ms": ms})
 }
 
 // Paso cierra uno a esa hora, en milésimas, con esos aportes. echa: a quién deja fuera. Devuelve el apunte y los nombres de los aportes.
 func (c *Carrera) Paso(ms int64, fin bool, aportes []Aporte, echa ...*ecdsa.PrivateKey) (string, []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.seAbrio(ms)
 	xs, rs, fs, nombres := []any{}, []any{}, []any{}, []string{}
 	for _, a := range aportes {
 		c.numero++

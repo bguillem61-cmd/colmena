@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"colmena/interno/acciones"
+	"colmena/interno/asiento"
 	"colmena/interno/aspirantes"
 	"colmena/interno/examenes"
 	"colmena/interno/notas"
@@ -37,10 +39,10 @@ func TestLosPuestosPonenLaNotaDeUnaAspirante(t *testing.T) {
 		fmt.Fprintf(&l, `{"id":"%032d","red":%s,"suya":%s}`+"\n", i, r, r)
 	}
 	sale := []examenes.Corregido{{Mejora: 6000, Supera: 7000}, {Mejora: 100_000, Supera: 100_000}, {Mejora: 6500, Supera: 8000}}
-	pronto := b.p.Abre + 60
+	pronto := b.p.Cuenta + 60
 	for _, g := range b.g {
 		los := g.s.examenes.Para(e.Aspirante)
-		if err := los.Poner(e, sha256.Sum256([]byte("azar")), u); err != nil {
+		if err := los.Poner(e, sha256.Sum256([]byte("azar")), nil, u); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -114,10 +116,15 @@ func TestLosPuestosPonenLaNotaDeUnaAspirante(t *testing.T) {
 			t.Error("firma una ", que)
 		}
 	}
-	// Con dos carreras de la red no se sabe cuál es su nota, pero la de la aspirante no tiene la culpa.
-	b.g[1].deNotas.dos.Store(uint32(4), "hay dos")
+	// Que esa semana haya varias carreras de la IA de la red no tiene que ver con la nota de la aspirante: ni la para, ni deja pasar otra.
+	b.g[1].deNotas.varias.Store(uint32(4), lasDeUnaSemana{l: []asiento.Compite{{Carrera: b.e.Carrera, Puesto: 3}, {Carrera: id("9"), Puesto: 9}}, mirado: time.Now()})
 	if d := b.dice(1, n, *a, pronto, false); d != "" {
 		t.Error("lo de la IA de la red para la nota de una aspirante: ", d)
+	}
+	otra := n
+	otra.Carrera = id("9")
+	if b.dice(1, otra, *a, pronto, true) == "" {
+		t.Error("da por buena la nota de una aspirante con una carrera de la red")
 	}
 	// Las que enseñan otros puestos no se mezclan con las de la red.
 	var vistos [tipos.NumPuestos]acciones.Visto
@@ -151,7 +158,7 @@ func TestExaminaTambienALaAspirante(t *testing.T) {
 	ella.Carrera, ella.Despues, ella.Aspirante, ella.PartidaEs, ella.Suyas, ella.Usa = id("8"), id("3"), id("5"), "red", 2, id("1")
 	for i := range 3 {
 		x.dicen(t, i, x.e)
-		if err := x.g[i].Para(ella.Aspirante).Poner(ella, sha256.Sum256([]byte("azar")), x.unid); err != nil {
+		if err := x.g[i].Para(ella.Aspirante).Poner(ella, sha256.Sum256([]byte("azar")), nil, x.unid); err != nil {
 			t.Fatal(err)
 		}
 	}

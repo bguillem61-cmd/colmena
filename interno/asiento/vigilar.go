@@ -313,8 +313,8 @@ func (a *Asiento) FirmarVeto(ctx context.Context, id string) ([]byte, error) {
 	if err := a.puedeFirmar(0); err != nil {
 		return nil, err
 	}
-	a.firmaMu.Lock()
-	defer a.firmaMu.Unlock()
+	a.vetoMu.Lock()
+	defer a.vetoMu.Unlock()
 	v, err := a.opinar(ctx, f.pend)
 	if err != nil {
 		return nil, no(http.StatusServiceUnavailable, "cuentas", "Este puesto no consigue hacer las cuentas: %v.", err)

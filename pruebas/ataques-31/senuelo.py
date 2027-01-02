@@ -1,10 +1,10 @@
 """Una carrera de pega que dice que la abrió un puesto: los servidores dejan la de verdad y quien enseña se va detrás.
 
-    pruebas/ataques-31/correr.sh senuelo.py [--programa RED]        unos tres minutos
+    pruebas/ataques-31/correr.sh senuelo.py [--programa RED]        unos seis minutos, y de ellos tres y medio hasta que empieza la red
 
-Quién abre una carrera lo dicen sus ajustes (`relevo.primera`), y eso lo escribe cualquiera: no va firmado. Y si hay varias, todos van a la que se abrió antes, que también lo dice ella
-(`relevo.desde`). Se monta la red de pruebas/carreras_solas.py, con dos servidores, los nueve puestos y dos personas que enseñan. Cuando la carrera va sola, alguien que no tiene ninguna llave
-enciende un servidor web con los mismos ajustes, «abierta» un minuto antes por otro puesto, y la anuncia con una cuenta cualquiera. No sabe hacer nada más: ni reparte, ni firma, ni cierra pasos.
+Quién abre una carrera lo dicen sus ajustes (`relevo.primera`), y eso lo escribe cualquiera: no va firmado. Y si hay varias, todos van a la del puesto que va antes esa semana y, si son del mismo, a la que se abrió antes, que también
+lo dice ella (`relevo.desde`). Se monta la red de pruebas/carreras_solas.py, con dos servidores, los nueve puestos y dos personas que enseñan. Cuando la carrera va sola, alguien que no tiene ninguna llave enciende un servidor web con los
+mismos ajustes, «abierta» un momento antes por el puesto que va el primero, y la anuncia con una cuenta cualquiera. No sabe hacer nada más: ni reparte, ni firma, ni cierra pasos.
 """
 
 import sys
@@ -17,15 +17,16 @@ MIA = '''
     # --- El señuelo ---
     from enjambre import cuentas as cu
     from comun import correctores  # noqa: F401
-    c1 = x.hasta("sale una carrera sola y la llevan los dos servidores", juntas, 120, todos)
+    c1 = x.hasta("sale una carrera sola y la llevan los dos servidores", juntas, max(0, gen - time.time()) + 120, todos)  # antes de que empiece la red no se sabe a quién le toca, y no la abre nadie
     s1, n1 = puesto_de[c1["relevo"]["primera"]]
     x.hasta("los dos equipos trabajan en ella", lambda: con_trabajo(s1), 120, todos)
     antes = mira(u[s1])["paso"]
     x.dice(f"la de verdad: {c1['id'][:12]}, la abrió el puesto {n1 + 1}, va por el paso {antes} y trabajan los dos equipos")
-    otro = next(q for q in puesto_de if q != c1["relevo"]["primera"])
+    # La que ganaría si no se mirara ninguna firma. Con otro puesto iría detrás en el orden de la semana, y perdería solo por eso.
+    primero = next(q for q, (_, n) in puesto_de.items() if n == orden_de(R, 0)[0])
     c = json.loads(json.dumps(c1))
     c["nombre"] = "la buena"
-    c["relevo"] |= {"primera": otro, "desde": c1["relevo"]["desde"] - 1000}
+    c["relevo"] |= {"primera": primero, "desde": c1["relevo"]["desde"] - 1000}
     del c["id"]
     c["id"] = cu.sha(cu.linea(c).encode())
     pedidas = []
@@ -50,7 +51,7 @@ MIA = '''
     for v in serv.values():
         q = urllib.request.Request(v["url"] + "/v1/mesas", json.dumps({"sobre": s}).encode(), {"Content-Type": "application/json"})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q) as y:
-            x.dice(f"el señuelo {c['id'][:12]} se anuncia en una puerta: {y.status}. Lo firma una cuenta sin nada")
+            x.dice(f"el señuelo {c['id'][:12]}, que dice que lo abrió el puesto {puesto_de[primero][1] + 1}, se anuncia en una puerta: {y.status}. Lo firma una cuenta sin nada")
     t, dejan = time.monotonic(), {}
     while time.monotonic() - t < 75 and (len(dejan) < 2 or time.monotonic() - t < 45):
         for n in u:

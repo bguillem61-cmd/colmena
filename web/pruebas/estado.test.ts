@@ -23,21 +23,25 @@ test("un servidor que sale con su nombre y con su número cuenta una vez", () =>
   assert.equal(unicos([dice("http://127.0.0.1:1", "0xa"), dice("http://127.0.0.1:2", "0xb")]).length, 2, "dos servidores en una misma máquina son dos");
 });
 
-test("si la nota de una semana la tiene que decidir una persona, se dice cuál y qué puestos abrieron las dos carreras", () => {
+test("si en una semana hay más de una carrera con trabajo, se dice cuál, qué puestos las abrieron y la de cuál vale", () => {
   // Con las palabras que escribe el programa: si cambian allí, esto deja de casar y se ve.
-  const go = (f: string, r: RegExp) => r.exec(readFileSync(fileURLToPath(new URL(`../../${f}`, import.meta.url)), "utf8"))![1]!;
-  const porque = (a: number, b: number) => go("interno/asiento/examinar.go", /Sprintf\("(hay dos carreras[^"]+)"/).replace("%.12s", "aaaa").replace("%d", String(a)).replace("%.12s", "bbbb").replace("%d", String(b));
-  const texto = (e: number, a: number, b: number) => go("cmd/red/notas_solas.go", /Sprintf\("(la nota de la semana[^"]+)"/).replace("%d", String(e)).replace("%s", porque(a, b));
+  const go = (r: RegExp) => r.exec(readFileSync(fileURLToPath(new URL("../../cmd/red/notas_solas.go", import.meta.url)), "utf8"))![1]!;
+  const una = (p: number) => go(/Sprintf\("(la %\.12s…, que abrió el puesto %d)"/).replace("%.12s", "aaaa").replace("%d", String(p));
+  const texto = (e: number, ...ps: number[]) => {
+    const l = ps.map(una);
+    return go(/Sprintf\("(en la semana %d hay %d carreras[^"]+)"/).replace("%d", String(e)).replace("%d", String(ps.length)).replace("%s", l.slice(0, -1).join(", ")).replace("%s", l.at(-1)!).replace("%d", String(ps[0]));
+  };
   const min = 60_000, ahora = 1_000 * min;
   const dice = (...i: [number, string][]) => i.map(([ms, t], k) => ({ url: `https://${k}.ejemplo`, ms: 1, v: { incidencias: [{ ms: ms * min, fin_ms: null, texto: t }] } }));
   // Cada servidor se entera a su hora: es la misma.
-  const [x, ...mas] = averias(dice([100, texto(12, 3, 9)], [130, texto(12, 3, 9)]), ahora);
-  assert.deepEqual([x!.nota, x!.cuentan, x!.siguen, mas.length], [{ semana: 12, puestos: [3, 9] }, 2, 2, 0]);
+  const [x, ...mas] = averias(dice([100, texto(12, 9, 3)], [130, texto(12, 9, 3)]), ahora);
+  assert.deepEqual([x!.carreras, x!.cuentan, x!.siguen, mas.length], [{ semana: 12, puestos: [3, 9], vale: 9 }, 2, 2, 0]);
+  assert.deepEqual(averias(dice([100, texto(7, 4, 4, 1)]), ahora)[0]!.carreras, { semana: 7, puestos: [1, 4], vale: 4 });
   assert.equal(averias(dice([100, texto(12, 3, 9)], [100, texto(13, 3, 9)]), ahora).length, 2);
-  assert.equal(averias(dice([100, "la nota de la semana 12 no sale sola: escribe tus 12 palabras"]), ahora)[0]!.nota, null);
-  assert.equal(es.estado.averiaNota(12, 3, 9, true, true), "La nota de la semana 12 la tiene que decidir una persona: los puestos 3 y 9 abrieron carrera los dos. Hacen falta seis firmas.");
-  assert.equal(es.estado.averiaNota(12, 3, 3, false, false), "Según un servidor, la nota de la semana 12 no salió sola: el puesto 3 abrió dos carreras.");
-  assert.equal(en.estado.averiaNota(12, 3, 9, true, true), "The mark for week 12 has to be decided by a person: seats 3 and 9 both opened a race. It takes six signatures.");
+  assert.equal(averias(dice([100, "en la semana 12 hay 2 carreras con trabajo: escribe tus 12 palabras"]), ahora)[0]!.carreras, null);
+  assert.equal(es.estado.averiaCarreras(12, "3", 9, 9, true, true), "En la semana 12 hay más de una carrera con trabajo: las abrieron los puestos 3 y 9. Solo vale una: la del puesto 9. Si no es la buena, tres puestos pueden vetar su nota y seis firmar la de otra.");
+  assert.equal(es.estado.averiaCarreras(12, "", 3, 3, false, false), "Según un servidor, en la semana 12 hubo más de una carrera con trabajo: las abrió todas el puesto 3.");
+  assert.equal(en.estado.averiaCarreras(12, "1, 3", 9, 9, true, true), "In week 12 more than one race has work in it: seats 1, 3 and 9 opened them. Only one counts: the one from seat 9. If it is not the good one, three seats can veto its mark and six can sign another.");
 });
 
 test("en una red de prueba los plazos de siete días se dicen con lo que duran allí", () => {

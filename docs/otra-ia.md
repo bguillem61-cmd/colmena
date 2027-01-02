@@ -38,11 +38,11 @@ puede repetir la cuenta.
 ## Cómo se decide
 
 - **Las preguntas son nuevas y las mismas para todas.** Salen de un número público que nadie conoce antes. Unas son de lo que practica la IA de la red, otras de lo que practica la aspirante, y otras de lo que no practica nadie.
-- **Examinan personas que enseñan a la IA de la red**, por sorteo. Los nueve puestos vuelven a corregirlo todo. Vale la nota del medio de tres.
+- **Examinan personas que ya solían enseñar a la IA de la red**, por sorteo y por vueltas: en cada una sale una de las que enseñaron en la última semana de cada uno de los nueve puestos. Si no llegan tres, una puede ser de las que le enseñaron esa semana. Los nueve puestos vuelven a corregirlo todo. Vale la nota del medio de tres, y con menos no hay.
 - **Tiene que ganar por cinco puntos**, contados por lo bajo, con el margen de error ya quitado. Si es otro modelo, dos semanas seguidas. Y no puede ir claramente peor en lo que no practica nadie.
 - **Lo ganado no se pierde por una semana floja.** Una nota nueva solo cuenta más que la que ganó si trae al menos la mitad de su apoyo. El apoyo es el trabajo de esa semana de quienes ya habían cobrado antes por enseñar.
   Sin eso, cualquiera podría quitarle el sitio la semana en que no estén los de siempre.
-- **El cambio se anuncia siete días antes**, y tres de los nueve puestos pueden pararlo. Va despacio: la nueva empieza a contestar unas cuatro semanas después de la segunda en que gana (calculado).
+- **El cambio se anuncia siete días antes**, y tres de los nueve puestos pueden pararlo. Va despacio: la nueva empieza a contestar entre cuatro y seis semanas después de la segunda en que gana (calculado).
 - **No puede pedir una tarjeta de más de 24 GB:** casi nadie podría enseñarle en su casa.
 
 Al cambiar, nadie pierde monedas: lo que se enseñó a la de antes y estaba sin cobrar se paga igual. Lo que había aprendido no se borra. No se puede pasar tal cual a otro modelo, porque por dentro son distintos. Para eso está el cuaderno.
@@ -69,8 +69,10 @@ solo modelo y con preguntas de los mismos tipos que había en el cuaderno. No di
 **Quien enseña a una aspirante no cobra hasta que supera a la IA de la red.** Pagarle antes sería un regalo para las falsas: bastaría con inventarse una. La semana en que la supera cobran quienes le enseñaron, en proporción a su trabajo y a cuánto
 la supera. Como mucho cobra una aspirante por semana.
 
-**Y solo cobran cuentas que ya habían cobrado antes por enseñar,** cada una como mucho por lo que solía enseñar: la media de ocho semanas, contadas desde siete antes. Si faltas una, no te quedas fuera; si faltas dos meses, la media baja poco a
-poco y vuelve a subir cuando vuelves. Lo que enseñas a una aspirante la semana en que cobra también cuenta: mantiene tu media, pero no la sube. Quien empieza de cero no cobra por una aspirante hasta que ocupa el sitio de la que contesta.
+**Y solo cobran cuentas que ya habían cobrado antes por enseñar,** cada una como mucho por lo que solía enseñar. Es la media de unas nueve semanas: de cada uno de los nueve puestos, la última que abrió y tuvo nota, contadas desde siete antes y de hace un año como mucho. Una en la que se enseñe más de vez
+y media lo normal cuenta vez y media, para que nadie gane peso inventándose una. Si faltas una, no te quedas fuera; si faltas dos meses, la media baja poco a
+poco y vuelve a subir cuando vuelves. Si acabas de llegar, sube también poco a poco: enseñando siempre lo mismo, a las quince semanas se te reconoce el 61 %, a las diecinueve el 76 % y a las veintisiete el 91 % (de media, calculado). Y si en toda la red solo llevan mesa uno o dos puestos, cuentan
+solo una o dos semanas: ahí, faltar una sí puede dejarte fuera un tiempo ([con números](limites.md#enseñar-a-la-ia)). Lo que enseñas a una aspirante la semana en que cobra también cuenta: mantiene tu media, pero no la sube. Quien empieza de cero no cobra por una aspirante hasta que ocupa el sitio de la que contesta.
 Por lo mismo, en las siete primeras semanas de la red no cobra nadie por ninguna aspirante: todavía no hay quien haya cobrado antes.
 Es así porque abrir cuentas es gratis, y quien reparte el trabajo de una aspirante puede ser cualquiera: si cobraran cuentas nuevas, bastaría con apuntarles trabajo de más para llevarse lo que ganan los demás.
 
@@ -79,9 +81,9 @@ Desde que ocupa el sitio de la IA de la red, enseñarle se paga como a cualquier
 ## Lo que hay que saber
 
 - **Un examen no lo ve todo.** Un modelo podría contestar bien a las preguntas y llevar dentro algo escondido. Por eso hay siete días de aviso y tres puestos que pueden pararlo.
-- **Mientras la tuya no cobre, alguno de los que te ayudan tiene que enseñar también, cada semana, a la IA de la red.** De ahí sale el apoyo de la tuya. Si no lo hace nadie, empieza a bajar a la octava semana, y a la decimoquinta ya no queda.
-  Entonces cualquiera puede quitarle el examen con cuentas y trabajo inventados ([por qué](limites.md#enseñar-a-la-ia)).
-- **Si tu red ya ha pagado a una aspirante con el programa del 31 de diciembre de 2026, no puede pasar a este.** Sus cuentas llevan un dato menos, y este no las entiende. Si aún no ha pagado a ninguna, sí.
+- **Mientras la tuya no cobre, alguno de los que te ayudan tiene que enseñar también, cada semana, a la IA de la red.** De ahí sale el apoyo de la tuya. Si no lo hace nadie, empieza a bajar a la octava semana,
+  a las doce queda la mitad y a las veinte, la quinta parte (de media, calculado). Cuando no quede, cualquiera puede quitarle el examen con cuentas y trabajo inventados ([por qué](limites.md#enseñar-a-la-ia)).
+- **Si tu red paga por enseñar y ya ha cerrado alguna semana con un programa de antes del 2 de enero de 2027, no puede pasar a este.** Sus cuentas llevan un dato menos, y este no las entiende.
 - **Con poca gente, mejor una sola IA.** Con cinco personas repartidas entre dos, muchas semanas no cobraría nadie: hacen falta tres cuentas con trabajo comprobado en cada una.
 - **Si contesta muy despacio, no puede ganar.** Con más de unos doce segundos por respuesta, el examen no se acaba a tiempo (calculado).
 - **Un modelo más grande escribe más despacio.** Si la red pasa a uno así, por la misma hora de tarjeta se comprueban menos fichas y se cobra menos. Está sin arreglar.

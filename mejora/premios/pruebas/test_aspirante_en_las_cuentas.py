@@ -43,7 +43,7 @@ class Puesto:
         ini = 1000 * (s.red["contratos"]["genesis"] + 7 * 86400)
         van = [semana.ensenado(s.d, x["id"], ini, ini + 7 * 86400 * 1000) for x in s.es]
         s.ultimo = [x["id"] for x, u in zip(s.es, van) if u and u != van[-1]][-1]
-        s.ficheros, s.aprobado = {s.ia: s.fichero, s.ella["vocabulario"]: b"{}"}, {}
+        s.ficheros, s.aprobado, s.toma = {s.ia: s.fichero, s.ella["vocabulario"]: b"{}"}, {}, {}
         s.poner(1, mejora=6500, supera=7200)
 
     def poner(s, e, cuando=0, ia=None, **k):
@@ -54,11 +54,11 @@ class Puesto:
         s.aprobado[f"rv1/nota/{ia}/{e}"] = (sha(b), cuando or s.red["contratos"]["genesis"] + 14 * 86400, "")
         s.nota = sha(b)
 
-    def cuenta(s, m, ia=None, azar=lambda r: bytes.fromhex("ab" * 32), manda="", nota=None, ultimo=""):
+    def cuenta(s, m, ia=None, azar=lambda r: bytes.fromhex("ab" * 32), manda="", nota=None, ultimo="", sentado=None):
         s.mirado = []
         def comprobar(d, carrera, desde, hasta, vocabulario, corrector, ejercicios_de):
             s.mirado.append(Path(ejercicios_de).read_bytes())
-            return {"ultimo": s.ultimo, "malas": []}
+            return {"ultimo": s.ultimo, "malas": [], "pocos": 0, "pronto": 0} | s.toma
 
         def bajar(u):
             f = s.d / u.split(f"/v1/carrera/{s.conf['id']}/")[1]
@@ -68,8 +68,35 @@ class Puesto:
         m.setattr(semana.c2, "bajar", bajar)
         cad = type("Cad", (), {"aprobado": lambda _, n: s.aprobado.get(n)})()
         nadie = lambda *_: pytest.fail("eso es de la carrera de la red")
-        return semana.de_un_puesto(s.red, cad, "http://puesto", lambda h, donde="": s.ficheros[h], 1, s.conf["id"], s.ultimo if ultimo == "" else ultimo, s.nota if nota is None else nota, nadie, nadie, nadie,
-                                   s.ia if ia is None else ia, lambda w: manda, azar)
+        de_la_red = manda == s.ia  # parte del modelo tal como es
+        return semana.de_un_puesto(s.red, cad, "http://puesto", lambda h, donde="": s.ficheros[h], 1, s.conf["id"], s.ultimo if ultimo == "" else ultimo, s.nota if nota is None else nota or None, (lambda w: {""}) if de_la_red else nadie,
+                                   nadie, sentado or nadie, s.ia if ia is None else ia, lambda w: manda, azar)
+
+
+def test_que_puesto_abrio_la_de_la_red(sitio, tmp_path, monkeypatch):  # noqa: F811
+    """Va en las cuentas: el que ocupaba entonces quien cerró su primer paso. Sin nota tiene que haberla abierto uno de los nueve; con ella, puede no haberla abierto ninguno. Si antes de lo que se examina la tomó otra mesa sin la gente, se paga igual y no es
+    de ninguno. El de una aspirante no se pregunta: la abre cualquiera."""
+    p = Puesto(sitio, tmp_path)
+    abre = p.es[0]["quien"], p.es[0]["ms"] // 1000
+    de = lambda silla, **k: p.cuenta(monkeypatch, manda=p.ia, sentado=lambda *x: silla if x == abre else pytest.fail(f"pregunta por {x}"), **k)["puesto"]
+    assert (de(0, nota=""), de(8, nota="")) == (1, 9)
+    with pytest.raises(semana.NoVale, match="uno de los nueve puestos"):
+        de(None, nota="")
+
+    def si_la_toman(**k):
+        r = []
+        for que in ("pocos", "pronto"):
+            for ms in (p.es[0]["ms"] + 1, p.es[-1]["ms"] + 1):  # antes y después de lo que se examina
+                p.toma = {que: ms}
+                r.append(de(4, **k))
+        p.toma = {}
+        return r
+    assert si_la_toman(nota="") == [None, 5] * 2
+    b = nota.escribir({"v": 1, "red": LIQ, "semana": 1, "carrera": p.conf["id"], "apunte": p.ultimo, "antes": "", "despues": "d" * 64, "ronda": 9, "examen": "e" * 64, "donde": "https://x", "mejora": 6500})
+    p.ficheros[sha(b)], p.aprobado["rv1/nota/1"] = b, (sha(b), p.red["contratos"]["genesis"] + 14 * 86400, "")
+    assert (de(4, nota=sha(b)), de(None, nota=sha(b))) == (5, None)
+    assert si_la_toman(nota=sha(b)) == [None, 5] * 2
+    assert p.cuenta(monkeypatch)["puesto"] is None
 
 
 def test_una_aspirante_desde_un_puesto(sitio, tmp_path, monkeypatch):  # noqa: F811
@@ -138,7 +165,7 @@ def test_solo_sigue_a_una_suya():
     paso = lambda i, ms, h, quien="cualquiera": {"id": i, "ms": ms, "huella": h, "paso": True, "quien": quien, "fin": False}
     otras = {"a": ({"id": "a", "aspirante": "ella", "receta": "suya"}, [paso("a1", 1000, "h1"), paso("a2", 6000, "h2")])}
     b = {"id": "b", "parte_de": "f", "sigue_a": "a", "huella": "h2", "aspirante": "ella", "receta": "suya"}
-    mal = lambda conf=b, pagada={}, parte="", receta="suya": semana.mal_comienzo(conf, [paso("b1", 8000, "h3")], 1, red, lambda w: {parte}, pagada.get, lambda w: None, lambda q, t: 0, otras.__getitem__, receta=receta)
+    mal = lambda conf=b, pagada={}, parte="", receta="suya": semana.mal_comienzo(conf, [paso("b1", 8000, "h3")], 1, red, lambda w: {parte}, pagada.get, lambda w: None, lambda q, t: 0, lambda i, _h="": otras[i], receta=receta)
     assert mal() == "" and "otra IA" in mal(b | {"aspirante": "otra"}) and "otra IA" in mal(b | {"aspirante": ""}) and "no es como las que paga" in mal(receta="otra")
     # La primera tiene que partir de lo que dice su fichero, salvo que una de la cadena ya tuviera nota: ahí se para de mirar.
     assert "no parte de lo aprendido" in mal(parte="fábrica") and mal(parte="fábrica", pagada={0: "a"}) == ""

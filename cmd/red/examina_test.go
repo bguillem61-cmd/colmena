@@ -41,7 +41,7 @@ type escuela struct {
 func nuevaEscuela(t *testing.T) *escuela {
 	b := nuevoTribunal(t, 600)
 	x := &escuela{red: b.red, unid: map[common.Address]int64{}}
-	x.red.Contratos.Genesis = time.Now().Unix() - 5*x.red.Perfil.Epoca() - 2*x.red.Perfil.Dia // la semana 4 acabó hace dos DIA
+	x.red.Contratos.Genesis = time.Now().Unix() - 5*x.red.Perfil.Epoca() - 5*x.red.Perfil.Dia // la semana 4 acabó hace cinco DIA: uno desde que se fijó qué se examina
 	for i := range 3 {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if x.apagado[i].Load() {
@@ -71,7 +71,7 @@ func nuevaEscuela(t *testing.T) *escuela {
 
 func (x *escuela) dicen(t *testing.T, i int, e examenes.Encargo) {
 	t.Helper()
-	if err := x.g[i].Poner(e, sha256.Sum256([]byte("azar")), x.unid); err != nil {
+	if err := x.g[i].Poner(e, sha256.Sum256([]byte("azar")), nil, x.unid); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -132,12 +132,149 @@ func TestExaminaSoloLoQueDicenCinco(t *testing.T) {
 		}
 	}
 	// Salvo que ya no le dé tiempo a acabarla: entonces, la siguiente. Y si no le da tiempo a ninguna, sigue enseñando.
-	ana.tarda = 3 * time.Hour
+	ana.tarda = 150 * time.Minute
 	if q, err := ana.Toca(ctx); err != nil || q == nil || q.Semana != 4 {
 		t.Errorf("sin tiempo para la vieja: %+v %v", q, err)
 	}
 	ana.tarda = 10 * time.Hour
 	nada("sin tiempo para ninguna")
+}
+
+// A quien no solía enseñar, si se conoce a bastante gente, se le llama al final, y no antes: hasta entonces sigue enseñando. A los tres que salen detrás de los primeros, cuando acaba el plazo de ellos.
+func TestAlRellenoSeLeLlamaAlFinal(t *testing.T) {
+	for _, y := range []struct {
+		que   string
+		hace  func(p examenes.Plazos) int64 // a qué hora se pregunta
+		tocan string
+	}{
+		{"antes de que salga el azar", func(p examenes.Plazos) int64 { return p.Cuenta - 30 }, "0 de la casa y 0 de fuera"},
+		{"al salir", func(p examenes.Plazos) int64 { return p.Cuenta + 1 }, "3 de la casa y 0 de fuera"},
+		{"acabándose el plazo de los tres primeros", func(p examenes.Plazos) int64 { return p.Cuenta + p.Tanda - 30 }, "3 de la casa y 0 de fuera"},
+		{"acabado", func(p examenes.Plazos) int64 { return p.Cuenta + p.Tanda + 1 }, "4 de la casa y 0 de fuera"},
+		{"un rato antes de llamarlos", func(p examenes.Plazos) int64 { return p.Relleno - 30 }, "4 de la casa y 0 de fuera"},
+		{"al llamarlos", func(p examenes.Plazos) int64 { return p.Relleno + 1 }, "4 de la casa y 2 de fuera"},
+	} {
+		x := nuevaEscuela(t)
+		x.red.Contratos.Genesis += time.Now().Unix() - y.hace(examenes.PlazosDe(x.red, 4)) // se mueve la red, no el reloj
+		x.e.Ronda = examenes.PlazosDe(x.red, 4).Ronda()
+		conocida := map[common.Address]int64{}
+		x.unid = map[common.Address]int64{}
+		for i := range 6 {
+			x.unid[common.HexToAddress(cuentaDe(fmt.Sprint("alumno ", i)))] = 100
+			if i < 4 {
+				conocida[common.HexToAddress(cuentaDe(fmt.Sprint("alumno ", i)))] = 100
+			}
+		}
+		for i := range 3 {
+			x.g[i] = examenes.NuevaGuarda(t.TempDir(), x.red, slog.New(slog.DiscardHandler))
+			ok(t, x.g[i].Poner(x.e, sha256.Sum256([]byte("azar")), soloLista(conocida), x.unid))
+		}
+		casa, fuera := 0, 0
+		for i := range 6 {
+			q, err := x.alumno(t, fmt.Sprint("alumno ", i)).Toca(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if q != nil && i < 4 {
+				casa++
+			} else if q != nil {
+				fuera++
+			}
+		}
+		if s := fmt.Sprintf("%d de la casa y %d de fuera", casa, fuera); s != y.tocan {
+			t.Errorf("%s le toca a %s, y era a %s", y.que, s, y.tocan)
+		}
+	}
+}
+
+// Al relleno no se le llama si ya han contestado dos de gente conocida: lo que contestara no entraría en la nota. Lo tienen que decir los puestos, como lo de que toca.
+func TestAlQueYaNoEntraNoSeLeLlama(t *testing.T) {
+	x := nuevaEscuela(t)
+	x.red.Contratos.Genesis += time.Now().Unix() - examenes.PlazosDe(x.red, 4).Relleno - 1 // se mueve la red, no el reloj
+	x.e.Ronda = examenes.PlazosDe(x.red, 4).Ronda()
+	conocida := map[common.Address]int64{}
+	x.unid = map[common.Address]int64{}
+	for i := range 5 {
+		x.unid[common.HexToAddress(cuentaDe(fmt.Sprint("alumno ", i)))] = 100
+		if i < 3 {
+			conocida[common.HexToAddress(cuentaDe(fmt.Sprint("alumno ", i)))] = 100
+		}
+	}
+	for i := range 3 {
+		x.g[i] = examenes.NuevaGuarda(t.TempDir(), x.red, slog.New(slog.DiscardHandler))
+		ok(t, x.g[i].Poner(x.e, sha256.Sum256([]byte("azar")), soloLista(conocida), x.unid))
+	}
+	deFuera := func() (n int) {
+		for i := 3; i < 5; i++ {
+			q, err := x.alumno(t, fmt.Sprint("alumno ", i)).Toca(t.Context())
+			if ok(t, err); q != nil {
+				n++
+			}
+		}
+		return n
+	}
+	if n := deFuera(); n != 2 {
+		t.Fatalf("sin que haya contestado nadie se llama a %d de fuera", n)
+	}
+	for i := range 2 {
+		y := x.alumno(t, fmt.Sprint("alumno ", i))
+		q, err := y.Toca(t.Context())
+		if ok(t, err); q == nil {
+			t.Fatal("no le toca")
+		}
+		f := filepath.Join(t.TempDir(), "examen.jsonl")
+		ok(t, os.WriteFile(f, append(q.Cabeza, "\n"+contestado(x.e, "lo que contesta")...), 0o600))
+		ok(t, y.Entregar(t.Context(), q, f))
+	}
+	for i, g := range x.g { // con que lo digan tres puestos no basta
+		if n := deFuera(); i < 2 && n != 2 {
+			t.Errorf("cuando lo han visto %d servidores se llama a %d de fuera", i, n)
+		}
+		ok(t, g.Corregir(t.Context(), func(_ context.Context, _ [32]byte, l [][]byte) ([]examenes.Corregido, error) {
+			return make([]examenes.Corregido, len(l)), nil
+		}))
+	}
+	if n := deFuera(); n != 0 {
+		t.Errorf("con dos de gente conocida ya contestados se llama a %d de fuera", n)
+	}
+}
+
+// En cuanto la nota de una semana está en la cadena ya no se le pide a nadie más que conteste: son horas de tarjeta, y no cambiarían nada. Lo tienen que decir los puestos, como lo de que toca: con tres no basta. Al que estaba contestando se le coge lo
+// suyo. Y si paran la nota que se había anunciado, se vuelve a llamar.
+func TestConNotaNoSeLlamaANadieMas(t *testing.T) {
+	x, ctx := nuevaEscuela(t), t.Context()
+	for i := range 3 {
+		x.dicen(t, i, x.e)
+	}
+	ana, luis := x.alumno(t, "ana"), x.alumno(t, "luis")
+	toca := func(y *examinador) *ensenar.Examen {
+		t.Helper()
+		q, err := y.Toca(ctx)
+		ok(t, err)
+		return q
+	}
+	empieza := toca(luis)
+	if empieza == nil || toca(ana) == nil {
+		t.Fatal("no les toca")
+	}
+	x.g[0].ConNota(4, true)
+	if toca(ana) == nil {
+		t.Error("con lo que dicen tres puestos ya no le toca")
+	}
+	x.g[1].ConNota(4, true)
+	if toca(ana) != nil {
+		t.Error("la llaman aunque esa semana ya tiene nota")
+	}
+	f := filepath.Join(t.TempDir(), "examen.jsonl")
+	ok(t, os.WriteFile(f, append(empieza.Cabeza, "\n"+contestado(x.e, "lo que contesta")...), 0o600))
+	ok(t, luis.Entregar(ctx, empieza, f))
+	if n := x.tienen(); n != [3]int{1, 1, 1} {
+		t.Error("al que estaba contestando no se le coge: ", n)
+	}
+	x.g[0].ConNota(4, false)
+	if toca(ana) == nil {
+		t.Error("han parado la nota, y no la vuelven a llamar")
+	}
 }
 
 // Cuatro semanas atrasadas con un DIA de 48 segundos y sin saber cuánto se tarda, como en la prueba de verdad del 31 de diciembre: las que ya no se pueden acabar no le quitan el sitio a la última.
@@ -268,7 +405,7 @@ func TestUnaAspiranteNoLeQuitaElTurnoAOtra(t *testing.T) {
 	primera.Aspirante, segunda.Aspirante = strings.Repeat("0", 64), strings.Repeat("f", 64)
 	dicen := func(e examenes.Encargo) {
 		for _, g := range x.g {
-			ok(t, g.Para(e.Aspirante).Poner(e, sha256.Sum256([]byte("azar")), x.unid))
+			ok(t, g.Para(e.Aspirante).Poner(e, sha256.Sum256([]byte("azar")), nil, x.unid))
 		}
 	}
 	dicen(primera)

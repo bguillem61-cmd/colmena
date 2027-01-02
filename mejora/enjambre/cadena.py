@@ -181,6 +181,7 @@ class Apunte:
     s: dict
     votos: list = field(default_factory=list)  # en un relevo: [(quién, cuerpo del voto)]
     pocos: bool = False  # un relevo votado por menos de la mitad del trabajo: quien haya oído a la que mandaba no tiene por qué seguirlo
+    pronto: bool = False  # y es de esos solo por ser de los primeros pasos (`basta`): más de la mitad sí lo votó
 
 
 MAYOR, MAYOR_VOTO = 15 << 20, 1 << 16  # bytes. Los puestos no leen apuntes de más de 16 MB (interno/premios/registros.go): uno que solo admitieran las mesas dejaría la carrera sin cobrar
@@ -654,8 +655,11 @@ class Cadena:
         pide(all(v["ms"] <= c["ms"] for _, v in e.votos), "un voto está firmado después que el relevo que lo lleva")
         pide(vale := self.basta(e.votos, e.quien, c["mandato"], c["ms"]), "le faltan votos")
         e.pocos = vale == "pocos"
-        if e.pocos and c["ms"] > 1000 * (ahora + RELOJ):
-            raise Hora("dice que ha pasado un rato que aún no ha pasado")
+        if e.pocos:
+            peso, todo = self.recuento(e.votos, e.quien, c["mandato"])
+            e.pronto = 2 * peso > todo
+            if c["ms"] > 1000 * (ahora + RELOJ):
+                raise Hora("dice que ha pasado un rato que aún no ha pasado")
 
     def sumar(self, e: Apunte) -> None:
         """Añade un apunte ya comprobado."""

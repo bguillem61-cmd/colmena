@@ -18,7 +18,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,45 +32,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/crypto"
 )
-
-type azarFijo struct{ mal bool }
-
-func (a azarFijo) Pedir(_ context.Context, r uint64) (azar.Valor, error) {
-	if a.mal {
-		return azar.Valor{}, errors.New("no hay red")
-	}
-	return azar.Valor{Ronda: r, Azar: sha256.Sum256([]byte{byte(r), byte(r >> 8), byte(r >> 16)})}, nil
-}
-
-// En cada momento le toca abrir a un solo puesto, a todos les sale el mismo, en nueve turnos les toca a los nueve, y el orden cambia.
-func TestTurnosParaAbrir(t *testing.T) {
-	c := ConfigSolas{Azar: azarFijo{}, Turno: 5 * time.Minute}
-	vuelta := int64(9 * 300)
-	ordenes := map[string]bool{}
-	for v := range int64(6) {
-		desde, orden := (700_000+v)*vuelta, []int{}
-		for i := range int64(9) {
-			a, err := c.leToca(context.Background(), time.Unix(desde+300*i, 0))
-			b, _ := c.leToca(context.Background(), time.Unix(desde+300*i+299, 0))
-			if err != nil || a != b || a < 0 || a > 8 {
-				t.Fatalf("turno %d: %d y %d, %v", i, a, b, err)
-			}
-			orden = append(orden, a)
-		}
-		s := slices.Sorted(slices.Values(orden))
-		if !slices.Equal(s, []int{0, 1, 2, 3, 4, 5, 6, 7, 8}) {
-			t.Fatalf("no les toca a los nueve: %v", orden)
-		}
-		b, _ := json.Marshal(orden)
-		ordenes[string(b)] = true
-	}
-	if len(ordenes) < 5 {
-		t.Errorf("el orden casi no cambia: %d distintos en 6 vueltas", len(ordenes))
-	}
-	if _, err := (ConfigSolas{Azar: azarFijo{mal: true}, Turno: time.Minute}).leToca(context.Background(), time.Now()); err == nil {
-		t.Error("sin azar no se sabe a quién le toca")
-	}
-}
 
 // Una carrera es de una sola semana y acaba antes que ella. Lo que se abre al final, cuando la de antes ya ha acabado, es de la siguiente.
 func TestSemanaDeUnaCarrera(t *testing.T) {
@@ -167,7 +127,7 @@ func TestUnaMesaSueltaHaceSitio(t *testing.T) {
 	}
 }
 
-// Antes de otra carrera se hace sitio: de las acabadas quedan los registros y lo último que aprendieron; de las que se dejaron a medias, nada.
+// Antes de otra carrera se hace sitio: de las acabadas quedan los registros y lo último que aprendieron; de las que se dejaron a medias hace semanas, nada.
 func TestRecoger(t *testing.T) {
 	datos := t.TempDir()
 	m := func(n string, desde int64, fin bool, paso int) mesaDePega {
@@ -183,7 +143,7 @@ func TestRecoger(t *testing.T) {
 	}
 	var x Mesa
 	_ = x.leer(sigo.conf())
-	ConfigMesa{Datos: datos}.recoger(x.Carrera)
+	(&solas{ConfigSolas: ConfigSolas{Mesa: ConfigMesa{Datos: datos}, Semana: Semana{Dura: 7 * 86400}}}).recoger(x.Carrera, false)
 	_ = x.leer(acabada.conf())
 	d := filepath.Join(CarpetaMesas(datos), x.Carrera[:16])
 	hay := func(f string) bool { return existeFichero(filepath.Join(d, filepath.FromSlash(f))) }
@@ -223,6 +183,178 @@ func TestRecoger(t *testing.T) {
 		if g, _ := c.loDe(context.Background(), q); g != "" {
 			t.Errorf("%+v: %s", q, g)
 		}
+	}
+}
+
+// De las que se dejan a medias por otra, la última se guarda entera mientras la nueva no lleve un DIA: si la nueva se pierde, se vuelve a ella. Después queda lo último que aprendió, que es lo que se examina si al final es la que vale, y esa
+// semana y la siguiente, mientras se examina. De las más viejas, de las que no dieron ningún paso y de las que pasan de tres, nada.
+func TestLoQueQuedaDeUnaQueSeDejaAMedias(t *testing.T) {
+	datos, w := t.TempDir(), Semana{Genesis: time.Now().Unix() - 30*7*86400 - 3*86400, Dura: 7 * 86400}
+	s := &solas{ConfigSolas: ConfigSolas{Mesa: ConfigMesa{Datos: datos}, Semana: w}}
+	pon := func(nombre string, hace time.Duration, paso int, fin bool) (d, id string) {
+		m := mesaDePega{nombre: nombre, manifiesto: conocido, formato: "q4", abierta: true, desde: time.Now().Add(-hace).UnixMilli(), fin: fin, paso: paso}
+		d = guardarCarrera(t, datos, m.id()[:16], m, 15, 30)
+		e, _ := json.Marshal(map[string]any{"paso": paso, "fin": fin, "archivo": fmt.Sprintf("estado-%d", paso%2), "huella": "x"})
+		err := os.WriteFile(filepath.Join(d, "estado.json"), e, 0o600)
+		for _, f := range []string{"estado-0-pub.npy", "estado-0-x.npy", "estado-1-pub.npy", "estado-1-x.npy"} {
+			err = errors.Join(err, os.WriteFile(filepath.Join(d, f), []byte(f), 0o600))
+		}
+		cuando := time.Now().Add(-hace)
+		if err = errors.Join(err, os.Chtimes(filepath.Join(d, "apuntes.jsonl"), cuando, cuando)); err != nil {
+			t.Fatal(err)
+		}
+		return d, m.id()
+	}
+	hay := func(d, f string) bool { return existeFichero(filepath.Join(d, filepath.FromSlash(f))) }
+	como := func(d string) string { // entera, ligera o nada
+		switch {
+		case !hay(d, "mesa.json"):
+			return "nada"
+		case hay(d, "aportes") && hay(d, "estado-0-x.npy") && hay(d, copiaDe(15)):
+			return "entera"
+		case hay(d, "apuntes.jsonl") && hay(d, "estado-1-pub.npy") && hay(d, copiaDe(30)) && !hay(d, "estado-0-pub.npy") && !hay(d, "estado-1-x.npy") && !hay(d, "aportes") && !hay(d, ".viejos") && !hay(d, copiaDe(15)):
+			return "ligera"
+		}
+		return "a saber"
+	}
+	const dia = 24 * time.Hour
+	sigo, sigoID := pon("la que se lleva", 1*time.Hour, 3, false)
+	dejada, dejadaID := pon("la que se acaba de dejar", 2*time.Hour, 41, false)
+	antes, _ := pon("otra de esta semana", 50*time.Hour, 33, false)
+	pasada, _ := pon("de la semana pasada, sin final", 8*dia, 601, false)
+	vieja, _ := pon("de hace dos semanas, sin final", 15*dia, 601, false)
+	sinPasos, _ := pon("sin ningún paso", 3*time.Hour, 0, false)
+	acabada, _ := pon("acabada", 9*dia, 667, true)
+	mira := func(que string, quiero map[string]string) {
+		t.Helper()
+		for d, c := range quiero {
+			if x := como(d); x != c {
+				m, _ := leerCarpeta(d)
+				t.Errorf("%s: «%s» está %s, y tenía que estar %s", que, m.Nombre, x, c)
+			}
+		}
+	}
+	s.recoger(sigoID, false)
+	mira("al pasar a otra", map[string]string{sigo: "entera", dejada: "entera", antes: "ligera", pasada: "ligera", vieja: "nada", sinPasos: "nada"})
+	if hay(acabada, "estado-1-pub.npy") || !hay(acabada, copiaDe(30)) {
+		t.Error("de una acabada basta la copia del final")
+	}
+	s.recoger(sigoID, true)
+	mira("cuando la nueva lleva un DIA", map[string]string{sigo: "entera", dejada: "ligera", antes: "ligera", pasada: "ligera"})
+	corta, _ := pon("una corta", 4*time.Hour, 5, false)
+	s.recoger(sigoID, true)
+	mira("no más de tres", map[string]string{sigo: "entera", dejada: "ligera", antes: "ligera", pasada: "ligera", corta: "nada"})
+	s.recoger(dejadaID, false) // de una ligera no se puede seguir: se copia otra vez entera
+	mira("se vuelve a la que ya estaba ligera", map[string]string{dejada: "nada", sigo: "entera"})
+	// Si falta disco se quita antes lo que ocupa la que se dejó. La que se lleva, no.
+	dejada, _ = pon("la que se acaba de dejar", 2*time.Hour, 41, false)
+	s.Mesa.Buscador = &Buscador{Paga: func(Mesa) string { return "" }}
+	s.Mesa.Prueba, s.Puestos, s.Puedo, s.perdidas = &Prueba{Python: "/no/hay", Disco: 1 << 60}, func() map[int]Firmante { return map[int]Firmante{0: nadie{}} }, func(bool) {}, map[string]bool{}
+	if _, err := s.vuelta(t.Context()); err == nil || !strings.Contains(err.Error(), "en el disco quedan") {
+		t.Error(err)
+	}
+	mira("falta disco", map[string]string{sigo: "entera", dejada: "ligera"})
+	// Una recién abierta aquí todavía no ha dado ningún paso ni tiene nada de nadie: no se toca.
+	nueva := mesaDePega{nombre: "recién abierta", manifiesto: conocido, formato: "q4", abierta: true, desde: time.Now().UnixMilli()}
+	d := guardarCarrera(t, datos, carpetaPropia, nueva)
+	if err := errors.Join(os.RemoveAll(filepath.Join(d, "aportes")), os.Remove(filepath.Join(d, "estado.json"))); err != nil {
+		t.Fatal(err)
+	}
+	if s.recoger(nueva.id(), false); !hay(d, "mesa.json") {
+		t.Error("borra la que acaba de abrir")
+	}
+}
+
+// La mesa hace una copia cada tantos pasos. De una que se deja a medias se hace la del último, con sus números: es la que se examina si es la que vale, y la que piden las demás mesas. Si esos números no son los suyos se queda el fichero suelto.
+func TestDeUnaAMediasQuedaLaCopiaDeSuUltimoPaso(t *testing.T) {
+	m := mesaDePega{nombre: "a medias", manifiesto: conocido, formato: "q4", abierta: true, desde: 1000}
+	var c map[string]any
+	if err := json.Unmarshal(m.conf(), &c); err != nil {
+		t.Fatal(err)
+	}
+	c["formas"] = map[string]any{"a.lora_A.weight": []int{2, 2}}
+	conf, _ := json.Marshal(c)
+	sabe := anadidoDePega(63)
+	plano, err := aprendido.Numeros(sabe)
+	h, err2 := aprendido.Huella(sabe)
+	if err := errors.Join(err, err2); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		que, huella string
+		fin, copia  bool
+		suelto      bool
+	}{{"a medias", h, false, true, false}, {"los números no son los suyos", strings.Repeat("7", 64), false, false, true}, {"acabada", h, true, false, false}} {
+		d := guardarCarrera(t, t.TempDir(), "x", m, 15)
+		e, _ := json.Marshal(map[string]any{"paso": 17, "fin": x.fin, "archivo": "estado-1", "huella": x.huella})
+		for f, b := range map[string][]byte{"mesa.json": conf, "estado.json": e, "estado-1-pub.npy": append([]byte("una cabecera"), plano...), "estado-1-x.npy": plano} {
+			if err := os.WriteFile(filepath.Join(d, f), b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		aligerar(d)
+		copia := filepath.Join(d, filepath.FromSlash(copiaDe(17)))
+		if x.copia != (huellaDe(copia) == h) || x.suelto != existeFichero(filepath.Join(d, "estado-1-pub.npy")) || existeFichero(filepath.Join(d, "estado-1-x.npy")) || existeFichero(filepath.Join(d, filepath.FromSlash(copiaDe(15)))) == x.copia {
+			t.Errorf("%s: copia del último %v, suelto %v, copias %v", x.que, huellaDe(copia) == h, existeFichero(filepath.Join(d, "estado-1-pub.npy")), copiasDe(d))
+		}
+	}
+}
+
+// Un puesto que va antes vuelve a mitad de semana y abre la suya: parte de lo último que había aprendido la que deja atrás, que sigue en marcha, aunque de ese paso no haya copia ni aquí ni en su mesa. Una mesa que da otros números no vale. Y si no lo
+// da nadie, desde la copia más nueva de aquí.
+func TestSeSigueDesdeElUltimoPasoDeUnaQueNoHaAcabado(t *testing.T) {
+	m := mesaDePega{nombre: "a medias", manifiesto: conocido, formato: "q4", abierta: true, desde: 1000, paso: 41}
+	var c map[string]any
+	if err := json.Unmarshal(m.conf(), &c); err != nil {
+		t.Fatal(err)
+	}
+	delete(c, "id")
+	c["formas"] = map[string]any{"a.lora_A.weight": []int{2, 2}}
+	b, _ := json.Marshal(c)
+	id := sobre.ID(b)
+	c["id"] = id
+	conf, _ := json.Marshal(c)
+	mesa := func(numero byte) string {
+		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == "/config":
+				w.Write(conf)
+			case r.URL.Path == "/estado":
+				io.WriteString(w, `{"paso":41}`)
+			case r.URL.Path == "/anadido" && r.URL.Query().Get("paso") == "41" && r.URL.Query().Get("c") == id:
+				cab := `{"paso":41}`
+				w.Write(append(append(binary.LittleEndian.AppendUint32(nil, uint32(len(cab))), cab...), bytes.Repeat([]byte{0, 0, 128, numero}, 4)...))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		t.Cleanup(s.Close)
+		return s.URL
+	}
+	quiero, err := aprendido.Huella(anadidoDePega(63))
+	if err != nil {
+		t.Fatal(err)
+	}
+	datos := t.TempDir()
+	d := guardarCarrera(t, datos, id[:16], m, 15, 30)
+	for f, x := range map[string][]byte{"mesa.json": conf, copiaDe(30): anadidoDePega(5)} {
+		if err := os.WriteFile(filepath.Join(d, filepath.FromSlash(f)), x, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := &Paso{Carrera: id, Huella: quiero, Paso: 41}
+	con := func(mesas ...string) ConfigMesa {
+		return ConfigMesa{Datos: datos, Buscador: &Buscador{Local: true, Todas: true, Fijas: mesas}}
+	}
+	if f, de := con(mesa(64)).loDe(t.Context(), p); de == nil || de.Paso != 30 || f != filepath.Join(d, filepath.FromSlash(copiaDe(30))) {
+		t.Errorf("sin nadie que lo dé: %s %+v", f, de)
+	}
+	f, de := con(mesa(64), mesa(63)).loDe(t.Context(), p)
+	if h := huellaDe(f); de != p || h != quiero {
+		t.Errorf("%s %+v: su huella es %s", f, de, h)
+	}
+	if g, de := con().loDe(t.Context(), p); g != f || de != p { // al abrirla no hay que bajarlo otra vez
+		t.Errorf("%s %+v", g, de)
 	}
 }
 
@@ -502,35 +634,6 @@ func TestNoSeAbreSinQuererUnaQueNoSePaga(t *testing.T) {
 		if (err == nil) != c.abre || existeFichero(filepath.Join(donde, "mesa.json")) != c.abre || !strings.Contains(dicho, c.dice) {
 			t.Errorf("%s: %v\n%s", c.que, err, dicho)
 		}
-	}
-}
-
-// Los turnos de un puesto cuyo servidor no puede llevar una mesa son de los demás: no se queda nadie esperando a quien no va a abrir nada.
-func TestLosTurnosSonDeQuienPuede(t *testing.T) {
-	preguntados := make([]atomic.Int32, 9)
-	c := ConfigSolas{Azar: azarDeRonda{}, Turno: 5 * time.Minute, Puestos: func() map[int]Firmante { return map[int]Firmante{4: nadie{}} },
-		NoLleva: func(_ context.Context, i int) bool { preguntados[i].Add(1); return i != 7 && i != 8 }}
-	tocan, seguidos, antes := map[int]int{}, 0, -1
-	ahora := time.Unix(1_800_000_000/2700*2700, 0)
-	for i := range 90 {
-		n, err := c.leToca(t.Context(), ahora.Add(time.Duration(i)*c.Turno))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if tocan[n]++; n == antes {
-			seguidos++
-		}
-		antes = n
-	}
-	if len(tocan) != 3 || tocan[4] != 30 || tocan[7] != 30 || tocan[8] != 30 || seguidos > 10 || preguntados[4].Load() != 0 {
-		t.Errorf("les toca %v, %d seguidos; a sí mismo se pregunta %d veces", tocan, seguidos, preguntados[4].Load())
-	}
-	// Si todos dijeran que no, o no se puede preguntar, valen los nueve: mejor esperar que quedarse sin nadie.
-	c.Puestos, c.NoLleva = func() map[int]Firmante { return nil }, func(context.Context, int) bool { return true }
-	uno, _ := c.leToca(t.Context(), ahora)
-	c.NoLleva = nil
-	if otro, _ := c.leToca(t.Context(), ahora); uno != otro {
-		t.Errorf("%d y %d", uno, otro)
 	}
 }
 

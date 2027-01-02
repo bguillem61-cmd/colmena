@@ -124,8 +124,11 @@ intención, por ejemplo con una tarjeta que falla: el programa te lo dice y para
 
 ## A veces te toca ponerle nota
 
-Cada semana la red mide cuánto ha mejorado la IA. De los ordenadores que han enseñado, un sorteo elige a tres; cuanto más trabajo tuyo se haya comprobado, más
-fácil es que salgas. Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
+Cada semana la red mide cuánto ha mejorado la IA. Cuatro días después de acabar la semana, de la gente que ya solía enseñar, un sorteo elige a tres. De cada uno de los nueve puestos cuenta la última semana que abrió, contando desde siete antes y hasta un año, y en cada vuelta sale una persona de cada una: cuantas más veces y cuanto más enseñaste en esas semanas, más fácil es que salgas.
+Si alguno no contesta, cada dos días se llama a otros tres. Cuando quedan cuatro días, también a los que enseñaron esa semana, aunque sean nuevos: lo suyo cuenta si de los otros no han contestado dos. En cuanto hay nota no se llama a nadie más, y tampoco a quien ya no podría entrar en ella.
+Solo se entera de que le toca el programa que está enseñando. Si lo has dejado, le tocará a otro.
+
+Si te toca, el programa deja un rato de enseñar, contesta unas preguntas nuevas dos veces, con la IA de antes y con lo aprendido, y lo entrega.
 Antes se baja lo que hay que examinar, unos 150 MB como mucho, y mientras tanto sigue enseñando. En una RTX 3090, con los ejercicios de ahora, contestar 200 preguntas
 una vez costó 6 minutos. Con la red de verdad son 1.500 de lo que practica y 390 de lo que no, y cada una la contestan dos IA: casi dos horas (calculado). Después sigue enseñando solo.
 
@@ -133,7 +136,8 @@ También te puede tocar examinar a una IA que alguien ha [propuesto](otra-ia.md)
 
 - No se cobra aparte. De esa nota depende cuánto se crea por enseñar esa semana, también para ti.
 - Lo que contesta tu ordenador se publica, con la dirección de tu cartera y su firma, para que cualquiera pueda repetir la cuenta.
-- Si no puedes o no quieres, `./red ensena --sin-examen`: pasado un plazo, le toca a otro.
+- Si enseñas con la misma cartera en dos ordenadores con tarjetas distintas, puede que contesten los dos y no salga lo mismo. Cuenta el que diga que la IA ha mejorado menos.
+- Si no puedes o no quieres, `./red ensena --sin-examen`: pasado un plazo, le toca a otro. Mientras, la nota espera.
 
 ## Qué se gana
 
@@ -146,6 +150,7 @@ Mientras la moneda no exista, nada. Cuando exista:
   Sin nada comprobado no se cobra. Repasar a otros no se paga aparte.
 - Si no hay una nota aprobada que demuestre que la IA ha mejorado, de la parte de enseñar solo se crea la cuarta parte, y solo para una carrera que
   haya abierto uno de los nueve puestos.
+- **De cada semana se paga una sola carrera.** Casi siempre hay una. Si hay varias, vale la del puesto que va antes en un sorteo público, que cambia cada semana, siempre que durara un día o más. Lo que hicieras en otra no se cobra.
 - **Cada mejora se paga una sola vez.** Para que se cree más de la cuarta parte, la IA tiene que superar lo que ya se pagó en semanas anteriores.
 - **Con poca gente, la mejora de una semana puede contar como cero.** El examen solo apunta lo que se puede demostrar con el margen de error. En una prueba corta nuestra pasó de 65,2 a 66,7, y contó cero. Con mejora cero se crea solo la cuarta parte.
 - Si en una semana enseñan menos de tres carteras, esa semana no cobra nadie por enseñar. Con una sola tampoco hay examen.
@@ -180,7 +185,7 @@ que lleva partes con licencia AGPL, y las piezas de NVIDIA tienen la suya. No va
 - Que la red ponga la nota sola lo hemos visto siete veces en máquinas de verdad: en cadenas nuestras, no en la pública, y con 120 preguntas en vez de 1.500. Solo dos demostraron mejora, partiendo de la IA de fábrica.
   Las otras cinco contaron como cero, y cuatro de ellas eran con los ejercicios con los que se abrirá la red. Esa noche la puso también, semana tras semana, otra red sin ningún puesto nuestro, con menos preguntas todavía.
 - Queda algo abierto de seguridad: en una carrera pequeña, quien hace la mayoría del trabajo puede echar a los honrados ([más](limites.md#seguridad)).
-- Lo que enseñes no cambia enseguida la IA que contesta. Hace falta una nota que diga que mejora cinco puntos o más, contados por lo bajo, y dos avisos de siete días: unas tres semanas desde que acaba la semana
+- Lo que enseñes no cambia enseguida la IA que contesta. Hace falta una nota que diga que mejora cinco puntos o más, contados por lo bajo, y dos avisos de siete días: unas cuatro semanas desde que acaba la semana
   (calculado). Mientras, no se pierde: cada semana sigue donde acabó la anterior.
 - A la IA grande no se le puede enseñar con tarjetas de menos de 24 GB, y a la pequeña, con menos de 16.
 - Cada semana, al empezar la carrera nueva, la tarjeta vuelve a abrir la IA: entre uno y dos minutos parada.

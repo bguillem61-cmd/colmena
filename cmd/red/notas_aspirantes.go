@@ -56,132 +56,90 @@ type deAspirantes struct {
 	mirado time.Time // cuándo se miró por última vez
 }
 
-// vueltaAspirantes fija cuáles se examinan de una semana, si todavía no se sabe o si otro puesto dice otra cosa.
-func (g *gestorSillas) vueltaAspirantes(ctx context.Context, e uint32, p examenes.Plazos) error {
+// fijarAspirantes dice cuáles se examinarían aquí de una semana, con lo que se conocía en Cuenta. Hace falta saber antes qué se examina de la IA de la red: de ahí sale con qué se las compara, y el relleno.
+func (g *gestorSillas) fijarAspirantes(ctx context.Context, e uint32, p examenes.Plazos, a *examenes.Acuerdo) error {
 	if g.deNotas.otras == nil {
 		g.deNotas.otras = map[uint32]*deAspirantes{}
 	}
 	d := g.deNotas.otras[e]
 	if d == nil {
-		d = &deAspirantes{}
+		d = &deAspirantes{hecho: g.deNotas.arranco >= p.Cuenta} // quien no estaba a esa hora no puede decir que no había ninguna: coge lo de los demás
 		g.deNotas.otras[e] = d
 		g.s.examenes.Olvidar(e)
 	}
-	cada := min(max(time.Duration(g.s.o.red.Perfil.Dia)*time.Second/8, 5*time.Second), time.Hour)
-	if (d.hecho && !g.discrepaEnAspirantes(e)) || !d.mirado.IsZero() && time.Since(d.mirado) < cada {
+	red, hay := a.Tengo("")
+	if d.hecho || !hay || !d.mirado.IsZero() && time.Since(d.mirado) < g.cadaRepaso() {
 		return nil
 	}
-	n, err := g.abrirAspirantes(ctx, e, p)
+	l, noSe, err := g.uno().AspirantesYPendientes(ctx, e, p.Abre, p.Cuenta) // de las pendientes no se dice que no
 	if err != nil {
 		return fmt.Errorf("las aspirantes de la semana %d: %w", e, err) // enseguida, otra vez
 	}
-	// Hasta que se cierra la entrega puede aparecer la carrera de otra.
-	d.mirado, d.hecho = time.Now(), n > 0 || time.Now().Unix() >= g.libroDeReglas().CierreEntrega(e)
-	return nil
-}
-
-// discrepaEnAspirantes dice si otro puesto examina de esa semana a una aspirante que aquí no, o de otra manera. No se le hace caso, sino a lo que salga aquí al volver a mirar.
-func (g *gestorSillas) discrepaEnAspirantes(e uint32) bool {
-	for _, l := range g.deNotas.listas {
-		for _, x := range l.Examenes {
-			if x.Encargo.Semana != e || x.Encargo.Aspirante == "" {
-				continue
-			}
-			los, hay := g.s.examenes.La(x.Encargo.Aspirante)
-			if !hay {
-				return true
-			}
-			if mia, ya := los.De(e); !ya || mia.Encargo != x.Encargo {
-				return true
-			}
+	v, err := g.s.azar.Pedir(ctx, p.Ronda())
+	if err != nil {
+		return err
+	}
+	var fallos []error
+	var dice []examenes.Fijado
+	for _, y := range l {
+		x, err := g.encargoDeAspirante(ctx, e, p, red.Encargo, y)
+		if err != nil {
+			fallos, noSe = append(fallos, fmt.Errorf("la aspirante %.12s… de la semana %d: %w", y.Aspirante, e, err)), append(noSe, y.Aspirante)
+			continue
 		}
+		dice = append(dice, examenes.Sortea(x.encargo, v.Azar, x.conocida, x.unidades))
 	}
-	return false
+	a.DigoLasAspirantes(dice, noSe)
+	d.mirado, d.hecho = time.Now(), len(noSe) == 0
+	return errors.Join(fallos...)
 }
 
-// abrirAspirantes dice cuántas se examinan. Contestan los que enseñaron a la IA de la red, esa semana o la que dice la historia (examenes.Papeletas): sin ellos no hay a quién sortear.
-func (g *gestorSillas) abrirAspirantes(ctx context.Context, e uint32, p examenes.Plazos) (int, error) {
+// encargoDeAspirante escribe el encargo de una, comparada con lo que se examina esa semana de la IA de la red. Contesta la gente conocida y, detrás, los que enseñaron esa semana a la IA de la red (examenes.Orden): sin ellos no hay a quién sortear.
+func (g *gestorSillas) encargoDeAspirante(ctx context.Context, e uint32, p examenes.Plazos, deRed examenes.Encargo, y asiento.DeAspirante) (*tocaExaminar, error) {
 	s, red := g.s, g.s.o.red
-	l, err := g.uno().ParaExaminarAspirantes(ctx, e, p.Abre)
-	if err != nil || len(l) == 0 {
-		return 0, err
-	}
-	x, err := g.uno().ParaExaminar(ctx, e, p.Abre)
-	var dos *asiento.DosCarreras
-	if errors.As(err, &dos) || err == nil && x == nil {
-		return 0, nil // no se sabe quién ha enseñado a la de la red
-	}
+	x, err := g.uno().Examinar(ctx, e, p.Abre, deRed.Carrera, deRed.Apunte)
 	if err != nil {
-		return 0, err
+		return nil, fmt.Errorf("no se sabe quién enseñó a la IA de la red: %w", err)
 	}
-	h, err := g.uno().HistoriaDeEnsenar(ctx, e)
+	conocida, err := g.uno().Conocen(ctx, e)
 	if err != nil {
-		return 0, err
-	}
-	papeletas := x.Unidades
-	if h != nil {
-		papeletas = examenes.Papeletas(x.Unidades, h.De)
+		return nil, err
 	}
 	ia, usa, err := g.loQueUsaba(ctx, e, p.Abre)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	deLaRed, err := g.loAprendido(ctx, x.Carrera, x.Apunte, x.Huella)
-	if err != nil {
-		return 0, fmt.Errorf("no consigo lo que aprendió la IA de la red: %w", err)
-	}
+	deLaRed := deRed.Despues
 	if deLaRed == usa {
 		deLaRed = ""
 	}
-	v, err := s.azar.Pedir(ctx, p.Ronda())
-	if err != nil {
-		return 0, err
-	}
 	laRed, err := s.practicaLaRed(ctx, ia)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	var fallos []error
-	n := 0
-	for _, y := range l {
-		a, err := s.aspirante(ctx, y.Aspirante)
-		if err != nil {
-			fallos = append(fallos, err)
-			continue
-		}
-		despues, err := g.loAprendido(ctx, y.Carrera, y.Apunte, y.Huella, true)
-		if err != nil {
-			fallos = append(fallos, fmt.Errorf("no consigo lo que aprendió la aspirante %.12s…: %w", y.Aspirante, err))
-			continue
-		}
-		enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: y.Carrera, Apunte: y.Apunte, Huella: y.Huella, Antes: a.ParteDe, Despues: despues, Ronda: p.Ronda(),
-			Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Tareas: g.practicaba(x.Carrera), Aspirante: y.Aspirante, SusTareas: g.practicaba(y.Carrera), Usa: usa, DeLaRed: deLaRed, Respaldo: y.Respaldo}
-		enc.Suyas = examenes.Suyas(enc.Preguntas, examenes.Practica(cmp.Or(enc.SusTareas, a.Tareas)), examenes.Practica(cmp.Or(enc.Tareas, laRed.Tareas)))
-		if mismaIA(a, laRed) { // y si además partió de lo mismo, no hace falta preguntarle dos veces
-			switch a.ParteDe {
-			case usa:
-				enc.PartidaEs = "red"
-			case deLaRed:
-				enc.PartidaEs = "carrera"
-			}
-			if a.ParteDe != "" && usa == "" {
-				enc.FabricaEs = "red"
-			}
-		}
-		n++
-		los := s.examenes.Para(y.Aspirante)
-		if q, ya := los.De(e); ya && q.Encargo == enc {
-			continue
-		}
-		if err := los.Poner(enc, v.Azar, papeletas); err != nil {
-			fallos = append(fallos, err)
-			continue
-		}
-		q, _ := los.De(e)
-		s.reg.Info("ya se sabe qué se examina de una aspirante, y a quién le toca", "semana", e, "aspirante", y.Aspirante, "nombre", a.Nombre, "carrera", y.Carrera, "preguntas", enc.Total(), "suyas", enc.Suyas, "partida_es", enc.PartidaEs, "respaldo", enc.Respaldo,
-			"toca", strings.Join(q.Orden[:min(len(q.Orden), 2*examenes.PorTanda)], " "))
+	a, err := s.aspirante(ctx, y.Aspirante)
+	if err != nil {
+		return nil, err
 	}
-	return n, errors.Join(fallos...)
+	despues, err := g.loAprendido(ctx, y.Carrera, y.Apunte, y.Huella)
+	if err != nil {
+		return nil, fmt.Errorf("no consigo lo que aprendió: %w", err)
+	}
+	enc := examenes.Encargo{V: 1, Red: strings.ToLower(red.Contratos.Liquidador), Semana: e, Carrera: y.Carrera, Apunte: y.Apunte, Huella: y.Huella, Antes: a.ParteDe, Despues: despues, Ronda: p.Ronda(),
+		Preguntas: red.Perfil.Cuantas(), Fuera: red.Perfil.CuantasFuera(), Ia: ia, Tareas: g.practicaba(x.Carrera), Aspirante: y.Aspirante, SusTareas: g.practicaba(y.Carrera), Usa: usa, DeLaRed: deLaRed, Respaldo: y.Respaldo}
+	enc.Suyas = examenes.Suyas(enc.Preguntas, examenes.Practica(cmp.Or(enc.SusTareas, a.Tareas)), examenes.Practica(cmp.Or(enc.Tareas, laRed.Tareas)))
+	if mismaIA(a, laRed) { // y si además partió de lo mismo, no hace falta preguntarle dos veces
+		switch a.ParteDe {
+		case usa:
+			enc.PartidaEs = "red"
+		case deLaRed:
+			enc.PartidaEs = "carrera"
+		}
+		if a.ParteDe != "" && usa == "" {
+			enc.FabricaEs = "red"
+		}
+	}
+	return &tocaExaminar{enc, conocida, x.Unidades}, nil
 }
 
 // practicaba dice qué practicaba una carrera, si no era lo de siempre de su IA.

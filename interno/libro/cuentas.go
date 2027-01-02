@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"sort"
+	"strconv"
 
 	"colmena/interno/merkle"
 	"colmena/interno/tipos"
@@ -576,7 +577,11 @@ func (k *Cuentas) escribir(red, ref string) {
 		fmt.Fprintf(&b, "c %s %s %s\n", textoDir(u.Cuenta), u.Cargado, u.Uso)
 	}
 	if x := k.Ensenado; x != nil {
-		fmt.Fprintf(&b, "n %s %s %s %d %d %s\n", oGuion(x.Carrera), oGuion(x.Ultimo), oGuion(x.Nota), x.Mejora, x.T, x.U)
+		puesto := ""
+		if x.Puesto > 0 {
+			puesto = strconv.Itoa(x.Puesto)
+		}
+		fmt.Fprintf(&b, "n %s %s %s %d %d %s %s\n", oGuion(x.Carrera), oGuion(x.Ultimo), oGuion(x.Nota), x.Mejora, x.T, x.U, oGuion(puesto))
 		for _, y := range x.Cuentas {
 			fmt.Fprintf(&b, "e %s %d\n", textoDir(y.Cuenta), y.Unidades)
 		}

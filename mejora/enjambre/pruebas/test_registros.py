@@ -16,7 +16,7 @@ from enjambre import registros as rg
 from enjambre.cuaderno_comun import expulsados
 from entrenar import formatos as fo
 from relevistas import hasta
-from test_relevo import sitio  # noqa: F401
+from test_relevo import cadena_a_mano, sitio  # noqa: F401
 
 
 def test_el_vocabulario_se_lee_igual_que_con_la_biblioteca(tmp_path):
@@ -215,3 +215,30 @@ def test_el_azar_que_publica_una_carrera_es_el_de_drand(tmp_path):
     assert p.returncode == 1 and p.stderr.startswith("NO CUADRA: ") and "no es el que salió" in p.stderr
     p = corre(ramas, bien | {str(todas[-1]): "0" * 64})
     assert p.returncode == 0 and json.loads(p.stdout) == {"mejor": "otra", "valen": [False, True]}, p.stderr
+
+
+def test_dice_cuando_la_tomo_otra_mesa_sin_la_gente(tmp_path):
+    """Con una carrera de la que se fueron todos, porque se apagó o porque va antes otra que no da trabajo a nadie, se queda quien quiera: le basta una cuenta que trabajara algo en ella. Desde ahí la alarga y la llena a solas, con las reglas de siempre."""
+    carpeta, mesa = rv.crear(tmp_path, segundos=1.0, relevo={"espera_larga": 5.0, "desde": 0, "nuevas": 99, "joven": 10})
+    conf = json.loads((carpeta / "mesa.json").read_text())
+    rv.vocabulario(tmp_path / "v.json")
+    gente, malo, suyas = [cu.Cuenta.nueva() for _ in range(6)], cu.Cuenta.nueva(), [cu.Cuenta.nueva() for _ in range(4)]
+
+    def carrera(antes, *votan):
+        """La abre `mesa`, con todos; después de esos pasos la toma la última cuenta de las que votan, calla o no, y la sigue ella con las suyas."""
+        cad, paso, relevo = cadena_a_mano(conf, mesa)
+        for _ in range(antes):
+            paso([*gente, malo], repasan=True, claves=[*gente, malo])
+        relevo(votan, votan[-1], ms=6000)
+        cuando = cad.ms
+        for _ in range(25):
+            paso([votan[-1], *suyas], quien=votan[-1], repasan=True, claves=[*gente, malo, *suyas])
+        (carpeta / "apuntes.jsonl").write_text("".join(fo.linea(e.s) + "\n" for e in cad.es))
+        r = rg.comprobar(carpeta, desde=1 << 61, vocabulario=tmp_path / "v.json", corrector="relevistas:corregir")
+        return cad, {k: r[k] - cuando if r[k] else None for k in ("pocos", "pronto")}
+    cad, sola = carrera(14, malo)
+    de = [x["cuenta"] for e in cad.es if e.tipo == "paso" for x in e.c["aportes"]]
+    assert sola == {"pocos": 0, "pronto": None} and sum(c in {k.dir for k in (malo, *suyas)} for c in de) > len(de) / 2, "con un voto entre siete, lo que viene detrás es suyo"
+    assert carrera(14, *gente)[1] == {"pocos": None, "pronto": None}, "si lo vota la gente es la misma carrera"
+    # En los primeros pasos la mitad del trabajo la junta cualquiera: se dice aparte.
+    assert carrera(4, *gente)[1] == {"pocos": None, "pronto": 0} and carrera(4, malo)[1] == {"pocos": 0, "pronto": None}

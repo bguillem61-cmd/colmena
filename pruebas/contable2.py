@@ -760,7 +760,7 @@ class Cuentas:
 
     def informe(s, e, presupuesto, u_antes, cargado=None, gastado=None, historia=None, abierta=False, ensenanza=None):
         """historia: {"ref": época de referencia, "h" si es la historia con la que nació la red, o None, "puntos": {cuenta: puntos pagados en ella}, "perdida": nadie enseña sus cuentas}.
-        ensenanza: lo que se enseñó al modelo, {"carrera", "ultimo", "nota" o None, "mejora", "unidades": {cuenta: fichas}}, o None si no hay nada que pagar. Puede llevar "aspirantes", lo que se enseñó a
+        ensenanza: lo que se enseñó al modelo, {"carrera", "ultimo", "nota" o None, "puesto": de cuál de los nueve es la semana, de 1 a 9, o None, "mejora", "unidades": {cuenta: fichas}}, o None si no hay nada que pagar. Puede llevar "aspirantes", lo que se enseñó a
         las que superan a la IA de la red: [{"id", "carrera", "ultimo", "nota", "mejora", "supera", "unidades"}]; "historia_e", lo que da historia_de_ensenar: (época más nueva, cuántas, {cuenta: unidades}); y "ya_pagado", las
         milésimas que se habían pagado ya por superarla antes de esta época."""
         historia = historia or {"ref": None, "puntos": {}}
@@ -776,7 +776,7 @@ class Cuentas:
         aula, pocas = s.red["perfil"].get("ensenar") or {"parte": 0}, max(1, s.red["perfil"]["min_nodos_pago"])
         bolsa_e = presupuesto * aula["parte"] // 1000
         u_t = (presupuesto - bolsa_e) * U // D if len(puntos) >= pocas else 0
-        u_e, x = 0, ensenanza if aula["parte"] and ensenanza else {"carrera": None, "ultimo": None, "nota": None, "mejora": 0, "unidades": {}}
+        u_e, x = 0, ensenanza if aula["parte"] and ensenanza else {"carrera": None, "ultimo": None, "nota": None, "puesto": None, "mejora": 0, "unidades": {}}
         fichas = {c: n for c, n in x["unidades"].items() if n}
         T, M = sum(fichas.values()), max(0, min(x["mejora"], 10_000))
         if len(fichas) >= pocas:
@@ -800,7 +800,7 @@ class Cuentas:
         lin += [f"d {i} {n} {c} {t} {p}" for i, (n, c, t, p) in sorted(rep.items())]
         lin += [f"c {c} {(cargado or {}).get(c, 0)} {v}" for c, v in sorted(gasta.items())]
         if aula["parte"]:
-            lin += [f"n {x['carrera'] or '-'} {x['ultimo'] or '-'} {x['nota'] or '-'} {M} {T} {u_e}"] + [f"e {c} {n}" for c, n in sorted(fichas.items())]
+            lin += [f"n {x['carrera'] or '-'} {x['ultimo'] or '-'} {x['nota'] or '-'} {M} {T} {u_e} {x['puesto'] or '-'}"] + [f"e {c} {n}" for c, n in sorted(fichas.items())]
         if ella:
             lin += [f"a {ella['id']} {ella['carrera']} {ella['ultimo']} {ella['nota']} {ella['M']} {ella['t']} {epoca_h} {cuantas_h} {ella['respaldo']} {u_a}"] + [f"x {c} {n}" for c, n in sorted(ella["respaldadas"].items())]
         lin += [f"p {c} {cobrados.get(c, 0)} {nuevas.get(c, 0)} {pagado.get(c, 0)}" for c in cobran]
@@ -814,9 +814,18 @@ def contar(n):
            f"sin comprobar {n['sin comprobar']} ({n['sin cobrar']} se quedan sin cobrar); nodos señalados por el árbitro: {n['señalados']}"
 
 
+def lineas(texto):
+    """Las de un resumen, enteras. De los antiguos puede quedar solo la cola (ver huella), cortada en un múltiplo de 64 letras: detrás de su primera línea viene un trozo de una de trabajo. Uno que acabe siendo «e 0x…», «c 0x…» o «a 0x…» pasaría por
+    una línea de esas, y se le apuntaría a alguien lo que no hizo."""
+    l = texto.splitlines()
+    if texto.startswith("rv1/cola ") and not re.fullmatch(r"[rd] [0-9a-f]{64}( \S+){4}", "".join(l[1:2])):
+        del l[1:2]
+    return l
+
+
 def columna(texto, letra, n):
-    """De las líneas «c» o «p» de un resumen, el número de esa columna para cada cuenta."""
-    return {x[1]: int(x[n]) for x in (y.split() for y in texto.splitlines()) if x[0] == letra}
+    """De las líneas «c», «e», «x» o «p» de un resumen, el número de esa columna para cada cuenta."""
+    return {x[1]: int(x[n]) for x in map(str.split, lineas(texto)) if x[0] == letra}
 
 
 def resumen_pagado(cad, base, e):
@@ -873,31 +882,40 @@ def historia_inicial(b):
 
 
 def lo_de_ensenar(cad, base, k):
-    """De las cuentas con las que se pagó una época: lo que enseñó cada cuenta a la IA de la red, si se creó algo por eso y la semana tuvo nota; lo que puso cada una por la aspirante que cobró; las milésimas que mejoró la primera y las
-    que se pagaron por la segunda. Todo a cero si no se pagó."""
+    """De las cuentas con las que se pagó una época: lo que enseñó cada cuenta a la IA de la red, si se creó algo por eso y la semana tuvo nota; lo que puso cada una por la aspirante que cobró; de qué puesto es, o «-» si de ninguno;
+    las milésimas que mejoró la primera y las que se pagaron por la segunda. Todo a cero si no se pagó."""
     t = resumen_pagado(cad, base, k)
     if not t and cad.raiz(k):
         sys.exit(f"no puedo comprobar lo que cobra la aspirante: ese puesto no tiene las cuentas de la época {k}")
-    l = {x[0]: x for x in map(str.split, (t or "").splitlines()) if x[0] in "na"}
-    n, a = l.get("n", [0] * 7), l.get("a", [0] * 11)
+    l = {x[0]: x for x in map(str.split, lineas(t or "")) if x[0] in "na"}
+    n, a = l.get("n", ["n", "-", "-", "-", 0, 0, 0, "-"]), l.get("a", [0] * 11)
     if int(n[6]) and n[3] == "-":  # sin nota se paga la cuarta parte, pero nadie ha mirado si se enseñó algo: esa semana no da historia a nadie, tampoco a quien enseñó a una aspirante
-        return {}, {}, int(n[4]), int(a[5])
-    return columna(t or "", "e", 2) if int(n[6]) else {}, columna(t or "", "x", 2), int(n[4]), int(a[5])
+        return {}, {}, n[7], int(n[4]), int(a[5])
+    return columna(t or "", "e", 2) if int(n[6]) else {}, columna(t or "", "x", 2), n[7], int(n[4]), int(a[5])
 
 
 def historia_de_ensenar(cad, base, e):
-    """Cuánto enseñaba ya cada cuenta: la media, sin decimales, de las ocho últimas épocas pagadas con nota, de número e - 7 o menor, en las que alguien cobró por enseñar, o de las que haya. Da la más nueva de ellas, cuántas son y
-    {cuenta: fichas}. De cada época cuenta lo mayor, y no la suma, de lo que hizo por la IA de la red y de lo que puso por la aspirante que cobró: lo segundo lo escribe quien lleva la carrera, y sumándolo crecería sin fin."""
-    son, total = [], {}
-    for k in range(e - 7, -1, -1):
-        por_la_red, por_ella, _, _ = lo_de_ensenar(cad, base, k)
-        if por_la_red or por_ella:
-            son.append(k)
-            for c in {*por_la_red, *por_ella}:
-                total[c] = total.get(c, 0) + max(por_la_red.get(c, 0), por_ella.get(c, 0))
-        if len(son) == 8:
+    """Cuánto enseñaba ya cada cuenta: la media, sin decimales, de la última época de cada puesto, de las pagadas con nota, de la e - 7 a la e - 59, en las que alguien cobró por enseñar. Las que no son de ninguno («-») no cuentan: o no las abrió
+    ninguno de los nueve, o después las tomó otra mesa con los votos de casi nadie. Da la más nueva de las que cuentan, cuántas son y {cuenta: fichas}.
+    De cada época cuenta lo mayor, y no la suma, de lo que hizo por la IA de la red y de lo que puso por la aspirante que cobró: lo segundo lo escribe quien lleva la carrera, y sumándolo crecería sin fin.
+    La época normal es la del medio por lo que se enseñó entre todos: de tres, la segunda; y si son pares, la menor de las dos del medio: de cuatro, también la segunda. Ninguna cuenta más de vez y media esa: si pasa, lo que hizo cada cuenta
+    por la IA de la red se baja en proporción, sin decimales. Quien pueda inventarse las semanas que abre tiene así una de nueve, las abra todas o no."""
+    de = {}  # puesto -> (época, lo de la red, lo de la aspirante, entre todos)
+    for k in range(e - 7, max(-1, e - 60), -1):
+        if len(de) == 9:
             break
-    return (son[0], len(son), {c: m for c, t in total.items() if (m := t // len(son))}) if son else (None, 0, {})
+        por_la_red, por_ella, puesto, _, _ = lo_de_ensenar(cad, base, k)
+        if puesto != "-" and puesto not in de and (por_la_red or por_ella):
+            de[puesto] = k, por_la_red, por_ella, sum(max(por_la_red.get(c, 0), por_ella.get(c, 0)) for c in {*por_la_red, *por_ella})
+    if not de:
+        return None, 0, {}
+    cuantas, orden, total = len(de), sorted(todo for *_, todo in de.values()), {}
+    normal = orden[(cuantas - 1) // 2]
+    for _, por_la_red, por_ella, todo in de.values():
+        for c in {*por_la_red, *por_ella}:
+            n = por_la_red.get(c, 0)
+            total[c] = total.get(c, 0) + max(n * 3 * normal // (2 * todo) if 2 * todo > 3 * normal else n, por_ella.get(c, 0))
+    return max(k for k, *_ in de.values()), cuantas, {c: m for c, t in total.items() if (m := t // cuantas)}
 
 
 def ya_pagado(cad, base, e, manda):
@@ -907,7 +925,7 @@ def ya_pagado(cad, base, e, manda):
     while desde > max(0, e - 40) and manda(desde - 1) == manda(e):
         desde -= 1
     for k in range(desde, e):
-        _, _, mejora, pagadas = lo_de_ensenar(cad, base, k)
+        *_, mejora, pagadas = lo_de_ensenar(cad, base, k)
         ya = max(0, ya - mejora) + pagadas
     return ya
 
@@ -945,7 +963,7 @@ def las_aspirantes(red, cad, base, puerta_da, hay, texto, e, manda, de_un_puesto
     """Las aspirantes entre las que sale quién cobra esa época, con lo que enseñó cada cuenta a cada una, o [] si no cobra ninguna. Cuál es no se cree: lo decide `cual_cobra` con las notas aprobadas a tiempo de
     todas las que se conocen (`hay()`). `manda`: la IA de la red en una época. `de_un_puesto`: vuelve a contar una carrera, hasta el apunte de su nota."""
     from premios import semana
-    linea, notas = next((x.split() for x in texto.splitlines() if x[:2] == "a "), None), {}
+    linea, notas = next((x.split() for x in lineas(texto) if x[:2] == "a "), None), {}
     no_se = lambda i: print(f"OJO: de la aspirante {i[:12]}… nadie enseña su nota o sus registros: no puedo saber si le tocaba a ella")
     for i in sorted({*hay(), *(linea[1:2] if linea else ())} - {manda(e)}):
         try:
@@ -988,15 +1006,39 @@ def lo_ensenado(red, cad, semana_de, base, puerta_da, texto, e, sentado, manda, 
         x = next((x.split() for x in (t or "").splitlines() if x[:2] == "n "), [""] * 2)[1]
         return None if x in ("", "-") else x
 
+    parches = lambda w: semana.parten([x.man for x in semana_de(w)])
+
     def contar_carrera(carrera, ultimo, nota, ia):
-        return semana.de_un_puesto(red, cad, base, puerta_da, e, carrera, ultimo, None if nota == "-" else nota, lambda w: semana.parten([x.man for x in semana_de(w)]), pagada, sentado, ia, manda, azar)
+        return semana.de_un_puesto(red, cad, base, puerta_da, e, carrera, ultimo, None if nota == "-" else nota, parches, pagada, sentado, ia, manda, azar)
     ellas = las_aspirantes(red, cad, base, puerta_da, hay, texto, e, manda, contar_carrera)
     mas = {"aspirantes": ellas, "historia_e": historia_de_ensenar(cad, base, e), "ya_pagado": ya_pagado(cad, base, e, manda)} if ellas else {}
     if linea[1] == "-":
         nota = semana.nota_de(red, cad, puerta_da, e)
         print("esa época se cerró sin ninguna carrera que pagar" + (f". OJO: tiene una nota aprobada, de la carrera {nota['carrera'][:12]}…: faltarían sus registros" if nota else ""))
-        return {"carrera": None, "ultimo": None, "nota": None, "mejora": 0, "unidades": {}} | mas if mas else None
-    return contar_carrera(*linea[1:4], manda(e)) | mas
+        r = {"carrera": None, "ultimo": None, "nota": None, "puesto": None, "mejora": 0, "unidades": {}} | mas if mas else None
+    else:
+        r, nota = contar_carrera(*linea[1:4], manda(e)) | mas, linea[3] != "-"
+    if not nota:
+        try:
+            hay = semana.por_turno(red, cad, base, puerta_da, e, parches, pagada, sentado, manda(e), azar)
+        except OSError as x:  # las cuentas ya están comprobadas: esto es aparte
+            print(f"aviso: no consigo saber qué carreras enseña ese puesto, y no puedo decir si la que se pagó era la que tocaba: {x}")
+        else:
+            decir_cual_tocaba(semana, hay, linea[1], lambda x: (r if x["carrera"] == linea[1] else contar_carrera(x["carrera"], x["ultimo"], "-", manda(e)))["unidades"])
+    return r
+
+
+def decir_cual_tocaba(semana, hay, pagada, contar):
+    """De una semana sin nota, dice si la carrera pagada es la que tocaba: de las que enseña hoy el puesto (`hay`, por su orden), la primera con trabajo comprobado. No hace malas las cuentas: puede haber llegado tarde. `pagada`: «-», ninguna."""
+    vale, faltan = semana.la_que_vale(hay, contar)
+    for x in faltan:
+        if x["carrera"] != pagada:
+            print(f"OJO: de la carrera {x['carrera'][:12]}…, que abrió el puesto {x['puesto']} y va antes esa semana, falta algo: no puedo saber si tocaba pagar esa")
+    if vale and vale["carrera"] != pagada:
+        print(f"OJO: esa época no tiene nota, y de las carreras que enseña hoy ese puesto la que va antes es la {vale['carrera'][:12]}…, que abrió el puesto {vale['puesto']}. "
+              + ("Se cerró sin pagar ninguna" if pagada == "-" else f"Se pagó la {pagada[:12]}…") + ": o esa llegó tarde o la dejaron fuera")
+    elif vale and len(hay) > 1:
+        print(f"esa época no tiene nota, y se podían pagar {len(hay)} carreras: se pagó la que va antes, la del puesto {vale['puesto']}")
 
 
 def main():

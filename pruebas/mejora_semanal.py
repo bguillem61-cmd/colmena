@@ -77,7 +77,7 @@ class Red:
         falso = r.manifiesto_falso()  # la ficha del modelo, con licencia y diciendo cuál es: de eso depende cómo se llaman sus piezas en el motor
         falso["modelo"] |= {"origen": "solo-pruebas", "licencia": "Apache-2.0"}
         r.manifiesto_falso = lambda: falso | {"prohibidas": [0, 2, 105]}
-        s.R, s.fred = se.red_de_empresa(d, red, s.serv)
+        s.R, s.fred = se.red_de_empresa(d, red, s.serv, getattr(s.a, "dia", 3))
         (d / "ficheros/vocabulario.json").write_bytes(vocabulario)
         s.x.puertos = {"oficial": a.puertos + 21, "de-fuera": a.puertos + 22}
         s.R["perfil"]["ensenar"] = {"parte": 700, "meta": sem.META, "receta": receta, "vocabulario": h(vocabulario)}

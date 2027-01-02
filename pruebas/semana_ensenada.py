@@ -5,8 +5,8 @@
  2. Una carrera abierta: la abre la mesa de uno de los puestos y la sigue otra, de alguien de fuera. Enseñan tres equipos honrados; uno de ellos es también voluntario, con la misma cuenta. Otro
     hace trampas (escribe un ejercicio y lo entrega como si fueran todos) y otro pone alguna nota falsa.
  3. Los puestos bajan los registros de las dos mesas, los comprueban, vuelven a poner todas las notas y cierran cada semana. Seis la firman y se publica en los contratos, sin tocar.
- 4. De una de las semanas se hace un examen nuevo. Los puestos repiten la cuenta de la nota y la aprueban en el Registro, y esa semana se crea según lo que ha mejorado. En las demás, sin nota, la
-    cuarta parte.
+ 4. De una de las semanas se hace un examen nuevo. Los puestos repiten la cuenta de la nota y la aprueban en el Registro, y esa semana se crea según lo que ha mejorado. En la que se abrió la carrera, sin nota, la
+    cuarta parte. En las otras en las que siguió dando pasos, nada: cada carrera es de una sola semana, y las de la red de verdad acaban con la suya. Esta dura más para que dé tiempo a todo.
  5. La carrera acaba, se apagan las dos mesas y se borran sus carpetas: los registros los enseñan los puestos.
  Se comprueba con otro programa, escrito aparte, que rehace las cuentas de cada semana desde los registros que enseña un puesto; que quien hace trampas y quien pone notas falsas no cobran nada (el
  segundo, en las semanas en que las pone); y que una semana sin carrera se cierra igual, con esa parte a cero.
@@ -135,11 +135,11 @@ def main():
     (x.d / "ana.clave").write_text(clave_de(red, d / "voluntario0") + "\n")  # ana es también la primera voluntaria: con la misma cartera
     (x.d / "ana.clave").chmod(0o600)
     r.paso("la clave de la cartera es la de la cuenta", cu.Cuenta.de_fichero(x.d / "ana.clave").dir == cuentas[0], cuentas[0], cu.Cuenta.de_fichero(x.d / "ana.clave").dir)
-    conf = crear(x.d, x.d / "oficial", cu.Cuenta.de_fichero(x.d / "oficial.clave").dir)
     quien = {cu.Cuenta.de_fichero(x.d / f"{n}.clave").dir: n for n in (*HONRADOS, *MALOS, "de-fuera")}
     dir_de = {n: q for q, n in quien.items()}
-    r.espera("ha empezado la primera época", lambda: time.time() > gen + dia, 60)
+    r.espera("empieza una semana", lambda: time.time() > gen and (time.time() - gen) % (7 * dia) < dia / 2, 7 * dia + 60, 0.2)  # sin nota solo se paga en la suya: que le quede entera
     empieza = time.time()
+    conf = crear(x.d, x.d / "oficial", cu.Cuenta.de_fichero(x.d / "oficial.clave").dir)
     x.mesa("oficial", "oficial")
     x.hasta("la mesa abre", lambda: x.mira("oficial", "/cabeza"), 30)
     x.mesa("de-fuera", "de-fuera", ["oficial"])
@@ -164,7 +164,9 @@ def main():
     shutil.copytree(x.d / "oficial", registros, ignore=shutil.ignore_patterns("aportes", "*.npy", "copias", "*.parte"))
     _, es = ps.cadena(registros, ps.eslabon((registros / "apuntes.jsonl").read_bytes().strip().split(b"\n")[-1])["id"])
     con = sorted({epoca(e["ms"] / 1000) for e in es if e["paso"]})
-    hora(f"la carrera acaba: {len(es)} apuntes, en las épocas {con}; la cadena echa a {sorted(quien[q] for e in es for q in e['fuera'])}")
+    suya = ps.semana_de(R, conf["relevo"]["desde"])
+    pagan = sorted({suya} | ({nota["semana"]} if nota else set()))  # con nota manda la nota, sea de la semana que sea la carrera
+    hora(f"la carrera acaba: {len(es)} apuntes, en las épocas {con}; es de la {suya}; la cadena echa a {sorted(quien[q] for e in es for q in e['fuera'])}")
     # Los puestos la han ido copiando. Se apagan las mesas y se borran sus carpetas: lo que falte lo tienen que tener ellos.
     url = [p["url"] for p in R["puestos"]]
     tienen = lambda u: any(c["id"] == conf["id"] and c["fin"] for c in json.loads(r.get(u + "/v1/carreras"))["carreras"])
@@ -207,11 +209,12 @@ def main():
     ensenan = {e: c2.columna(t, "e", 2) for e, t in textos.items()}
     r.paso("otro programa, escrito aparte, rehace las cuentas de todas las semanas desde los registros y le sale lo mismo que en la cadena", all(v == "bien" for v in rehechas.values()), "bien", {e: v for e, v in rehechas.items() if v != "bien"})
     r.paso("y a cualquiera, con la orden «red comprobar», también: lo mismo por enseñar y lo mismo por lo demás", all("mal" not in v for v in comprobadas.values()) and
-           all([v["ensenado"][x] or "-" for x in ("carrera", "ultimo", "nota")] + [str(v["ensenado"][x]) for x in ("mejora", "fichas", "u")] == n[e][1:] for e, v in comprobadas.items()), "lo de la cadena", comprobadas)
-    r.paso("las semanas de la carrera pagan por enseñar, y todas con la misma carrera", [e for e in n if n[e][1] != "-"] == con and {n[e][1] for e in con} == {conf["id"]} and any(int(n[e][6]) for e in con), con, {e: x[1:] for e, x in n.items()})
+           all([v["ensenado"][x] or "-" for x in ("carrera", "ultimo", "nota")] + [str(v["ensenado"][x]) for x in ("mejora", "fichas", "u")] + [str(v["ensenado"]["puesto"] or "-")] == n[e][1:] for e, v in comprobadas.items()), "lo de la cadena", comprobadas)
+    r.paso("se paga por enseñar la semana en la que se abrió la carrera y la que tiene nota, y ninguna otra de las que siguió: la abrió el puesto 1", [e for e in n if n[e][1] != "-"] == pagan and {(n[e][1], n[e][7]) for e in pagan} == {(conf["id"], "1")} and
+           any(int(n[e][6]) for e in pagan) and set(con) > set(pagan), pagan, {e: x[1:] for e, x in n.items()})
     # Con menos cuentas de las que pide la red (dos, en esta), esa semana no cobra nadie por enseñar.
     toca = lambda e, m: presupuesto(k, e) * 700 // 1000 * min(int(n[e][5]), META) * (10_000 + 3 * m) // (40_000 * META) if len(ensenan[e]) >= R["perfil"]["min_nodos_pago"] else 0
-    r.paso("sin nota la mejora es cero: se crea la cuarta parte de lo que tocaría", all(n[e][3:5] == ["-", "0"] and int(n[e][6]) == toca(e, 0) for e in con if not nota or e != nota["semana"]), "la regla", n)
+    r.paso("sin nota la mejora es cero: se crea la cuarta parte de lo que tocaría", all(n[e][3:5] == ["-", "0"] and int(n[e][6]) == toca(e, 0) for e in pagan if not nota or e != nota["semana"]), "la regla", n)
     if nota:
         e = nota["semana"]
         r.espera("aprobada", lambda: k.aprobado(f"rv1/nota/{e}"), 5)
@@ -220,12 +223,12 @@ def main():
     cobran = {quien.get(q, q) for v in ensenan.values() for q in v}
     r.paso("cobran los tres equipos honrados", set(HONRADOS) <= cobran, HONRADOS, cobran)
     r.paso("quien hace trampas no cobra nada", "tramposo" not in cobran and not k.leer("caja", "ganado(address)", dir_de["tramposo"]), "nada", cobran)
-    falsas = {e: {quien[m["cuenta"]] for m in malas_de(d, conf["id"], 1000 * (gen + e * 7 * dia))} for e in con}
+    falsas = {e: {quien[m["cuenta"]] for m in malas_de(d, conf["id"], 1000 * (gen + e * 7 * dia))} for e in pagan}
     echado = any(dir_de["falsario"] in e["fuera"] for e in es)
-    r.paso("quien pone una nota falsa no cobra nada esa semana, aunque no le pillen al repasarle", (echado or any("falsario" in f for f in falsas.values())) and
-           not any(dir_de["falsario"] in ensenan[e] for e, f in falsas.items() if "falsario" in f), "nada en esas semanas", (falsas, ensenan))
+    r.paso("los puestos ven alguna nota falsa suya en una semana que se paga: si no, lo que sigue no probaría nada", any("falsario" in f for f in falsas.values()), "falsario, en alguna", (falsas, echado))
+    r.paso("quien pone una nota falsa no cobra nada esa semana, aunque no le pillen al repasarle", not any(dir_de["falsario"] in ensenan[e] for e, f in falsas.items() if "falsario" in f), "nada en esas semanas", (falsas, ensenan))
     hora(f"a quien le han visto los puestos alguna nota falsa, por semanas: { {e: sorted(f) for e, f in falsas.items() if f} }" + ("; a quien las ponía le echó además un repaso" if echado else ""))
-    r.paso("una semana sin carrera se cierra igual, con esa parte a cero", n[ult][1:] == ["-", "-", "-", "0", "0", "0"] and "\np " in textos[ult], "a cero", n[ult])
+    r.paso("una semana sin carrera se cierra igual, con esa parte a cero", n[ult][1:] == ["-", "-", "-", "0", "0", "0", "-"] and "\np " in textos[ult], "a cero", n[ult])
     # Lo que tiene cada cuenta en su cartera, contra lo que dicen las cuentas.
     todos = {**{c: f"voluntario{i}" for i, c in enumerate(cuentas)}, **{q: m for q, m in quien.items() if m != "de-fuera"}}
     debe = {q: sum(c2.columna(t, "p", 3).get(q, 0) for t in textos.values()) for q in todos}
@@ -357,6 +360,7 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     # --- Otra carrera, desde lo aprendido ---
     x.ps.clear()
     x.puertos = {"segunda": puertos + 21}
+    r.espera("empieza una semana", lambda: (time.time() - gen) % (7 * dia) < dia / 2, 7 * dia + 30, 0.2)  # solo se paga en la suya: que le quede entera
     conf = crear(x.d, x.d / "segunda", cu.Cuenta.de_fichero(x.d / "oficial.clave").dir, minutos=0.8 * dia / 3, anadido=str(d / "aprendido.safetensors"))
     x.mesa("segunda", "oficial")
     x.hasta("la mesa abre", lambda: x.mira("segunda", "/cabeza"), 30)
@@ -367,7 +371,8 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
     x.hasta("la segunda carrera acaba", lambda: x.mira("segunda").get("fin"), 240)
     es = [ps.eslabon(l) for l in (x.d / "segunda/apuntes.jsonl").read_bytes().strip().split(b"\n")]
     con, url0 = sorted({epoca(e["ms"] / 1000) for e in es if e["paso"]}), R["puestos"][0]["url"]
-    hora(f"acaba, con {len(es)} apuntes en las épocas {con}")
+    suya = ps.semana_de(R, conf["relevo"]["desde"])
+    hora(f"acaba, con {len(es)} apuntes en las épocas {con}; es de la {suya}")
     textos = {}
     for e in con:
         r.espera(f"se cierra la época {e}", lambda: k.leer("moneda", "proximaEpoca()") > e, 45 * dia + 7 * dia + 240, 0.5)
@@ -376,7 +381,7 @@ def oficial(d, red, fred, R, k, x, serv, puertos, quien):
         z = r.corre([red, "comprobar", "--red", fred, "--epoca", e], mal=True, plazo=600)
         r.paso(f"la época {e}, ya con el modelo nuevo, la rehacen el otro programa y «red comprobar»", not y.returncode and not z.returncode, "lo de la cadena", (y.stdout + y.stderr)[-500:] + (z.stdout + z.stderr)[-500:])
     n = {e: next(y for y in t.splitlines() if y.startswith("n ")).split() for e, t in textos.items()}
-    r.paso("la carrera que sigue desde lo aprendido se paga", all(v[1] == conf["id"] for v in n.values()) and any(int(v[6]) for v in n.values()) and conf["parte_de"] == man["parche"]["aprendido"] == h(sabe), conf["id"], n)
+    r.paso("la carrera que sigue desde lo aprendido se paga en su semana", all((v[1] == conf["id"]) == (e == suya) for e, v in n.items()) and int(n[suya][6]) and conf["parte_de"] == man["parche"]["aprendido"] == h(sabe), conf["id"], n)
     r.paso("y los voluntarios siguen trabajando después del cambio", any("\nr " in t for e, t in textos.items() if e > cambio), "trabajos", {e: t.count("\nr ") for e, t in textos.items()})
     cobran = {quien.get(q, q) for t in textos.values() for q in c2.columna(t, "e", 2)}
     r.paso("cobran quienes han enseñado en ella", cobran and cobran <= set(HONRADOS), HONRADOS, cobran)

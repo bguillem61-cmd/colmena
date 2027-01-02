@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"colmena/interno/examenes"
 	"colmena/interno/perfil"
 	"colmena/interno/sobre"
+	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/common"
 )
@@ -82,10 +84,18 @@ func TestMismoModelo(t *testing.T) {
 	}
 }
 
+// nuevePuestos es una red con los nueve puestos dados, sin cadena a la que preguntar.
+func nuevePuestos() (r perfil.Red) {
+	for i := range tipos.NumPuestos {
+		r.Puestos = append(r.Puestos, perfil.Puesto{Dir: fmt.Sprintf("0x%040x", 0xa0+i)})
+	}
+	return r
+}
+
 // Mientras una aspira, su carrera la abre cualquiera. En cuanto es la IA de la red, también para quien la eligió antes, solo se cobra en la que abren los puestos.
 func TestDondeSeCobra(t *testing.T) {
 	a := aspirantes.Dentro()[0]
-	puestos := &puestosDeLaRed{m: map[string]bool{"0xpuesto": true}}
+	puestos, ana, puesto := nuevosPuestos(nuevePuestos()), "0x"+strings.Repeat("aa", 20), nuevePuestos().Puestos[3].Dir
 	de := func(abre, aspirante, parte string) ensenar.Mesa {
 		return ensenar.Mesa{Abre: abre, Aspirante: aspirante, Receta: a.Receta, ParteDe: parte}
 	}
@@ -96,13 +106,13 @@ func TestDondeSeCobra(t *testing.T) {
 		m   ensenar.Mesa
 		si  bool
 	}{
-		{"aspira, y la abre cualquiera", aspira, de("0xana", a.ID(), ""), true},
-		{"aspira, y parte de otro sitio", aspira, de("0xana", a.ID(), strings.Repeat("9", 64)), false},
-		{"es de otra", aspira, de("0xana", "", ""), false},
-		{"ya es la de la red, y la abre cualquiera", ya, de("0xana", a.ID(), ""), false},
-		{"ya es la de la red, y la abre un puesto", ya, de("0xpuesto", a.ID(), ""), true},
-		{"la de la red, abierta por cualquiera", sinElegir, de("0xana", a.ID(), ""), false},
-		{"la de la red, de un puesto", sinElegir, de("0xpuesto", a.ID(), ""), true},
+		{"aspira, y la abre cualquiera", aspira, de(ana, a.ID(), ""), true},
+		{"aspira, y parte de otro sitio", aspira, de(ana, a.ID(), strings.Repeat("9", 64)), false},
+		{"es de otra", aspira, de(ana, "", ""), false},
+		{"ya es la de la red, y la abre cualquiera", ya, de(ana, a.ID(), ""), false},
+		{"ya es la de la red, y la abre un puesto", ya, de(puesto, a.ID(), ""), true},
+		{"la de la red, abierta por cualquiera", sinElegir, de(ana, a.ID(), ""), false},
+		{"la de la red, de un puesto", sinElegir, de(puesto, a.ID(), ""), true},
 	} {
 		if por := seCobraria(c.ia, puestos)(c.m); (por == "") != c.si {
 			t.Errorf("%s: %q", c.que, por)
@@ -118,7 +128,7 @@ func TestSeDiceQueFaltanExaminadores(t *testing.T) {
 	x := func(c string) string { return strings.Repeat(c, 64) }
 	e := examenes.Encargo{V: 1, Red: red.Contratos.Liquidador, Semana: 7, Carrera: x("c"), Apunte: x("d"), Huella: x("e"), Despues: x("2"), Ronda: 77, Preguntas: 40, Aspirante: x("5")}
 	u := map[common.Address]int64{{1}: 10, {2}: 10, {3}: 10}
-	if err := g.Para(e.Aspirante).Poner(e, [32]byte{1}, u); err != nil {
+	if err := g.Para(e.Aspirante).Poner(e, [32]byte{1}, nil, u); err != nil {
 		t.Fatal(err)
 	}
 	p := examenes.PlazosDe(red, 7)
@@ -128,10 +138,10 @@ func TestSeDiceQueFaltanExaminadores(t *testing.T) {
 		nota   *notaDeIA
 		quiero *examenDeIA
 	}{
-		{"todavía es pronto", p.Abre + p.Tanda - 1, nil, nil},
-		{"se ha esperado a los primeros", p.Abre + p.Tanda, nil, &examenDeIA{7, 0, false}},
-		{"y tiene la nota de otra semana", p.Abre + p.Tanda, &notaDeIA{Semana: 6}, &examenDeIA{7, 0, false}},
-		{"ya tiene nota", p.Abre + p.Tanda, &notaDeIA{Semana: 7}, nil},
+		{"todavía es pronto", p.Cuenta + p.Tanda - 1, nil, nil},
+		{"se ha esperado a los primeros", p.Cuenta + p.Tanda, nil, &examenDeIA{7, 0, false}},
+		{"y tiene la nota de otra semana", p.Cuenta + p.Tanda, &notaDeIA{Semana: 6}, &examenDeIA{7, 0, false}},
+		{"ya tiene nota", p.Cuenta + p.Tanda, &notaDeIA{Semana: 7}, nil},
 		{"se acabó el tiempo", p.Tope, nil, &examenDeIA{7, 0, true}},
 	} {
 		l := []unaIA{{ID: ""}, {ID: x("5"), Nota: c.nota}, {ID: x("6")}}
@@ -145,7 +155,7 @@ func TestSeDiceQueFaltanExaminadores(t *testing.T) {
 func TestSeAvisaDeUnaCarreraSinLasReglasDeTodas(t *testing.T) {
 	a := aspirantes.Dentro()[0]
 	m := ensenar.Mesa{Abre: "0xana", Aspirante: a.ID(), Receta: a.Receta, Manifiesto: sobre.ID([]byte(a.Manifiesto)), Reglas: "e5a2e6bd39fb1867a4bb961358d7ef37305e1a57c3dc6ce81afc2cada14e9f48"}
-	cobraria := seCobraria(&iaDe{red: &perfil.Red{}, fija: &a}, &puestosDeLaRed{m: map[string]bool{}})
+	cobraria := seCobraria(&iaDe{red: &perfil.Red{}, fija: &a}, &puestosDeLaRed{})
 	if por := cobraria(m); por != "" {
 		t.Errorf("una como las que abre el programa: %s", por)
 	}

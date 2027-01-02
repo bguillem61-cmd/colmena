@@ -23,7 +23,7 @@ var ErrSinNota = errors.New("eso no lo ha examinado nadie: hace falta que los pu
 // ErrSinRegistros: quien lo mira no tiene los registros de la carrera, o aún no los ha comprobado.
 var ErrSinRegistros = errors.New("este puesto no tiene los registros de esa carrera, o todavía no los ha comprobado")
 
-// ErrPocaGente: esa semana casi nadie enseñó a la IA de la red, y los que examinaron salieron de esos pocos (examenes.Poca).
+// ErrPocaGente: esa semana casi nadie enseñó a la IA de la red, y puede que la examinaran esos pocos (examenes.Poca).
 var ErrPocaGente = errors.New("esa semana se le enseñó menos de la cuarta parte que antes: su nota paga, pero que la red use lo que aprendió lo tiene que permitir una persona")
 
 // RevisarMejora mira lo que un cambio de modelo le suma al de todos. En una red que paga por enseñar solo puede ser algo que haya aprendido ella: con una nota

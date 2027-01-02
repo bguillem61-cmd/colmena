@@ -31,6 +31,7 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 		"cuentas perdidas", "con historia", "sin historia", "historia de nadie", "historia de una cuenta", "historia de dos",
 		"abierta con gasto", "cerrada con gasto", "nadie trabaja", "menos del mínimo", "menos del mínimo con vales", "nada que repartir", "nada por crear",
 		"cobran por enseñar y por lo demás", "solo se cobra por enseñar", "enseñar no llega", "sin carrera que pagar", "cobra por las dos cosas",
+		"la abrió uno de los nueve", "la abrió quien ya no ocupaba ningún puesto, o todavía no", "la abrió quien llegó después que otro al mismo puesto",
 		"cobra lo hecho con dos modelos", "cobran dos trabajos a la vez", "un punto que vale otra cosa",
 	} {
 		falta[m] = true
@@ -143,6 +144,14 @@ func TestPasaPorTodasLasReglas(t *testing.T) {
 				ambas = ambas || p.Puntos > 0 && enseñan[sobre.Dir(p.Cuenta)]
 				return p.Puntos > 0
 			})
+			if y := c.Ensenanza; x.Carrera != "" && x.Puesto > 0 {
+				hay("la abrió uno de los nueve")
+				if slices.ContainsFunc(c.Sillas[9:], func(z cambio) bool { return z.Quien == y.Abrio.Quien && z.Silla == x.Puesto-1 }) {
+					hay("la abrió quien llegó después que otro al mismo puesto")
+				}
+			} else if x.Carrera != "" && slices.ContainsFunc(c.Sillas, func(z cambio) bool { return z.Quien == y.Abrio.Quien }) {
+				hay("la abrió quien ya no ocupaba ningún puesto, o todavía no")
+			}
 			switch paga := x.U.Sign() > 0; {
 			case x.Carrera == "":
 				hay("sin carrera que pagar")
@@ -269,4 +278,29 @@ func TestLasAspirantesNoCambianLoDeLosDemas(t *testing.T) {
 		t.Errorf("la prueba apenas mira nada: cobran %d, %d sin nadie más y %d junto a la de la red", cobran, solas, juntas)
 	}
 	t.Logf("cobran %d, %d sin nadie más y %d junto a la de la red", cobran, solas, juntas)
+}
+
+// Ninguna cantidad de las semanas seguidas se sale de 64 bits. En la que abre un puesto se multiplica lo suyo hasta por un millón, y una de cada catorce redes tenía cantidades negativas: el segundo programa se caía, y parecía que los dos no
+// coincidían. Y pasan por lo que hace falta comparar: historias de una semana a diez, que son las de los nueve y la de las que no abrió ninguno.
+func TestLasSemanasSeguidasCabenEn64Bits(t *testing.T) {
+	cuantas := map[int]int{}
+	for i := range 60 {
+		for _, x := range seguidas(1+i, 160) {
+			for _, u := range append([]aspirante{{Unidades: x.Ensenanza.Unidades}}, x.Ensenanza.Aspirantes...) {
+				for d, n := range u.Unidades {
+					if n < 1 || n > 1<<50 {
+						t.Fatalf("red %d, semana %d: %s hace %d", 1+i, x.Epoca, d, n)
+					}
+				}
+			}
+			if x.Historia != nil {
+				cuantas[x.Historia[1].(int)]++
+			}
+		}
+	}
+	for n := 1; n <= libro.SemanasDeHistoria; n++ {
+		if cuantas[n] < 20 {
+			t.Errorf("solo %d historias de %d semanas: %v", cuantas[n], n, cuantas)
+		}
+	}
 }

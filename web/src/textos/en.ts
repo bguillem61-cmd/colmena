@@ -669,7 +669,7 @@ export const en: Textos = {
     como: (aviso, hasta) => [
       "Every week, those that have someone teaching them take the same exam. If it starts from another model, it has to win two weeks in a row.",
       "The questions are new and the same for all of them. They come from a public number that nobody knows beforehand.",
-      "Three computers examine, by draw, from those that teach the one that answers. The middle mark counts.",
+      "Three computers examine, by draw, from people who were already teaching the one that answers. The middle mark counts.",
       "The points are the lowest they can be, with the margin of error already taken off.",
       "It cannot do clearly worse in what none of them practises either.",
       `Six of the nine seats sign the change, and it is announced ${aviso} before. Three can stop it.`,
@@ -792,8 +792,8 @@ export const en: Textos = {
     averiaMas: (n) => plural(n, "There is one more.", `There are ${n} more.`),
     averiaVer: "See the faults",
     averiaPuesto: (n, varios, sigue) => `${varios ? "Several servers" : "A server"} ${sigue ? "cannot" : "could not"} talk to seat ${n}.`,
-    averiaNota: (semana, a, b, varios, sigue) =>
-      `${varios ? "The" : "According to one server, the"} mark for week ${semana} ${sigue ? "has to be decided by a person" : "did not come out by itself"}: ${a === b ? `seat ${a} opened two races` : `seats ${a} and ${b} both opened a race`}.${sigue ? " It takes six signatures." : ""}`,
+    averiaCarreras: (semana, puestos, ultimo, vale, varios, sigue) =>
+      `${varios ? "In" : "According to one server, in"} week ${semana} more than one race ${sigue ? "has" : "had"} work in it: ${puestos === "" ? `seat ${vale} opened them all` : `seats ${puestos} and ${ultimo} opened them. Only one counts: the one from seat ${vale}`}.${sigue ? " If it is not the good one, three seats can veto its mark and six can sign another." : ""}`,
     averiaOtra: (varios, sigue) => (varios ? `Several servers ${sigue ? "report" : "reported"} a fault.` : `A server ${sigue ? "reports" : "reported"} a fault.`),
     enDirecto: "Live",
     red: "Who is helping now",
@@ -992,6 +992,7 @@ export const en: Textos = {
       "Each improvement is paid only once. If an exam does not prove a new improvement, only a quarter of the teaching part is created.",
       "The AI we start with already carries what we taught it. So the improvement may be small or zero in the first weeks.",
       "If fewer than three purses teach in a week, teaching is not paid that week.",
+      "Only one training run of the AI is paid each week. There is almost always just one. If there are two, a public draw says which one counts, and work done in the other is not paid.",
     ],
     ritmo: "Coin creation starts at 10\u00a0% of its normal pace. It rises a little in each of the first 52 weeks.",
     empresaTitulo: "The company's coins",

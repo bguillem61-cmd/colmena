@@ -52,6 +52,12 @@ func conAspirantesMenos(x **aula, ciegos, rotos []int, l ...aspirantes.Aspirante
 			g, err := carreras.Nueva(carreras.Config{Dir: filepath.Join(b.dir, fmt.Sprintf("con-aspirantes%d", i)), Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)),
 				Reservada: Reservada(c.Reglas), Aspirante: PesoDe(c.Reglas, ensenaban), Cobra: Cobra(c.Reglas), Cada: time.Nanosecond, Ahora: c.Ahora, Limites: &limites, Registro: b.reg,
 				Mesas: func(context.Context) []string { return (*x).mesas[i] },
+				Examinado: func(ctx context.Context, id string) string {
+					if a := b.as[i]; a != nil && (*x).mira {
+						return a.Examinado(ctx, id)
+					}
+					return ""
+				},
 				Comprobar: func(ctx context.Context, d string, desde, hasta int64) (carreras.Comprobada, error) {
 					if r, err := premios.Abrir(d, ""); slices.Contains(rotos, i) && err == nil && r.Conf.Aspirante != "" {
 						return carreras.Comprobada{}, errors.New("aquí no hay Python")
@@ -152,6 +158,32 @@ func TestQueAspirantesSeExaminan(t *testing.T) {
 	}
 	if chica.ID == grande.ID {
 		t.Fatal()
+	}
+}
+
+// Comprobar una carrera puede tardar horas, y un puesto que va justo no llega a la de cada semana. Si empezara por la más vieja no se recuperaría nunca: a esa ya se le ha pasado el plazo del examen, y mientras la comprueba se le pasa a la de
+// ahora. Visto en una prueba larga: en siete semanas seguidas, ni una nota de la aspirante.
+func TestPrimeroSeCompruebaLaAspiranteDeLaSemanaMasNueva(t *testing.T) {
+	var x *aula
+	ia := falsa.IA("la suya")
+	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantes(&x, ia))
+	var us, quiero, van []string
+	for e := range uint32(5) {
+		c, u := x.ponen(ia, fmt.Sprint("la de la semana ", e), e, map[string]int{"p": 200, "q": 200})
+		us, quiero = append(us, u), append([]string{c.ID}, quiero...)
+	}
+	x.todas(us...)
+	hora := func(e uint32) int64 { return x.r.Reglas.FinEpoca(e) + x.r.Red.Perfil.Dia }
+	x.reloj.en(hora(4)+1, 0)
+	a := x.as[0]
+	a.pasoEnsenar(t.Context())
+	for e := range uint32(5) {
+		a.encargos.pon(e, encargada{hora: hora(e)})
+	}
+	x.avisa = func(id string) { van = append(van, id) }
+	a.pasoAspirantes(t.Context())
+	if !slices.Equal(van, quiero) {
+		t.Errorf("las comprueba en este orden:\n%s\nesperaba, de la más nueva a la más vieja:\n%s", strings.Join(van, "\n"), strings.Join(quiero, "\n"))
 	}
 }
 
@@ -273,14 +305,14 @@ func conAspiranteQueCobra(t *testing.T, ciegos, rotos []int) (x *aula, p *public
 	return x, p, mejor, otra, red, nota
 }
 
-// igualDesdeFuera rehace las cuentas de una semana con lo que publican los puestos, como cualquiera.
-func (x *aula) igualDesdeFuera(p *publicos, e uint32) *Comprobador {
+// igualDesdeFuera rehace las cuentas de una semana con lo que publican los puestos, como cualquiera. Con los nueve, si no se dice cuáles.
+func (x *aula) igualDesdeFuera(p *publicos, e uint32, puestos ...string) *Comprobador {
 	x.t.Helper()
-	c := x.fuera(nil)
+	c := x.fuera(nil, puestos...)
 	c.Reglas.Red.Contratos.Registro, c.Traer = "0x"+strings.Repeat("5", 40), p.traer
 	c.Aspirantes = x.as[0].c.Aspirantes
 	c.Carreras = func(d string) (*carreras.Guarda, error) {
-		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Limites: &x.limites, Comprobar: x.comprobar})
+		return carreras.Nueva(carreras.Config{Dir: d, Local: true, Ahora: x.reloj.ahora, Interesa: Interesa(c.Reglas, Conocidas(c.Reglas, c.Aspirantes)), Cobra: Cobra(c.Reglas), Limites: &x.limites, Comprobar: x.comprobar})
 	}
 	if z, err := c.Epoca(x.t.Context(), e); err != nil || !z.Coincide || z.SinMirar != "" || len(z.Avisos) != 0 {
 		x.t.Errorf("desde fuera no sale igual: %v %+v", err, z)
@@ -482,7 +514,7 @@ func TestQueSigueAlSerLaDeLaRed(t *testing.T) {
 	x.reloj.en(x.r.Reglas.InicioEpoca(3)+20, 0)
 	x.mirarRegistro()
 	x.as[0].pasoEnsenar(t.Context())
-	sigue := func() string { c, _, _, _ := x.as[0].ParaSeguir(t.Context()); return c }
+	sigue := func() string { c, _, _, _ := x.as[0].ParaSeguir(t.Context(), 3); return c }
 	if c := sigue(); c != "" {
 		t.Errorf("sin ninguna nota sigue a %.12s…", c)
 	}
@@ -515,7 +547,7 @@ func TestQueSigueLaQueSeAbreAntesDelRelevo(t *testing.T) {
 	x.mirarRegistro()
 	x.as[0].pasoEnsenar(t.Context())
 	x.aprobarNota(p, 1, c1, 5000, 6000, 0)
-	if c, _, _, _ := x.as[0].ParaSeguir(t.Context()); c != c0.ID {
+	if c, _, _, _ := x.as[0].ParaSeguir(t.Context(), 2); c != c0.ID {
 		t.Fatalf("la prueba no empieza como tiene que empezar: esta semana se sigue a %.12s…", c)
 	}
 	if c, _, _, _ := x.as[0].ParaSeguir(t.Context(), 3); c != c1.ID {

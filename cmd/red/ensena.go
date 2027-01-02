@@ -21,11 +21,13 @@ import (
 	"colmena/interno/app"
 	"colmena/interno/asiento"
 	"colmena/interno/aspirantes"
+	"colmena/interno/azar"
 	"colmena/interno/cadena"
 	"colmena/interno/cartera"
 	"colmena/interno/contestadores"
 	"colmena/interno/descarga"
 	"colmena/interno/ensenar"
+	"colmena/interno/libro"
 	"colmena/interno/perfil"
 	"colmena/interno/premios"
 	"colmena/interno/puerta/enlace"
@@ -33,6 +35,8 @@ import (
 	"colmena/interno/sobre"
 	"colmena/interno/tipos"
 	"colmena/interno/vigencias"
+
+	"github.com/ethereum/go-ethereum/common"
 )
 
 func init() {
@@ -176,6 +180,12 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 		}
 		if s := (ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}); s.Genesis > 0 {
 			b.Vive = func(m ensenar.Mesa) bool { return s.Vive(m.Desde/1000, time.Now().Unix()) }
+			if az, err := enlace.AbrirAzar(*red); err == nil {
+				if _, publico := az.(*azar.Drand); publico {
+					az = enlace.ConPuertas{Azar: az, HTTP: enlace.NuevoHTTP(b.Local), Puertas: b.Puertas}
+				}
+				b.Orden = &ensenar.Orden{Semana: s, Azar: az, Puesto: p.cual, Aspira: ia.aspira}
+			}
 		}
 	}
 	if c, ok := vivas.AbrirPerezosa(*red).(interface {
@@ -186,36 +196,55 @@ func buscadorDe(red *perfil.Red, cruda json.RawMessage, fijas []string, g *conte
 	return b, grande, nil
 }
 
-// puestosDeLaRed sabe qué cuentas han ocupado alguno de los nueve puestos, según red.json y la cadena.
+// puestosDeLaRed sabe qué cuenta ocupaba cada uno de los nueve puestos, según red.json y la cadena.
 type puestosDeLaRed struct {
 	mu    sync.Mutex
 	lee   vivas.Lector
 	leido time.Time
-	m     map[string]bool
+	s     *libro.Sillas // nil = no se sabe
 }
 
 func nuevosPuestos(red perfil.Red) *puestosDeLaRed {
-	p := &puestosDeLaRed{lee: vivas.AbrirPerezosa(red), m: map[string]bool{}}
-	for _, x := range red.Puestos {
-		p.m[strings.ToLower(x.Dir)] = true
-	}
-	return p
+	s, _ := libro.SillasDeRed(red)
+	return &puestosDeLaRed{lee: vivas.AbrirPerezosa(red), s: s}
 }
 
+// es dice si una cuenta ocupa ahora alguno.
 func (p *puestosDeLaRed) es(cuenta string) bool {
+	_, ok := p.cual(cuenta, time.Now().UnixMilli())
+	return ok
+}
+
+// cual de los nueve, desde 0, ocupaba una cuenta en un momento, en milésimas. Quien lo tuvo y ya no lo tiene no cuenta: si contara, las semanas en las que ese puesto va el primero se llevaría a la gente a una que no se paga.
+func (p *puestosDeLaRed) cual(cuenta string, ms int64) (i int, ok bool) {
+	if !common.IsHexAddress(cuenta) {
+		return 0, false
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.m[cuenta] && p.lee != nil && time.Since(p.leido) > 10*time.Minute { // pueden haber cambiado de manos
-		p.leido = time.Now()
-		ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
-		defer fin()
-		if l, err := p.lee.Cambios(ctx); err == nil {
-			for _, c := range l {
-				p.m[strings.ToLower(sobre.Dir(c.Quien))] = true
-			}
-		}
+	d := common.HexToAddress(cuenta)
+	if p.s != nil {
+		i, ok = p.s.De(d, ms/1000)
 	}
-	return p.m[cuenta]
+	if ok || p.lee == nil || time.Since(p.leido) < 10*time.Minute {
+		return i, ok
+	}
+	p.leido = time.Now() // pueden haber cambiado de manos
+	ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
+	defer fin()
+	l, err := p.lee.Cambios(ctx)
+	if err != nil {
+		return i, ok
+	}
+	x := make([]libro.CambioSilla, len(l))
+	for n, c := range l {
+		x[n] = libro.CambioSilla(c)
+	}
+	if s, err := libro.NuevasSillas(x, p.leido.Unix()); err == nil {
+		p.s = s
+		i, ok = s.De(d, ms/1000)
+	}
+	return i, ok
 }
 
 // seCobraria dice por qué en una carrera quizá no se cobre, con lo que puede mirar quien solo va a enseñar: sus ajustes y quién la abrió. Los puestos miran
@@ -233,7 +262,8 @@ func seCobraria(ia *iaDe, puestos *puestosDeLaRed) func(ensenar.Mesa) string {
 			return "no parte de donde dice esa IA"
 		case ia.aspira(): // la abre cualquiera
 			return ""
-		case m.Abre == "" || !puestos.es(m.Abre): // lo que digan sus ajustes no prueba nada: hace falta una firma
+		}
+		if _, ok := puestos.cual(m.Abre, max(m.Abrio, m.Desde)); !ok { // lo que digan sus ajustes no prueba nada: hace falta una firma
 			return "no la ha abierto ninguno de los nueve puestos"
 		}
 		return ""
@@ -548,7 +578,7 @@ func correrEnsena(ctx context.Context, args []string) error {
 		fmt.Println(r.Motivo)
 	}
 	if ia.aspira() {
-		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra las semanas en que supera a la que contesta, y solo quien ya había cobrado antes por enseñar: como mucho, por lo que solía enseñar, que es la media de ocho semanas contadas desde siete antes.\n", limpio(ia.fija.Nombre), ia.fija.ID())
+		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra las semanas en que supera a la que contesta, y solo quien ya había cobrado antes por enseñar: como mucho, por lo que solía enseñar, que es la media de la última semana que abrió cada puesto, contadas desde siete antes.\n", limpio(ia.fija.Nombre), ia.fija.ID())
 	}
 	if !*si {
 		fmt.Println(avisoDe(ia.ensenada().Modelo.Modelo.Bytes))

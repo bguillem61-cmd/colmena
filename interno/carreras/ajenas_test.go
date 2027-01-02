@@ -236,6 +236,40 @@ func TestComprobarAUnaAspiranteCedeElTurno(t *testing.T) {
 	}
 }
 
+// Y mientras se comprueba una de la IA de la red, la de una aspirante no se queda en la cola: contesta que después. Cuando acaba la otra, que tarda, puede que haga falta antes la de otra semana, y la que estaba esperando se ponía delante.
+func TestLaDeUnaAspiranteNoHaceCola(t *testing.T) {
+	ctx, f := t.Context(), &comprobadorFalso{}
+	suya, red := abiertaPor(t, "aspirante 1", quien("uno"), 2), abiertaPor(t, "la de la red", quien("puesto 1"), 2)
+	empieza, libre := make(chan struct{}, 9), make(chan struct{})
+	g := guarda(t, f, func(x *Config) {
+		x.Mesas, x.Reservada, x.Aspirante = mesas(vigilar(t, suya).URL, vigilar(t, red).URL), delPuesto("puesto 1"), deAspirantes
+		de := x.Comprobar
+		x.Comprobar = func(ctx context.Context, carpeta string, desde, hasta int64) (Comprobada, error) {
+			if r, err := premios.Abrir(carpeta, ""); err == nil && r.Conf.ID == red.ID {
+				empieza <- struct{}{}
+				<-libre
+			}
+			return de(ctx, carpeta, desde, hasta)
+		}
+	})
+	g.Paso(ctx)
+	sale := make(chan error, 1)
+	go func() { _, err := g.Semana(ctx, red.ID, red.Ultimo(), 0, 9999); sale <- err }()
+	<-empieza
+	c, fin := context.WithTimeout(ctx, 5*time.Second)
+	defer fin()
+	if _, err := g.Semana(c, suya.ID, suya.Ultimo(), 0, 9999); !errors.Is(err, ErrSinComprobar) || c.Err() != nil {
+		t.Error("se queda esperando a que acabe la de la IA de la red:", err)
+	}
+	close(libre)
+	if err := <-sale; err != nil {
+		t.Fatal(err)
+	}
+	if s, err := g.Semana(ctx, suya.ID, suya.Ultimo(), 0, 9999); err != nil || s.T == 0 {
+		t.Error("después no se comprueba:", err)
+	}
+}
+
 // Ataque: una cuenta que sí enseñaba antes a la IA de la red abre muchas carreras de aspirantes para llenar los sitios y que no quepa la de los demás. Solo le cuenta la que más pesa.
 func TestUnaCuentaNoLlenaLosSitios(t *testing.T) {
 	var us []string

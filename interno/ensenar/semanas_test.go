@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -59,6 +58,7 @@ else:
                     break
             except OSError:
                 pass
+    os.makedirs(os.path.join(d, "aportes"), exist_ok=True)
     c, e = json.load(open(f)), {"paso": 0, "fin": False}
     if os.path.exists(os.path.join(d, "estado.json")):
         e = json.load(open(os.path.join(d, "estado.json")))
@@ -73,7 +73,7 @@ else:
     class W(BaseHTTPRequestHandler):
         def log_message(self, *_): pass
         def do_GET(self):
-            r = {"/config": c, "/estado": e | {"equipos": {}}}.get(self.path.split("?")[0])
+            r = {"/config": c, "/estado": e | {"equipos": {}, "perdida": os.path.exists("perdida-" + c["id"])}}.get(self.path.split("?")[0])
             b = json.dumps(r).encode()
             self.send_response(200 if r else 404); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     ThreadingHTTPServer.allow_reuse_address = True
@@ -106,13 +106,8 @@ func TestLaDeUnaAspiranteSeAbreCadaSemana(t *testing.T) {
 	semana := Semana{Genesis: genesis, Dura: dura}
 	puertos, urls := [2]int{}, []string{}
 	for i := range puertos {
-		l, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		puertos[i] = l.Addr().(*net.TCPAddr).Port
+		puertos[i] = puertoSuyo(t)
 		urls = append(urls, fmt.Sprintf("http://127.0.0.1:%d", puertos[i]))
-		l.Close()
 	}
 	var ojo sync.Mutex
 	var dicho [2][]string
@@ -194,12 +189,7 @@ func TestSiNoSeAcabanDeFabricarPruebaConOtrosYDaLaDeAntes(t *testing.T) {
 	const dura = 14
 	a, genesis := aspirantes.Dentro()[1], time.Now().Unix()+1
 	semana := Semana{Genesis: genesis, Dura: dura}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	puerto := l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	puerto := puertoSuyo(t)
 	u := fmt.Sprintf("http://127.0.0.1:%d", puerto)
 	var ojo sync.Mutex
 	var dicho strings.Builder

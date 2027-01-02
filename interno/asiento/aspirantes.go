@@ -46,8 +46,8 @@ func Conocidas(r *libro.Reglas, f aspirantes.Fuente) func(string) (aspirantes.As
 }
 
 // deCadaUna busca la carrera de cada aspirante en una semana: de las que valen, la de más apoyo de la gente conocida. De cada una cuenta lo que hay hasta el último paso cerrado a esa hora (Unix), que es lo que se examina.
-// falta dice de cuáles no se puede saber todavía, y por qué. La IA que tenía entonces la red no es una aspirante.
-func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, hora int64, conocida map[common.Address]int64, semana comprobar) (por map[string]candidata, falta map[string]error, err error) {
+// falta dice de cuáles no se puede saber todavía, y por qué. La IA que tenía entonces la red no es una aspirante. sabido: solo lo que ya se conocía aquí a esa hora (loSabido).
+func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, hora, sabido int64, conocida map[common.Address]int64, semana comprobar) (por map[string]candidata, falta map[string]error, err error) {
 	ia, _, err := c.deLaRed(e)
 	if err != nil {
 		return nil, nil, err
@@ -55,6 +55,7 @@ func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c 
 	desde, hasta, _ := tramoDe(reglas, e)
 	todas, falta := map[string][]candidata{}, map[string]error{}
 	for _, u := range g.DeLaSemana(desde, hasta) { // de las demás no se guarda lo que escribieron los equipos: esperarlas sería no acabar nunca
+		u.Registros = loSabido(u, sabido)
 		suya, x := u.Conf.Aspirante, ultimoPaso(reglas, u.Registros, e, hora)
 		if suya == ia || suya == "" || x == nil {
 			continue
@@ -189,34 +190,49 @@ const (
 
 // ParaExaminarAspirantes dice qué aspirantes se examinan de una semana, con lo que hubiera cerrado a esa hora (Unix). A todos los puestos les sale lo mismo. Van primero las que tienen más trabajo de gente conocida
 // (libro.Conocida), porque cuentas nuevas se hacen las que se quieran; después, las que tienen más trabajo. No espera a que se comprueben sus registros, que puede tardar horas: lo encarga (pasoAspirantes) y, mientras, da ErrTodavia.
-func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]DeAspirante, error) {
+// sabido, como en ParaExaminar: la que a esa hora no se había enseñado aquí, esa semana no se examina.
+func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64, sabido ...int64) ([]DeAspirante, error) {
+	l, _, err := a.AspirantesYPendientes(ctx, e, hora, sabido...)
+	return l, err
+}
+
+// AspirantesYPendientes dice además de cuáles no se sabe nada todavía, pasado lo que se las espera: se conoce su carrera y se está comprobando. No es lo mismo que no haberlas. Desde que se fija qué se examina (sabido), solo si ya estaban aquí todos sus ficheros (estaban).
+func (a *Asiento) AspirantesYPendientes(ctx context.Context, e uint32, hora int64, sabido ...int64) ([]DeAspirante, []string, error) {
 	if !a.ensena() || a.c.Carreras == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
+	fijado := slices.Max(append([]int64{0}, sabido...)) // 0: todavía no
+	a.estaban.mira(a, e, hora, fijado)                  // antes que nada: lo que llegue desde ahora ya no cuenta
 	if err := a.sabeIA(ctx, e); err != nil {
-		return nil, errors.Join(ErrTodavia, err)
+		return nil, nil, errors.Join(ErrTodavia, err)
 	}
 	if a.c.Carreras.Mirado() < a.preguntarDesde(hora*1000) {
-		return nil, ErrTodavia
+		return nil, nil, ErrTodavia
 	}
 	h, err := a.historiaDeEnsenar(ctx, e)
 	if err != nil {
-		return nil, errors.Join(ErrTodavia, err)
+		return nil, nil, errors.Join(ErrTodavia, err)
 	}
-	a.encargos.pon(e, hora)
+	a.encargos.pon(e, encargada{hora, fijado})
 	conocida := a.r.Conocida(h)
-	por, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, conocida, siHecha(a.c.Carreras))
+	por, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, fijado, conocida, a.deLasQueEstaban(e, fijado, siHecha(a.c.Carreras)))
 	if err != nil {
-		return nil, errors.Join(ErrTodavia, err)
+		return nil, nil, errors.Join(ErrTodavia, err)
+	}
+	if fijado > 0 { // de la que le falta algo ya se puede decir que no
+		maps.DeleteFunc(falta, func(_ string, err error) bool { return !errors.Is(err, carreras.ErrSinComprobar) })
 	}
 	if len(falta) > 0 && a.ahora().Unix() < hora+diasRegistros*a.c.Red.Perfil.Dia {
-		return nil, errors.Join(append(slices.Collect(maps.Values(falta)), ErrTodavia)...)
+		return nil, nil, errors.Join(append(slices.Collect(maps.Values(falta)), ErrTodavia)...)
 	}
+	maps.DeleteFunc(falta, func(ia string, _ error) bool { _, hay := por[ia]; return hay }) // de esa ya hay otra que sí se ha comprobado
 	// A un puesto con menos disco le puede no caber lo de la mejor. Entonces no dice que se examine otra: calla, y lo deciden los que sí pueden mirarla.
 	desde, hasta, _ := tramoDe(a.r, e)
 	for _, u := range a.c.Carreras.DeLaSemana(desde, hasta) {
+		u.Registros = loSabido(u, fijado)
 		if k, hay := por[u.Conf.Aspirante]; hay && k.r.Conf.ID != u.Conf.ID && a.c.Carreras.NoCabe(u.Conf.ID) != nil && promete(conocida, u.Registros) > libro.ApoyoDe(conocida, maps.Keys(k.s.Unidades)).Peso {
 			delete(por, u.Conf.Aspirante)
+			falta[u.Conf.Aspirante] = a.c.Carreras.NoCabe(u.Conf.ID) // calla: tampoco dice que no la haya
 		}
 	}
 	// Pasado el plazo, de cada una cuenta la mejor de las carreras que sí se han comprobado. Si se quitara a la que le falta algo, cualquiera la dejaría sin examen abriendo otra suya y escondiendo sus registros.
@@ -231,7 +247,46 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 		x := k.r.Cadena[len(k.r.Cadena)-1]
 		r = append(r, DeAspirante{k.r.Conf.Aspirante, Examinable{Carrera: k.r.Conf.ID, Apunte: x.ID, Huella: x.Huella, Unidades: k.s.Unidades}, h.Suma(k.s.Unidades)})
 	}
-	return r, nil
+	return r, slices.Sorted(maps.Keys(falta)), nil
+}
+
+// estaban son, de cada semana, las carreras de aspirantes que tenían aquí todos sus ficheros la primera vez que se pregunta después de fijar qué se examina. Las demás esa semana ya no cuentan. Cuando quedaban pendientes, cualquiera presentaba diez a tiempo, escondía lo que escribieron sus
+// equipos, miraba en el sorteo a quién le tocaba examinar cada una y enseñaba los ficheros de la que examinaban cuentas suyas.
+type estaban struct {
+	mu sync.Mutex
+	m  map[uint32]map[string]bool
+}
+
+func (x *estaban) mira(a *Asiento, e uint32, hora, fijado int64) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if _, ya := x.m[e]; ya || fijado == 0 {
+		return
+	}
+	if x.m == nil || len(x.m) > 100 {
+		x.m = map[uint32]map[string]bool{}
+	}
+	l, g := map[string]bool{}, a.c.Carreras
+	desde, hasta, _ := tramoDe(a.r, e)
+	for _, u := range g.DeLaSemana(desde, hasta) {
+		if y := ultimoPaso(a.r, loSabido(u, fijado), e, hora); u.Conf.Aspirante != "" && y != nil && g.Entera(u.Conf.ID, y.ID, desde, hasta) {
+			l[u.Conf.ID] = true
+		}
+	}
+	x.m[e] = l
+}
+
+// deLasQueEstaban es semana, y de las que no estaban dice que faltan, aunque hayan llegado después.
+func (a *Asiento) deLasQueEstaban(e uint32, fijado int64, semana comprobar) comprobar {
+	return func(ctx context.Context, id, ultimo string, desde, hasta int64) (*carreras.Semana, error) {
+		a.estaban.mu.Lock()
+		falta := fijado > 0 && !a.estaban.m[e][id]
+		a.estaban.mu.Unlock()
+		if falta {
+			return nil, fmt.Errorf("%w: no estaban cuando se fijó qué se examina", premios.ErrFaltan)
+		}
+		return semana(ctx, id, ultimo, desde, hasta)
+	}
 }
 
 // promete es el apoyo que tendría una carrera sin comprobar si fuera verdad lo que dice su cadena de la gente conocida. Cada uno tiene que haber firmado algo en ella: así no se puede inventar.
@@ -569,19 +624,22 @@ func (a *Asiento) revisarAspirante(ctx context.Context, e uint32, y *tipos.Ensen
 // encargos son las semanas de las que se ha pedido qué aspirantes se examinan, con la hora hasta la que cuenta lo de cada una: hay que comprobar sus registros.
 type encargos struct {
 	mu sync.Mutex
-	m  map[uint32]int64
+	m  map[uint32]encargada
 }
 
-func (x *encargos) pon(e uint32, hora int64) {
+// encargada es hasta qué hora cuenta lo cerrado, y hasta cuál lo que se conocía aquí.
+type encargada struct{ hora, sabido int64 }
+
+func (x *encargos) pon(e uint32, hasta encargada) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if x.m == nil {
-		x.m = map[uint32]int64{}
+		x.m = map[uint32]encargada{}
 	}
-	x.m[e] = hora
+	x.m[e] = hasta
 }
 
-func (x *encargos) toma() (m map[uint32]int64) {
+func (x *encargos) toma() (m map[uint32]encargada) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	m, x.m = x.m, nil
@@ -612,12 +670,14 @@ func (a *Asiento) pasoAspirantes(ctx context.Context) {
 				a.reg.Debug("todavía no se sabe quién enseñaba antes de una semana", "epoca", e, "falta", err)
 			}
 		}
-		for e, hora := range a.encargos.toma() {
+		// Primero la semana más nueva. Empezando por la de antes, un puesto que se atrasa una vez no se recupera: comprueba siempre una a la que ya se le ha pasado el plazo del examen, y a la de ahora no llega.
+		pedidas := a.encargos.toma()
+		for _, e := range slices.Backward(slices.Sorted(maps.Keys(pedidas))) {
 			h, err := a.historiaDeEnsenar(ctx, e)
 			if err != nil {
 				return err
 			}
-			if _, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, a.r.Conocida(h), a.c.Carreras.Semana); err != nil {
+			if _, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, pedidas[e].hora, pedidas[e].sabido, a.r.Conocida(h), a.deLasQueEstaban(e, pedidas[e].sabido, a.c.Carreras.Semana)); err != nil {
 				return err
 			} else if len(falta) > 0 {
 				a.reg.Debug("a los registros de alguna aspirante les falta algo", "epoca", e, "falta", errors.Join(slices.Collect(maps.Values(falta))...))
@@ -650,7 +710,12 @@ type ensenabanEn struct {
 	mu      sync.Mutex
 	m       map[uint32]*libro.Ensenaban
 	pagadas map[uint32]*libro.Resumen // de cada una, solo lo de enseñar; nil si no se pagó
+	proxima uint32                    // las de antes ya están cerradas: lo dijo la cadena
 }
+
+// maxPagadas son las semanas que se recuerdan, casi veinte años. Para saber quién enseñaba se va hacia atrás hasta encontrar la última de cada puesto, y si alguno no abre nunca, un año: olvidándolas, habría que volver a leerlas todas de la cadena y
+// del disco cada vez.
+const maxPagadas = 1000
 
 // errSinCerrar: esa semana todavía no se ha cerrado, y no se sabe qué se pagará.
 var errSinCerrar = errors.New("todavía no se ha cerrado una semana de antes, y no se sabe qué se ha pagado ya")
@@ -687,17 +752,21 @@ func (a *Asiento) pagadasYa(ctx context.Context, e uint32) (*libro.Resumen, erro
 	v := &a.ensenaban
 	v.mu.Lock()
 	x, sabida := v.pagadas[e]
+	proxima := v.proxima
 	v.mu.Unlock()
 	if sabida {
 		return x, nil
 	}
-	c, fin := context.WithTimeout(ctx, a.t.Peticion)
-	proxima, err := a.c.Cadena.ProximaEpoca(c)
-	if fin(); err != nil {
-		return nil, err
-	}
 	if proxima <= e {
-		return nil, errSinCerrar
+		c, fin := context.WithTimeout(ctx, a.t.Peticion)
+		var err error
+		proxima, err = a.c.Cadena.ProximaEpoca(c)
+		if fin(); err != nil {
+			return nil, err
+		}
+		if proxima <= e {
+			return nil, errSinCerrar
+		}
 	}
 	r, err := a.cuentasPagadas(ctx, e)
 	if err != nil && !errors.Is(err, errSinPagar) {
@@ -708,10 +777,10 @@ func (a *Asiento) pagadasYa(ctx context.Context, e uint32) (*libro.Resumen, erro
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if v.pagadas == nil || len(v.pagadas) > 100 {
+	if v.pagadas == nil || len(v.pagadas) >= maxPagadas {
 		v.pagadas = map[uint32]*libro.Resumen{}
 	}
-	v.pagadas[e] = x
+	v.pagadas[e], v.proxima = x, max(v.proxima, proxima)
 	return x, nil
 }
 

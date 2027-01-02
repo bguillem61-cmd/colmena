@@ -558,7 +558,7 @@ class Aspirante(unittest.TestCase):
         e.c.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
         ella = {"id": "a1" * 32, "carrera": "a2" * 32, "ultimo": "a3" * 32, "nota": "a4" * 32, "mejora": 6500, "supera": 7200, "unidades": {s.B: 500, s.D: 2500, s.E: 800, s.F: 200}}
         otra = s.otra(300, {s.B: 500, s.D: 1000})
-        x = {"carrera": "b1" * 32, "ultimo": "b2" * 32, "nota": "b3" * 32, "mejora": 4000, "unidades": {s.A: 3000, s.B: 2000, s.C: 1000}, "aspirantes": [ella, otra], "historia_e": (1, 2, {s.A: 5000, s.B: 1500, s.D: 1000})}
+        x = {"carrera": "b1" * 32, "ultimo": "b2" * 32, "nota": "b3" * 32, "puesto": 5, "mejora": 4000, "unidades": {s.A: 3000, s.B: 2000, s.C: 1000}, "aspirantes": [ella, otra], "historia_e": (1, 2, {s.A: 5000, s.B: 1500, s.D: 1000})}
         for k, v in dict(cambia).items():
             if k == "otra":
                 x["aspirantes"][1] = v
@@ -573,7 +573,7 @@ class Aspirante(unittest.TestCase):
         e = s.cuentas()
         s.assertEqual((e.i["u_e"], e.i["u_a"], e.i["u"]), (231_000, 51_187, 282_187))
         s.assertEqual(e.texto[1:], [
-            f"n {'b1' * 32} {'b2' * 32} {'b3' * 32} 4000 6000 231000", f"e {s.A} 3000", f"e {s.B} 2000", f"e {s.C} 1000",
+            f"n {'b1' * 32} {'b2' * 32} {'b3' * 32} 4000 6000 231000 5", f"e {s.A} 3000", f"e {s.B} 2000", f"e {s.C} 1000",
             f"a {'a1' * 32} {'a2' * 32} {'a3' * 32} {'a4' * 32} 6500 4000 1 2 1500 51187", f"x {s.B} 500", f"x {s.D} 1000",
             f"p {s.A} 0 {17 * 115_500} 0", f"p {s.B} 0 {17 * 77_000 + 290_060} 0", f"p {s.C} 0 {17 * 38_500} 0", f"p {s.D} 0 580119 0"])
 
@@ -671,7 +671,7 @@ class CualCobra(unittest.TestCase):
             s.assertEqual((carrera, ultimo, nota), ("carrera", "ultimo", "nota") if ia == a else ("a2" * 32, None, s.aprobado[f"rv1/nota/{ia}/8"][0]))
             return {"unidades": {dirn(7): 5}}
         cad = type("Cad", (), {"aprobado": lambda _, n: s.aprobado.get(n)})()
-        texto = "rv1/resumen e=8\nn - - - 0 0 0\n" + (f"a {a} carrera ultimo nota 1 2 3 1 4 5\n" if a else "")
+        texto = "rv1/resumen e=8\nn - - - 0 0 0 -\n" + (f"a {a} carrera ultimo nota 1 2 3 1 4 5\n" if a else "")
         with contextlib.redirect_stdout(io.StringIO()) as sal:
             l = c2.las_aspirantes(s.red, cad, "http://puesto", fichero, lambda: {s.ELLA, s.OTRA, s.DE_LA_RED}, texto, 8, lambda e: s.DE_LA_RED, cuenta)
         return {y["id"]: y["supera"] for y in l}, sal.getvalue()
@@ -707,16 +707,17 @@ class CualCobra(unittest.TestCase):
         s.assertIn(f"la aspirante {s.ELLA[:12]}… tenía una nota aprobada", t)
 
     def test_quien_ya_ensenaba(s):
-        """La media de las ocho últimas con nota en las que alguien cobró por enseñar. El ejemplo es el mismo, contado a mano, que en interno/libro/historia_ensenar_test.go."""
+        """De cada puesto, la última con nota en la que alguien cobró por enseñar, de un año como mucho, y de todas la media, sin que ninguna pase de vez y media la del medio. La que no es de ningún puesto, la 11, no cuenta. El ejemplo es el mismo,
+        contado a mano, que en interno/libro/historia_ensenar_test.go."""
         A, B, C, D = dirn(0xA), dirn(0xB), dirn(0xC), dirn(0xD)
 
-        def cuentas(k, por_la_red, u, por_ella=None, nota="d" * 64):
+        def cuentas(k, puesto, por_la_red, u, por_ella=None, nota="d" * 64):
             l = lambda letra, x: "".join(f"{letra} {c} {n}\n" for c, n in sorted(x.items()))
             a = f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} 1 {sum(por_ella.values())} 0 1 {sum(por_ella.values())} 5\n" + l("x", por_ella) if por_ella else ""
-            return f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} {nota} 0 {sum(por_la_red.values())} {u}\n" + l("e", por_la_red) + a + f"p {A} 0 85 0\n"
-        pag = {k: cuentas(k, *x) for k, x in {0: ({A: 80, B: 7}, 1), 2: ({A: 9000}, 0), 4: ({A: 40}, 1, {B: 100}), 5: ({B: 9000}, 0, {A: 30, B: 50}), 6: ({A: 60, C: 8}, 1, {A: 50}), 7: ({A: 80}, 1, {A: 81}),
-                                              8: ({C: 800}, 1), 9: ({C: 800}, 1), 10: ({C: 800}, 1), 11: ({C: 800}, 1),
-                                              12: ({D: 1 << 50}, 1, None, "-"), 13: ({A: 1 << 50}, 1, {B: 30}, "-")}.items()}  # la 1 no se pagó; la 12 y la 13, sin nota
+            return f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} {nota} 0 {sum(por_la_red.values())} {u} {puesto}\n" + l("e", por_la_red) + a + f"p {A} 0 85 0\n"
+        pag = {k: cuentas(k, *x) for k, x in {0: (1, {A: 80, B: 7}, 1), 2: (2, {A: 9000}, 0), 4: (2, {A: 40}, 1, {B: 100}), 5: (3, {B: 9000}, 0, {A: 30, B: 50}), 6: (1, {A: 60, C: 8}, 1, {A: 50}), 7: (4, {A: 80}, 1, {A: 81}),
+                                              8: (5, {C: 800}, 1), 9: (5, {B: 900}, 1), 10: (6, {A: 10}, 1), 11: ("-", {B: 90}, 1, {D: 90}), 12: (4, {D: 1 << 50}, 1, None, "-"), 13: (7, {A: 1 << 50}, 1, {B: 30}, "-"),
+                                              14: (7, {A: 100}, 1), 15: (8, {A: 100}, 1), 16: (9, {A: 100}, 1), 17: (1, {B: 60}, 1), **{18 + i: (2 + i, {B: 50}, 1) for i in range(5)}}.items()}  # la 1 no se pagó; la 12 y la 13, sin nota
         pag[3] = f"rv1/resumen e=3 red={LIQ} u=5 uso=0 meta=9 ref=-\np {A} 0 85 0\n"  # en esa red no había parte de enseñar
         raices = {k: c2.raiz_de(t) for k, t in pag.items()}
 
@@ -727,23 +728,40 @@ class CualCobra(unittest.TestCase):
         cad = type("Cad", (), {"raiz": lambda _, e: raices.get(e)})()
         with unittest.mock.patch.object(c2, "bajar", bajar), contextlib.redirect_stdout(io.StringIO()):
             de = lambda e: c2.historia_de_ensenar(cad, "http://puesto", e)
-            for e, sale in ((6, (None, 0, {})), (7, (0, 1, {A: 80, B: 7})), (10, (0, 1, {A: 80, B: 7})), (11, (4, 2, {A: 60, B: 53})), (12, (5, 3, {A: 50, B: 52})), (13, (6, 4, {A: 52, B: 39, C: 2})),
-                            (14, (7, 5, {A: 58, B: 31, C: 1})), (15, (8, 6, {A: 48, B: 26, C: 134})), (17, (10, 8, {A: 36, B: 19, C: 301})), (18, (11, 8, {A: 26, B: 18, C: 401})), (19, (11, 8, {A: 26, B: 18, C: 401})), (20, (11, 8, {A: 26, B: 18, C: 401})), (30, (11, 8, {A: 26, B: 18, C: 401}))):
+            for e, sale in ((6, (None, 0, {})), (7, (0, 1, {A: 80, B: 7})), (10, (0, 1, {A: 80, B: 7})), (11, (4, 2, {A: 58, B: 53})), (12, (5, 3, {A: 49, B: 52})), (13, (6, 3, {A: 41, B: 50, C: 2})), (14, (7, 4, {A: 51, B: 37, C: 2})),
+                            (15, (8, 5, {A: 41, B: 30, C: 25})), (16, (9, 5, {A: 41, B: 54, C: 1})), (17, (10, 6, {A: 35, B: 45, C: 1})), (18, (10, 6, {A: 35, B: 45, C: 1})), (20, (10, 6, {A: 35, B: 45, C: 1})), (21, (14, 7, {A: 45, B: 38, C: 1})),
+                            (22, (15, 8, {A: 51, B: 33, C: 1})), (23, (16, 9, {A: 57, B: 33})), (24, (17, 9, {A: 51, B: 40})), (25, (18, 9, {A: 46, B: 31})), (29, (22, 9, {A: 25, B: 34})), (40, (22, 9, {A: 25, B: 34})),
+                            (73, (22, 9, {A: 25, B: 34})), (74, (22, 8, {A: 18, B: 38})), (81, (22, 1, {B: 50})), (82, (None, 0, {}))):
                 s.assertEqual(de(e), sale, e)
-            del pag[0]  # se pagó y nadie tiene sus cuentas: mientras haga falta, no se sabe
+            del pag[0]  # se pagó y nadie tiene sus cuentas: mientras falte algún puesto por encontrar, no se sabe
             with s.assertRaises(SystemExit) as x:
-                de(17)
+                de(22)
             s.assertIn("no puedo comprobar", str(x.exception))
-            s.assertEqual(de(18)[2][A], 26)
+            s.assertEqual(de(23)[2][A], 57)
+
+    def test_de_unas_cuentas_recortadas_no_se_cuenta_el_trozo(s):
+        """De las viejas queda solo el final, cortado en un múltiplo de 64 letras: la primera línea es un trozo de una de trabajo. Si el corte cae en la última letra de una dirección, el trozo es «e 0x<cuenta> <turno> <puntos>», y a esa cuenta se le
+        apuntaba el turno como si fuera lo que enseñó; con «c», los puntos como gastados; y con «a» o «d», la suma se caía."""
+        A, B = dirn(0xA), dirn(0xB)
+        detras = f"r {'7' * 64} {dirn(8)} {B} 25000030 8\nn {'b' * 64} {'c' * 64} {'d' * 64} 0 80 1 3\ne {A} 80\np {A} 0 85 0\n"
+        for trozo in ("", *(f"{x} {B} 25000030 8\n" for x in "aecd"), *(f"{x} {dirn(7)} {B} 25000030 8\n" for x in "aecd"), "8\n", f"r {'6' * 64} {dirn(7)} {B} 25000030 8\n"):
+            t = f"rv1/cola e=0 red={LIQ} antes=640 estado={'0' * 64}\n{trozo}{detras}"
+            cad = type("Cad", (), {"raiz": lambda _, k: c2.raiz_de(t) if k == 0 else None})()
+            with unittest.mock.patch.object(c2, "bajar", lambda u: t.encode()), contextlib.redirect_stdout(io.StringIO()):
+                s.assertEqual(c2.historia_de_ensenar(cad, "http://puesto", 7), (0, 1, {A: 80}), trozo)
+                s.assertEqual(c2.gastado_antes(cad, "http://puesto", 1), {}, trozo)
+            s.assertEqual(c2.lineas(t)[1:], ((trozo if trozo[:2] == "r " else "") + detras).splitlines(), trozo)  # si el corte cae donde empieza una línea, está entera
 
     @contextlib.contextmanager
     def pagadas(s, semanas, perdidas=()):
         """Una cadena con esas semanas pagadas, {semana: (milésimas de la IA de la red, las de una aspirante)}, y un puesto que enseña sus cuentas menos las `perdidas`."""
-        pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} {'d' * 64} {n} 7 5\ne {dirn(7)} 7\n" + (f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} {a} 9 0 1 8 5\n" if a else "") + f"p {dirn(7)} 0 85 0\n"
+        pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} {'d' * 64} {n} 7 5 1\ne {dirn(7)} 7\n" + (f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} {a} 9 0 1 8 5\n" if a else "") + f"p {dirn(7)} 0 85 0\n"
                for k, (n, a) in semanas.items()}
         raices = {k: c2.raiz_de(t) for k, t in pag.items()} | {k: "0x" + "9" * 64 for k in perdidas}
 
         def bajar(u):
+            if u.endswith("/v1/carreras"):  # las que guarda ese puesto: aquí no hacen falta
+                return b'{"carreras": []}'
             if (k := int(u.split("/")[-2])) not in pag:
                 raise c2.urllib.error.HTTPError(u, 404, "", {}, None)
             return pag[k].encode()
@@ -772,8 +790,17 @@ class CualCobra(unittest.TestCase):
         s.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
         ella = {"id": s.OTRA, "supera": 7200, "mejora": 7200, "unidades": {}}
         with s.pagadas({1: (0, 0), 7: (0, 6500)}) as cad, unittest.mock.patch.object(c2, "las_aspirantes", lambda *_: [ella]):
-            x = c2.lo_ensenado(s.red, cad, None, "http://puesto", None, "n - - - 0 0 0\n", 8, None, lambda w: "", None, None)
+            x = c2.lo_ensenado(s.red, cad, None, "http://puesto", None, "n - - - 0 0 0 -\n", 8, None, lambda w: "", None, None)
         s.assertEqual({k: x[k] for k in ("carrera", "aspirantes", "historia_e", "ya_pagado")}, {"carrera": None, "aspirantes": [ella], "historia_e": (1, 1, {dirn(7): 7}), "ya_pagado": 6500})
+
+    def test_que_no_diga_sus_carreras_no_hace_malas_las_cuentas(s):
+        """Si la que se pagó sin nota era la que tocaba se mira aparte: un puesto que no enseña la lista no impide comprobar lo demás. Se dice."""
+        s.red["perfil"]["ensenar"] = {"parte": 700, "meta": 10_000}
+        cad = type("Cad", (), {"raiz": lambda *_: None, "aprobado": lambda *_: None})()
+        for bajar, dice in ((lambda u: b'{"carreras": []}', False), (unittest.mock.Mock(side_effect=c2.urllib.error.URLError("apagado")), True)):
+            with unittest.mock.patch.object(c2, "bajar", bajar), unittest.mock.patch.object(c2, "las_aspirantes", lambda *_: []), contextlib.redirect_stdout(io.StringIO()) as f:
+                s.assertIsNone(c2.lo_ensenado(s.red, cad, None, "http://puesto", None, "n - - - 0 0 0 -\n", 8, None, lambda w: "", None, None))
+            s.assertEqual("no puedo decir si la que se pagó era la que tocaba" in f.getvalue(), dice)
 
     def test_en_una_vigencia(s):
         """El nombre va en el primer trabajo, detrás de todo lo demás. Sin él, la IA es la de red.json, que también puede tener nombre."""

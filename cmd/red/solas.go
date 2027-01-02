@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,7 +36,7 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 	}
 	reg := s.reg.With("pieza", "carreras")
 	local, semana := red.Perfil.Nombre == "local", ensenar.Semana{Genesis: red.Contratos.Genesis, Dura: red.Perfil.Epoca()}
-	c := ensenar.ConfigSolas{Azar: s.azar, Semana: semana, Turno: min(max(time.Duration(red.Perfil.Dia)*time.Second/288, time.Minute), 5*time.Minute),
+	c := ensenar.ConfigSolas{Semana: semana, Turno: min(max(time.Duration(red.Perfil.Dia)*time.Second/288, time.Minute), 5*time.Minute),
 		Puestos: s.gestor.firmantes, Serie: func(ctx context.Context) (*ensenar.DeSerie, error) {
 			d, err := serieDe(ctx, red, s.vig, s.traer, s.sil.Puertas)
 			if err == nil {
@@ -66,6 +68,13 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 		_, ok := r.Sillas().Silla(common.HexToAddress(cuenta))
 		return ok
 	}
+	b.Orden = &ensenar.Orden{Semana: semana, Azar: s.azar, Puesto: func(cuenta string, ms int64) (int, bool) { // con lo mismo con lo que sus puestos miran cuál se paga
+		if r := s.gestor.libroDeReglas(); r != nil {
+			return r.Sillas().De(common.HexToAddress(cuenta), ms/1000)
+		}
+		return 0, false
+	}}
+	c.Avanzan = s.avanzan(semana, b.Paga)
 	b.Conocidos = func() map[common.Address]int64 { // la misma con la que sus puestos deciden cuál se examina
 		r, p := s.gestor.libroDeReglas(), s.gestor.uno()
 		if r == nil || p == nil {
@@ -109,6 +118,26 @@ func (s *servidor) llevarCarreras(ctx context.Context) {
 		if err := ensenar.LlevarSolas(ctx, c); err != nil && ctx.Err() == nil {
 			reg.Error("no llevo ninguna carrera", "error", err)
 		}
+	}
+}
+
+// avanzan son las carreras de esta semana que se pagarían y han cerrado un paso hace poco, según los registros que los puestos se copian unos a otros. Falso mientras este servidor no haya podido preguntar a todos desde que se encendió.
+func (s *servidor) avanzan(semana ensenar.Semana, paga func(ensenar.Mesa) string) func(context.Context) ([]ensenar.Mesa, bool) {
+	return func(context.Context) (l []ensenar.Mesa, sabe bool) {
+		g := s.gestor.registros()
+		if g == nil || g.Mirado() == 0 {
+			return nil, g == nil
+		}
+		desde := time.Now().Add(-max(semana.Rato(), 3*s.cadaRegistros())).UnixMilli() // lo que cierra una mesa llega aquí en dos vueltas: de ella a un puesto, y de ese puesto a este
+		for _, u := range g.Todas() {
+			if l := u.Registros.Cadena; !u.Registros.Tiene(desde, math.MaxInt64) || l[len(l)-1].Fin {
+				continue
+			}
+			if m, err := ensenar.DeRegistros(filepath.Join(s.carpetaCarreras(), u.Conf.ID)); err == nil && paga(m) == "" {
+				l = append(l, m)
+			}
+		}
+		return l, true
 	}
 }
 

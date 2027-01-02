@@ -123,7 +123,7 @@ func TestAlCambiarDeIASeCobraLoDeAntes(t *testing.T) {
 		}
 	}
 	// La siguiente carrera de la IA nueva no puede partir de una de la de antes.
-	if carrera, _, _, ok := x.as[0].ParaSeguir(t.Context()); ok && carrera != suya {
+	if carrera, _, _, ok := x.as[0].ParaSeguir(t.Context(), 4); ok && carrera != suya {
 		t.Errorf("la siguiente carrera seguiría a una de otra IA: %.12s", carrera)
 	}
 }

@@ -75,6 +75,7 @@ type Config struct {
 	Ensenan   func() (cuentas []common.Address, paso int, ms int64)
 	Cuadernos string        // carpeta donde se dejan los cuadernos de soluciones (interno/cuadernos); vacía: esta puerta no los guarda
 	Semana    func() uint32 // la de hoy, para no guardar cuadernos de las que no han llegado
+	Azar      azar.Fuente   // el público, para dar el del orden de los puestos a quien no llega a drand; nil: esta puerta no lo da
 	// Ias son las IA de la red: la que contesta y las que aspiran, con quién les enseña y su última nota (cmd/red/ias.go). nil = no se cuenta nada.
 	Ias func() any
 	// Semanas dice cuántas ha cobrado una cuenta por trabajar. Guarda los últimos sitios de la lista de equipos que contestan para quien
@@ -319,6 +320,7 @@ func (p *Puerta) Rutas() http.Handler {
 	m.HandleFunc("GET /v1/contestadores", p.getContestadores)
 	m.HandleFunc("POST /v1/contestadores", p.postContestadores)
 	m.HandleFunc("GET /v1/mesas", p.getMesas)
+	m.HandleFunc("GET /v1/azar/{ronda}", enlace.NuevasGrandes().Pasa(p.getAzar, llena)) // de dos en dos: si drand no contesta, cada una espera
 	m.HandleFunc("POST /v1/mesas", p.postMesas)
 	m.HandleFunc("GET /v1/aspirantes", p.getAspirantes)
 	m.HandleFunc("GET /v1/ias", p.getIas)

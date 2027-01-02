@@ -141,11 +141,17 @@ def test_sin_sitio_no_se_firma_y_se_dice(sitio, monkeypatch):  # noqa: F811
 
 
 def parada(sitio):  # noqa: F811
-    """La que manda, apagada justo después de apuntar un paso y antes de guardar cómo quedó todo, y otra que lo tiene."""
+    """La que manda, apagada justo después de apuntar un paso y antes de guardar cómo quedó todo, y otra que lo tiene. Después de ese paso ya había recibido algo para el siguiente, y había dado recibo."""
     a = sitio.crear(pasos_max=60, repasar=0.5, segundos=0.4, copia_cada=3, relevo={"calla": 60.0, "espera_larga": 300.0})
     b = sitio.mesa("b", None, [a])
     es = sitio.equipos(a, 2)
-    hasta(lambda: a.mesa.paso >= 5 and len(a.mesa.cad.es[-1].c["aportes"]) > 1 and a.mesa.cad.es[-1].id in b.mesa.cad.sitios, "unos pasos, y que la otra tenga el último", 40)
+
+    def ya():
+        with a.mesa.ojo:  # se mira y se apaga de una vez: si entre lo uno y lo otro cierra un paso más, ese no lo tiene nadie, y no es lo que se prueba
+            if si := a.mesa.paso >= 5 and len(a.mesa.cad.es[-1].c["aportes"]) > 1 and a.mesa.cad.es[-1].id in b.mesa.cad.sitios and a.mesa.aportes:
+                a.mesa.apagar()
+            return si
+    hasta(ya, "unos pasos, que la otra tenga el último y que llegue algo para el siguiente", 60)
     a.apagar()
     n = len(a.mesa.cad.es)
     for f in [a.mesa.dir / "estado.json", a.mesa.dir / "mesas.json", *a.mesa.vueltas.glob(f"{a.mesa.paso:06d}-*/todo.json")]:
@@ -164,8 +170,9 @@ def test_con_el_reloj_atrasado_no_olvida_lo_que_firmo(sitio, monkeypatch):  # no
 
 def test_si_se_pierde_un_fichero_no_firma_otra_cosa(sitio, monkeypatch):  # noqa: F811
     """Tras un apagón falta un aporte del último paso, y no lo puede rehacer. No firma otro en su lugar: espera a que se lo dé otra mesa, y entonces sigue. Los demás aportes de ese paso los tenía esperando:
-    al llegar el paso ya no pueden ir en otro."""
+    al llegar el paso ya no pueden ir en otro. Y lo que había recibido después va en el siguiente: si no, con el recibo que dio, sus equipos prueban que lo esconde."""
     a, b, _, n = parada(sitio)
+    recibido = {x["suyo"]["id"] for x in a.mesa.aportes}
     repes, seguir = [], rl.MesaRelevo._seguir
 
     def sigue(m, e, escribir=True):
@@ -183,7 +190,7 @@ def test_si_se_pierde_un_fichero_no_firma_otra_cosa(sitio, monkeypatch):  # noqa
     assert a.mesa.aportes, "los demás siguen esperando"
     a = otra_vez(sitio, a, [b.url])
     hasta(lambda: len(a.mesa.cad.es) > n + 1, "que lo recupere y siga", 40)
-    assert not repes
+    assert not repes and recibido <= {*a.mesa.cad.ids}
     assert a.mesa.cad.es[n - 1].id == ultimo.id and a.mesa.cad.mandato == 0 and not b.mesa.probadas and not b.mesa.malos
 
 

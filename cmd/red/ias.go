@@ -167,7 +167,7 @@ func faltanExaminadores(red perfil.Red, g *examenes.Guarda, l []unaIA, ahora int
 		if i < 0 || s.Faltan(p, ahora) == 0 || l[i].Nota != nil && l[i].Nota.Semana >= s.Encargo.Semana {
 			continue
 		}
-		l[i].Examen = &examenDeIA{s.Encargo.Semana, len(s.Mejores()), ahora >= p.Tope}
+		l[i].Examen = &examenDeIA{s.Encargo.Semana, s.Hay(), ahora >= p.Tope}
 	}
 }
 

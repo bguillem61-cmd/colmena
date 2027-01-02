@@ -236,7 +236,7 @@ func unaRamaCobraTodo(t *testing.T, mas ...string) {
 	// De paso: la carrera siguiente partiría de lo que esa rama dice que se aprendió, y son números suyos. Los registros no llevan los del añadido: nadie los ha rehecho.
 	x.reloj.mas(2 * time.Second)
 	x.g[0].Paso(t.Context())
-	if c, h, n, ok := x.as[0].ParaSeguir(t.Context()); ok {
+	if c, h, n, ok := x.as[0].ParaSeguir(t.Context(), 1); ok {
 		u, _ := x.g[0].La(c)
 		t.Logf("la siguiente carrera seguiría a la %.12s desde su paso %d, con la huella %.12s, que firma %s", c, n, h, u.Registros.Cadena[len(u.Registros.Cadena)-1].Quien)
 	}
