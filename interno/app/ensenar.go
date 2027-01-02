@@ -38,7 +38,8 @@ type Ensenanza struct {
 
 // Ensenable es una IA a la que se puede enseñar.
 type Ensenable struct {
-	ID     string          `json:"id"` // vacío: la de la red, sea la que sea en cada momento
+	Ajena  bool            `json:"ajena"` // no viene con el programa: la presentó alguien, y su nombre lo ha escrito él
+	ID     string          `json:"id"`    // vacío: la de la red, sea la que sea en cada momento
 	Nombre string          `json:"nombre"`
 	Bytes  int64           `json:"bytes"` // lo que ocupa
 	Pide   aspirantes.Pide `json:"pide"`

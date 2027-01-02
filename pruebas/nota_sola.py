@@ -214,15 +214,7 @@ def probar(x: Prueba, dia: int) -> int:
     x.dice(f"SIGKILL a todo lo nuestro, y borrado: el servidor con tres puestos y su mesa. Va por la semana {e}")
     n = s.x.hasta("los que quedan ponen otra nota, comparada ya con lo nuevo", lambda: next((n for q in range(e, s.semana() + 1) if (n := s.nota(q)) and n["mejora"] > 0 and n.get("antes") == v["aprendido"]), None), 60 + 45 * dia, s.vivos)
     e2 = comprobar(n)
-    dos = x.hasta("y la IA de todos vuelve a cambiar", lambda: (y := s.pregunta()) != uno and y, 60 + 25 * dia, s.vivos)
-    nuevo = json.loads(s.fichero(dos))["parche"]["aprendido"]
-    de = next((q for q in range(e1 + 1, s.semana() + 1) if (y := s.nota(q)) and y["despues"] == nuevo and y.get("antes") == v["aprendido"] and y["mejora"] > 0), None)
-    x.nota("con lo aprendido después, que mejora a lo que ya usaba la red según la nota de su semana", de is not None and nuevo != v["aprendido"], f"semana {de}")
-    # Cuánto se crea: la parte entera que dice la nota, y no la cuarta parte.
-    x.hasta(f"se cierran las cuentas de la semana {e1}", lambda: s.k.leer("moneda", "proximaEpoca()") > e1, 60 + 35 * dia, s.vivos)
-    t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e1}/resumen").decode()
-    l = next(y for y in t.splitlines() if y.startswith("n ")).split()
-    x.nota("y esa semana se creó según su nota", l[3] != "-" and int(l[4]) > 0, " ".join(l[3:]))
+    # Ahora, y no al final: para rehacer una semana hacen falta también los registros de las de antes a las que sigue, y los puestos los van borrando. En un ordenador lento, al final ya no estaban.
     # Dos notas que se comparan con lo mismo: la segunda vuelve a medir lo de la primera, y solo paga lo que añade. Los dos programas de cuentas rehacen lo que se pagó.
     def pareja():
         """La última semana ya cerrada que cumple eso y de la que quedan los trabajos: los puestos los borran 63 DIA después de que acabe, y rehacerla tarda. En un ordenador lento, de la primera ya no hay nada."""
@@ -240,6 +232,16 @@ def probar(x: Prueba, dia: int) -> int:
     for que, o in (("el otro programa de cuentas", [sys.executable, "-B", RAIZ / "pruebas/contable2.py", "--red", s.fred, "--puesto", f"{s.serv['b']['url']}/a2", "--epoca", e3]), ("«red comprobar»", [x.red, "comprobar", "--red", s.fred, "--epoca", e3])):
         y = subprocess.run([str(z) for z in o], capture_output=True, text=True)
         x.nota(f"{que} rehace esa semana y le sale lo que se pagó", y.returncode == 0, ((y.stdout + y.stderr).strip().splitlines() or [""])[-1][:200])
+    # Si esa semana se enseñó menos de la cuarta parte que en las de antes, la red no cambia la IA y espera a otra (interno/examenes, Poca). En un ordenador que se pone lento a mitad pasa: por eso tanto rato.
+    dos = x.hasta("y la IA de todos vuelve a cambiar", lambda: (y := s.pregunta()) != uno and y, 60 + 90 * dia, s.vivos)
+    nuevo = json.loads(s.fichero(dos))["parche"]["aprendido"]
+    de = next((q for q in range(e1 + 1, s.semana() + 1) if (y := s.nota(q)) and y["despues"] == nuevo and y.get("antes") == v["aprendido"] and y["mejora"] > 0), None)
+    x.nota("con lo aprendido después, que mejora a lo que ya usaba la red según la nota de su semana", de is not None and nuevo != v["aprendido"], f"semana {de}")
+    # Cuánto se crea: la parte entera que dice la nota, y no la cuarta parte.
+    x.hasta(f"se cierran las cuentas de la semana {e1}", lambda: s.k.leer("moneda", "proximaEpoca()") > e1, 60 + 35 * dia, s.vivos)
+    t = r.get(f"{s.serv['b']['url']}/a2/v1/epocas/{e1}/resumen").decode()
+    l = next(y for y in t.splitlines() if y.startswith("n ")).split()
+    x.nota("y esa semana se creó según su nota", l[3] != "-" and int(l[4]) > 0, " ".join(l[3:]))
     suyas = [str(f.relative_to(x.d)) for f in x.d.rglob("decisiones.json")]  # ahí apunta el dueño de un servidor lo que permite a mano
     x.nota("ningún dueño de un servidor ha permitido nada a mano", not suyas, ", ".join(suyas) or "ningún permiso apuntado")
     return cs.acaba_bien(x)

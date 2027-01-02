@@ -34,10 +34,12 @@ const (
 var delProceso = map[string]string{"buscando": Buscando, "bajando": AlDia, "preparando": Preparando, "escribiendo": Escribiendo, "aprendiendo": Aprendiendo,
 	"repasando": Repasando, "entregando": Entregando, "esperando": Esperando, "examinando": Examinando}
 
-// Trabaja dice si está dentro de una carrera, dando vueltas: escribir, aprender, entregar y esperar a que se cierre un paso.
+// Trabaja dice si está dentro de una carrera, dando vueltas: escribir, aprender, entregar y esperar a que se cierre un paso. Si espera por otra cosa, está parado, y conviene que se vea.
 func (e Estado) Trabaja() bool {
 	switch e.Fase {
-	case AlDia, Escribiendo, Aprendiendo, Repasando, Entregando, Esperando:
+	case Esperando:
+		return e.Carrera != nil && e.Detalle != turno && e.Detalle != sinTrabajo && e.Detalle != faltanEquipos
+	case AlDia, Escribiendo, Aprendiendo, Repasando, Entregando:
 		return e.Carrera != nil
 	}
 	return false

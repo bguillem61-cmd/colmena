@@ -5,7 +5,7 @@ import { h, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { fechaHora, t } from "../idioma.ts";
 import { type CopiaLocal, probarCopiaLocal } from "../local.ts";
-import { ficha, orden } from "../piezas.ts";
+import { ficha, frases, orden } from "../piezas.ts";
 import { ir } from "../ruta.ts";
 import { frase } from "./ordenador.ts";
 
@@ -26,6 +26,7 @@ export function paginaCopia(raiz: HTMLElement): () => void {
   function paso(...c: Parameters<typeof vaciar>[1][]) {
     di();
     vaciar(cuerpo, c);
+    casillas.celdas.hidden = !cuerpo.contains(casillas.casillas); // solo mientras se escribe
   }
 
   async function mirar(completa = false): Promise<CopiaLocal | null> {
@@ -48,7 +49,7 @@ export function paginaCopia(raiz: HTMLElement): () => void {
     fichero = "";
     olvidar();
     const campo = h("input", { type: "file", id: "fichero-copia", accept: ".json,application/json", clase: "solo-lector", onchange: () => void leer(campo.files?.[0]) });
-    paso(h("p", null, k.entrada),
+    paso(h("p", null, frases(k.entrada)),
       mal, h("div", { clase: "botones" }, h("label", { clase: "boton principal", for: "fichero-copia" }, campo, k.elegir), boton(t.cancelar, () => ir("ordenador"))));
   }
 
@@ -97,8 +98,8 @@ export function paginaCopia(raiz: HTMLElement): () => void {
     titulo.focus();
   }
 
-  raiz.append(h("section", { clase: "panel esq recuperar" },
-    h("header", null, dibujo3d("candado"), h("h1", { tabindex: "-1" }, t.paginas.copia)), cuerpo));
+  raiz.append(h("section", { clase: "panel recuperar" },
+    h("header", { clase: "cosmos esq" }, h("div", null, h("h1", { tabindex: "-1" }, t.paginas.copia), casillas.celdas), dibujo3d("candado")), cuerpo));
   elegir();
   addEventListener("pagehide", elegir); // el navegador puede guardar la página entera al ir a otra: las palabras no van dentro
   return () => {

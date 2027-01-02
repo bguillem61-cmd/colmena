@@ -96,7 +96,11 @@ func seguidas(num, cuantas int) (l []semana) {
 		if len(deLaRed) > 0 {
 			nota := de0("nota")
 			en = &libro.Ensenanza{Carrera: de0("carrera"), Ultimo: de0("último"), Nota: nota, Mejora: una(0, 0, 1000, z.Int64N(12_000)), Unidades: deLaRed}
-			x.Ensenanza.Carrera, x.Ensenanza.Ultimo, x.Ensenanza.Nota, x.Ensenanza.Mejora = &en.Carrera, &en.Ultimo, &nota, en.Mejora
+			x.Ensenanza.Carrera, x.Ensenanza.Ultimo, x.Ensenanza.Nota = &en.Carrera, &en.Ultimo, &nota
+			if z.IntN(3) == 0 { // no la tuvo: se paga la cuarta parte, y esa semana no cuenta para saber quién enseñaba
+				en.Nota, en.Mejora, x.Ensenanza.Nota = "", 0, nil
+			}
+			x.Ensenanza.Mejora = en.Mejora
 			for d, n := range deLaRed {
 				x.Ensenanza.Unidades[sobre.Dir(d)] = n
 			}

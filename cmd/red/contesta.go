@@ -117,6 +117,7 @@ func correrContesta(ctx context.Context, args []string) error {
 		r.Responsable = red.Contestadores[i].Responsable
 	}
 	fmt.Printf("%s\n\nContesta: %s, en nombre de %s\nCobra en: %s\n%s\n", avisoContesta, yo.Nodo, r.Responsable, c.Cuenta, red.Perfil.Aviso)
+	avisaListo("Contesta en nombre de " + r.Responsable + ".")
 	for espera := 5 * time.Second; g.Mirar(ctx) != nil; espera = min(2*espera, 5*time.Minute) { // al encender el ordenador puede no haber red
 		reg.Warn("todavía no llego a ninguna puerta de la red; lo vuelvo a intentar", "en", espera.String())
 		if !dormir(ctx, espera) {
@@ -124,7 +125,7 @@ func correrContesta(ctx context.Context, args []string) error {
 		}
 	}
 	if strings.EqualFold(c.Cuenta, yo.Nodo) {
-		fmt.Println("Esa cuenta solo está en este ordenador. Para cobrar en una cartera que puedas recuperar con 12 palabras: red cartera crear, y vuelve a empezar.")
+		fmt.Println(conMiOrden("Esa cuenta solo está en este ordenador. Para cobrar en una cartera que puedas recuperar con 12 palabras: red cartera crear, y vuelve a empezar."))
 	}
 	amplia := conMasPuertas(ctx, red, g) // los ficheros de la IA los da cualquier puerta
 	ia := nuevaIADeTodos(amplia, dir, *modelo, func(string) [][]byte { return nil }, reg)

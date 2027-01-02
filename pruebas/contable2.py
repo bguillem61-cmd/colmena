@@ -873,18 +873,20 @@ def historia_inicial(b):
 
 
 def lo_de_ensenar(cad, base, k):
-    """De las cuentas con las que se pagó una época: lo que enseñó cada cuenta a la IA de la red, si se creó algo por eso; lo que puso cada una por la aspirante que cobró; las milésimas que mejoró la primera y las
+    """De las cuentas con las que se pagó una época: lo que enseñó cada cuenta a la IA de la red, si se creó algo por eso y la semana tuvo nota; lo que puso cada una por la aspirante que cobró; las milésimas que mejoró la primera y las
     que se pagaron por la segunda. Todo a cero si no se pagó."""
     t = resumen_pagado(cad, base, k)
     if not t and cad.raiz(k):
         sys.exit(f"no puedo comprobar lo que cobra la aspirante: ese puesto no tiene las cuentas de la época {k}")
     l = {x[0]: x for x in map(str.split, (t or "").splitlines()) if x[0] in "na"}
     n, a = l.get("n", [0] * 7), l.get("a", [0] * 11)
+    if int(n[6]) and n[3] == "-":  # sin nota se paga la cuarta parte, pero nadie ha mirado si se enseñó algo: esa semana no da historia a nadie, tampoco a quien enseñó a una aspirante
+        return {}, {}, int(n[4]), int(a[5])
     return columna(t or "", "e", 2) if int(n[6]) else {}, columna(t or "", "x", 2), int(n[4]), int(a[5])
 
 
 def historia_de_ensenar(cad, base, e):
-    """Cuánto enseñaba ya cada cuenta: la media, sin decimales, de las ocho últimas épocas pagadas, de número e - 7 o menor, en las que alguien cobró por enseñar, o de las que haya. Da la más nueva de ellas, cuántas son y
+    """Cuánto enseñaba ya cada cuenta: la media, sin decimales, de las ocho últimas épocas pagadas con nota, de número e - 7 o menor, en las que alguien cobró por enseñar, o de las que haya. Da la más nueva de ellas, cuántas son y
     {cuenta: fichas}. De cada época cuenta lo mayor, y no la suma, de lo que hizo por la IA de la red y de lo que puso por la aspirante que cobró: lo segundo lo escribe quien lleva la carrera, y sumándolo crecería sin fin."""
     son, total = [], {}
     for k in range(e - 7, -1, -1):

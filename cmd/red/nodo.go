@@ -50,7 +50,7 @@ func correrNodo(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	k, err := abrirCartera(dir)
+	k, err := carteraDeTerminal(dir)
 	if err != nil {
 		return err
 	}
@@ -73,6 +73,7 @@ func correrNodo(ctx context.Context, args []string) error {
 	c := nodo.Config{Red: red, Datos: dir, Clave: k.ClaveNodo(), Cuenta: sobre.Dir(k.Cuenta()), FirmaCuenta: firma, ClaveX: x, Registro: reg,
 		Vigencias: seguirModelos(ctx, red, dir, reg)}
 	go adelantar(ctx, c.Vigencias, red, dir, 0, nil, reg)
+	avisaListo("Empieza.")
 	return siempre(ctx, func() error { return unModelo(ctx, c, *modelo, *huecos, *cada) }, 10*time.Second, reg)
 }
 
@@ -164,7 +165,9 @@ func contarEstado(ctx context.Context, n *nodo.Nodo, cada time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			fmt.Println(lineaDeEstado(n.Estado()))
+			l := lineaDeEstado(n.Estado())
+			fmt.Println(l)
+			avisaListo(l)
 		}
 	}
 }

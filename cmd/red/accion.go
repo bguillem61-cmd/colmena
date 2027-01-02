@@ -54,7 +54,7 @@ Cada una tiene su ayuda: red silla accion enviar --help
 
 func sillaAccion(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "ayuda" {
-		fmt.Print(ayudaAccion)
+		fmt.Print(conMiOrden(ayudaAccion))
 		if len(args) == 0 {
 			return malUso("falta decir qué quieres hacer")
 		}
@@ -368,7 +368,7 @@ func accionRedactar(ctx context.Context, args []string) error {
 	fmt.Println(t)
 	err = acciones.RevisarCon(ctx, acciones.Config{Red: d.red, Cadena: d.c, Traer: d.traer(), Hay: d.hay(), Nota: d.repetirNota}, x)
 	if no, si := cadena.EsRechazo(err); si && no.Nombre == "SinConsentimiento" {
-		fmt.Print("Quien entra todavía no lo ha aceptado, y sin eso los puestos no la firman. Un servidor del proyecto lo hace solo cuando se\nle permite; una persona, con: red silla aceptar\n\n")
+		fmt.Print(conMiOrden("Quien entra todavía no lo ha aceptado, y sin eso los puestos no la firman. Un servidor del proyecto lo hace solo cuando se\nle permite; una persona, con: red silla aceptar\n\n"))
 	} else if err != nil {
 		fmt.Printf("OJO: ahora mismo los puestos no la firmarían: %v.\n\n", err)
 	}
@@ -377,7 +377,7 @@ func accionRedactar(ctx context.Context, args []string) error {
 }
 
 func comoSigue(ruta string) {
-	fmt.Printf(`Está en %s. No se ha enviado nada. Ahora:
+	decir(`Está en %s. No se ha enviado nada. Ahora:
   - Quien lleva los servidores del proyecto la permite en una orden: ensayo.py orden --permitir %s
   - Quien tenga su propio puesto la firma: red silla accion firmar %s
   - Con las firmas, cualquiera la anuncia: red silla accion enviar %s

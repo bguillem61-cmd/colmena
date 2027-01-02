@@ -8,7 +8,8 @@ import { type EstadoLocal, local, pedirLocal, verLocal } from "../local.ts";
 import { aHex, aTexto, deB64, deTexto, sha256Hex } from "./bytes.ts";
 import { CONFUNDIBLES } from "./confundibles.ts";
 import { base, type Directorio } from "./directorio.ts";
-import { json, jsonLargo } from "./pedir.ts";
+import { lista, numero, objeto, siONo, texto } from "./formas.ts";
+import { alFinal, apuntar, callada, deprisa, dormir, Fallo, json, jsonLargo, pronto, recordada } from "./pedir.ts";
 import { siguen } from "./puertas.ts";
 import { type Contestador, type Entrada, puertaBuena, type Red, servidorDe, variadas } from "./tipos.ts";
 
@@ -45,6 +46,8 @@ export type Elegido = Pick<Responsable, "id" | "nombre" | "contacto" | "pais">;
 export interface Lista {
   hay: Responsable[];
   elegido: Elegido | null;
+  /** Cuántas puertas lo han contado. Con 0 no se ha llegado a ninguna: falla la conexión, o están apagadas. null = no se sabe. */
+  puertas: number | null;
 }
 
 const VALE = 24 * 3600_000;
@@ -87,14 +90,16 @@ export interface Anuncio extends Contestador {
 }
 
 const alfabetos = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u];
+/** Con letras de dos alfabetos se imita un nombre: una «а» rusa se ve igual que la nuestra. */
+export const mezcla = (v: string): boolean => alfabetos.filter((a) => a.test(v)).length > 1;
 
 /** Ocupan sitio en el texto pero no en la pantalla, o son un hueco que no es un espacio. */
-const NO_SE_VE = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+export const NO_SE_VE = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 function limpio(v: unknown, max: number): v is string {
   if (typeof v !== "string") return false;
   const n = [...v].length;
-  return n >= 2 && n <= max && !NO_SE_VE.test(v) && v === v.trim().replace(/\s+/g, " ") && v === v.normalize("NFC") && alfabetos.filter((a) => a.test(v)).length < 2;
+  return n >= 2 && n <= max && !NO_SE_VE.test(v) && v === v.trim().replace(/\s+/g, " ") && v === v.normalize("NFC") && !mezcla(v);
 }
 
 /** Comprueba un anuncio. Devuelve null si no lo firma el equipo del que habla, es de otra red, ha caducado o no dice bien quién responde. */
@@ -106,7 +111,7 @@ export async function leerAnuncio(sobre: any, red: Red, ahora = Date.now()): Pro
     const nodo = quienFirmo(`rv1/contestador\n${await sha256Hex(b)}`, sobre.f);
     if (c.v !== 1 || nodo === null || c.nodo !== nodo || !red.contratos.liquidador || c.red !== red.contratos.liquidador) return null;
     if (!Number.isSafeInteger(c.ms) || c.ms > ahora + ADELANTO || ahora - c.ms >= VALE) return null;
-    if (!limpio(c.responsable, 80) || !limpio(c.contacto, 160) || !/^[A-Z]{2}$/.test(c.pais) || deB64(c.clave_x).length !== 32) return null;
+    if (!limpio(c.responsable, 80) || !limpio(c.contacto, 160) || typeof c.pais !== "string" || !/^[A-Z]{2}$/.test(c.pais) || typeof c.clave_x !== "string" || deB64(c.clave_x).length !== 32) return null;
     if ((c.cuenta || c.firma_cuenta) && quienFirmo(`rv1/cuenta\n${nodo}`, String(c.firma_cuenta)) !== c.cuenta) return null;
     const buenas = (l: unknown, max: number) => (Array.isArray(l) ? l.slice(0, max).map(puertaBuena).filter((x: string | null): x is string => x !== null) : []);
     return { nodo, clave_x: c.clave_x, responsable: c.responsable, contacto: c.contacto, pais: c.pais, quien: c.cuenta || nodo, puertas: buenas(c.puertas, 12), suyas: buenas(c.suyas, 3), ms: c.ms, sobre };
@@ -138,8 +143,18 @@ interface Visto {
   de: string;
 }
 
+interface Dicho {
+  puerta: string;
+  v: any; // null = contesta, pero no lo cuenta
+}
+
+/** Cada campo con su tipo. Lo que va dentro del anuncio lo mira leerAnuncio. */
+const revisar = objeto({
+  contestadores: lista(objeto({ nodo: texto, en_linea: siONo, desde_ms: numero, sobre: objeto({ t: texto, c: texto, f: texto }) }), MAX_POR_PUERTA),
+});
+
 /** Lo que enseñan las puertas, por turnos entre ellas: aunque una enseñe miles de falsos, se mira lo de las demás. De cada una, antes a quien ya eligió la persona. */
-function porTurnos(dicen: { puerta: string; v: any }[], elegido: string): { puerta: string; x: any }[] {
+function porTurnos(dicen: Dicho[], elegido: string): { puerta: string; x: any }[] {
   const es = (x: any) => {
     try {
       return elegido !== "" && aTexto(deB64(x.sobre.c)).includes(elegido);
@@ -148,7 +163,7 @@ function porTurnos(dicen: { puerta: string; v: any }[], elegido: string): { puer
     }
   };
   const filas = dicen.map(({ puerta, v }) => {
-    const l: any[] = Array.isArray(v?.contestadores) ? v.contestadores.slice(0, MAX_POR_PUERTA) : [];
+    const l: any[] = (revisar(v) as any)?.contestadores ?? [];
     const suyos = new Set(l.filter(es));
     return [...suyos, ...l.filter((x) => !suyos.has(x))].map((x) => ({ puerta, x }));
   });
@@ -158,7 +173,7 @@ function porTurnos(dicen: { puerta: string; v: any }[], elegido: string): { puer
 }
 
 /** Junta lo que dicen varias puertas. Está aparte para poder probarlo sin red. elegido: el id de quien eligió la persona. */
-export async function juntar(red: Red, dicen: { puerta: string; v: any }[], ahora = Date.now(), elegido = ""): Promise<Responsable[]> {
+export async function juntar(red: Red, dicen: Dicho[], ahora = Date.now(), elegido = ""): Promise<Responsable[]> {
   const anuncios = new Map<string, Anuncio>();
   const vistos = new Map<string, Visto>();
   const mirados = new Map<string, Anuncio | null>();
@@ -223,16 +238,71 @@ export async function juntar(red: Red, dicen: { puerta: string; v: any }[], ahor
   return l.map(({ quien: _, ...x }) => x);
 }
 
-let ultima: { p: Promise<Responsable[]>; ms: number } | null = null;
+const llegado = new Map<string, number>(); // los bytes que lleva cada puerta de lo que está contando ahora
+const cuentan = recordada((puerta: string): Promise<Dicho | null> => {
+  llegado.delete(puerta);
+  return jsonLargo(`${puerta}/v1/contestadores`, callada(puerta) ? 2000 : 4000, 12_000, (n) => llegado.set(puerta, n))
+    .catch((e) => (e instanceof Fallo ? json(`${puerta}/v1/estado`, 2500) : Promise.reject(e))) // una de antes no sabe de anuncios, pero contesta
+    .then((v) => ({ puerta, v }), (e) => (e instanceof Fallo ? { puerta, v: null } : null));
+});
 
-/** Lo que dicen las puertas. Lo leído vale un minuto. */
-function deLasPuertas(d: Directorio, forzar: boolean): Promise<Responsable[]> {
-  if (!ultima || forzar || Date.now() - ultima.ms > 60_000) {
-    const p = buscar(d);
-    ultima = { p, ms: Date.now() };
-    void p.then((l) => l.some((r) => r.enLinea) || (ultima = null)); // si no contestaba nadie, la próxima vez se vuelve a mirar
+/**
+ * Espera a que conteste la mitad y un poco más, y a las que están contestando, hasta que acaben: son las reglas del programa (interno/contestadores/guia.go).
+ * Si a esas no se las esperara, quien tiene una conexión lenta solo oiría a las que dicen poco, y callar sería una forma de esconder a los demás.
+ * A las que se deja atrás se les pregunta las últimas. Devuelve false si ya han acabado todas.
+ */
+async function bastantes(pedidas: Map<string, Promise<Dicho | null>>): Promise<boolean> {
+  const ini = Date.now();
+  const espero = [...pedidas.keys()].filter((u) => !callada(u));
+  const hechas = new Map<string, boolean>();
+  for (const [u, p] of pedidas) void p.then((x) => hechas.set(u, x !== null));
+  for (let mitad = 0; hechas.size < pedidas.size; await dormir(30)) {
+    const ahora = Date.now();
+    const bien = [...hechas.values()].includes(true);
+    const faltan = [...pedidas.keys()].filter((u) => !hechas.has(u));
+    const esperadas = espero.filter((u) => hechas.has(u)).length;
+    if (bien && esperadas * 2 >= espero.length) mitad ||= ahora;
+    const bajando = faltan.some((u) => (llegado.get(u) ?? 0) > 0 && deprisa(llegado.get(u)!, ahora - ini));
+    if (bajando || !(ahora - ini > 3000 || (mitad && (ahora - mitad > 300 || esperadas === espero.length)))) continue;
+    if (bien) for (const u of faltan) apuntar(u, false);
+    return true;
   }
-  return ultima.p;
+  return false;
+}
+
+/** Una vuelta por las puertas. Lo que se va sabiendo queda en ultima. */
+interface Vuelta {
+  ms: number;
+  /** Han contestado bastantes. */
+  pronto: Promise<void>;
+  /** Han contestado todas, o se las ha dejado de esperar. */
+  todo: Promise<void>;
+}
+
+const VALE_UN_RATO = 60_000;
+const VALE_MIENTRAS = 10 * 60_000; // mientras llega otra, si la persona a la que se preguntaría contestaba
+let vuelta: Vuelta | null = null;
+let ultima: { hay: Responsable[]; puertas: number; ms: number; empezo: number } | null = null;
+
+function darVuelta(d: Directorio): Vuelta {
+  const empezo = Date.now();
+  let entera = false;
+  const junta = async (l: Dicho[], todas: boolean) => {
+    const hay = await juntar(d.red, l.filter((x) => x.v), Date.now(), leer<Elegido>("responsable")?.id);
+    if (entera || (ultima && ultima.empezo > empezo)) return hay; // ya se sabe lo de todas, o lo de una vuelta más nueva
+    entera = todas;
+    ultima = { hay, puertas: l.length, ms: Date.now(), empezo };
+    return hay;
+  };
+  const en = aCuales(d).then((urls) => new Map(urls.map((u) => [u, cuentan.una(u)])));
+  const todo = en.then(async (pedidas) => {
+    const l = (await Promise.all(pedidas.values())).filter((x) => x !== null);
+    const hay = await junta(l, true);
+    recordar(d, l.filter((x) => x.v), hay);
+    if (vuelta === v && !hay.some((r) => r.enLinea)) vuelta = null; // no contestaba nadie: la próxima vez se vuelve a mirar
+  });
+  const v: Vuelta = { ms: empezo, todo, pronto: en.then(async (pedidas) => void ((await bastantes(pedidas)) ? await junta([...pedidas.keys()].map((u) => cuentan.sabe(u) ?? null).filter((x) => x !== null), false) : await todo)) };
+  return v;
 }
 
 /** Si dentro del programa lo sabe él. Uno anterior no, y entonces se mira desde aquí como en internet. */
@@ -240,27 +310,35 @@ const elPrograma = async () => local !== null && (await verLocal<EstadoLocal>("e
 
 /**
  * Quién contesta ahora y a quién ha elegido la persona. Lo segundo se mira siempre: puede haberlo cambiado en otra pestaña o, dentro del
- * programa, en la consola, y manda lo último que dijo.
+ * programa, en la consola, y manda lo último que dijo. No se espera a la puerta más lenta: vale lo último que se supo mientras llega lo nuevo.
  */
 export async function quienes(d: Directorio, forzar = false): Promise<Lista> {
   if (await elPrograma()) {
     const v: any = await json("/local/responsables", 15_000, { headers: { "X-Token": local!.token } }).catch(() => null);
     if (v) return delPrograma(v);
   }
-  const l = { hay: await deLasPuertas(d, forzar), elegido: leer<Elegido>("responsable") };
-  if (l.elegido && !aQuien(l) && Date.now() - (ultima?.ms ?? 0) > 3000) l.hay = await deLasPuertas(d, true); // quizá es de los que han llegado después
-  return l;
+  const sabida = (): Lista => ({ hay: ultima?.hay ?? [], elegido: leer<Elegido>("responsable"), puertas: ultima?.puertas ?? 0 });
+  /** Se sabe a quién se le preguntaría, y contesta. */
+  const sirve = (l: Lista) => aQuien(l)?.enLinea ?? (!l.elegido && l.hay.some((r) => r.enLinea));
+  if (!vuelta || forzar || Date.now() - vuelta.ms > VALE_UN_RATO) vuelta = darVuelta(d);
+  const v = vuelta;
+  const edad = Date.now() - (ultima?.ms ?? 0);
+  if (forzar || edad > VALE_MIENTRAS || !sirve(sabida())) await v.pronto;
+  else if (edad > VALE_UN_RATO) await pronto(v.pronto, 800);
+  if (!sirve(sabida())) await v.todo; // antes de decir que no está: quizá solo lo sabe una de las que tardan
+  if (sabida().elegido && !aQuien(sabida()) && Date.now() - v.ms > 3000) await (vuelta = darVuelta(d)).todo; // quizá es de los que han llegado después
+  return sabida();
 }
 
-async function buscar(d: Directorio): Promise<Responsable[]> {
-  // No solo a las que trae la página: si todas se callaran a alguien, basta con que otra lo enseñe.
-  const suyas = await siguen(d); // sin las que ya no existen, según la puerta que enseña la página
-  const otras = d.puertas.filter((p) => !d.red.puertas.includes(p)).slice(0, 3);
-  const dicen = await Promise.all([...suyas.slice(0, A_LA_VEZ - otras.length), ...otras].map((puerta) =>
-    jsonLargo(`${puerta}/v1/contestadores`, 4000, 12_000).then((v) => ({ puerta, v }), () => json(`${puerta}/v1/estado`, 2500).then((v) => ({ puerta, v }), () => null))));
-  const bien = dicen.filter((x) => x !== null);
-  const hay = await juntar(d.red, bien, Date.now(), leer<Elegido>("responsable")?.id);
-  // Por si otro día no contesta ninguna de las que vienen en la página.
+/** A qué puertas se pregunta. No solo a las que trae la página: si todas se callaran a alguien, basta con que otra lo enseñe. */
+async function aCuales(d: Directorio): Promise<string[]> {
+  const suyas = alFinal(await siguen(d)); // sin las que ya no existen, según la puerta que enseña la página
+  const otras = alFinal(d.puertas.filter((p) => !d.red.puertas.includes(p))).slice(0, 3);
+  return [...suyas.slice(0, A_LA_VEZ - otras.length), ...otras];
+}
+
+/** Guarda las puertas que se han ido conociendo, por si otro día no contesta ninguna de las que vienen en la página. */
+function recordar(d: Directorio, bien: Dicho[], hay: Responsable[]): void {
   const buenas = (l: unknown[]) => variadas([...new Set(l.map(puertaBuena).filter((x): x is string => x !== null))]);
   const dichas = bien.flatMap((x) => (Array.isArray(x.v?.puertas) ? x.v.puertas.slice(0, 300) : []));
   const deEquipos = hay.flatMap((r) => r.equipos.flatMap((e) => e.puertas));
@@ -274,7 +352,6 @@ async function buscar(d: Directorio): Promise<Responsable[]> {
   if (pocas.length) guardar("puertas", pocas.slice(0, 40));
   const deOtros = new Set([...buenas(dichas), ...bien.map((x) => x.puerta), ...d.red.puertas]);
   guardar("soloDeEquipos", deEquipos.filter((u) => !deOtros.has(u)).slice(0, 100)); // no se entra por ellas: podrían ser todas de quien contesta (porDonde)
-  return hay;
 }
 
 function delPrograma(v: any): Lista {
@@ -286,11 +363,11 @@ function delPrograma(v: any): Lista {
       suyas: (e.suyas ?? []).map(String), sobre: e.sobre, entradas: Array.isArray(e.entradas) ? e.entradas.map(String) : undefined,
     })),
   }));
-  return { hay, elegido: v.elegido ?? null };
+  return { hay, elegido: v.elegido ?? null, puertas: null };
 }
 
 /** A quién se le pregunta: el que eligió la persona o, si no ha elegido, el primero que trae la red. null = tiene que elegir. */
-export function aQuien(l: Lista): Responsable | null {
+export function aQuien(l: Pick<Lista, "hay" | "elegido">): Responsable | null {
   const e = l.elegido;
   if (!e) return l.hay.find((r) => r.deRed) ?? null;
   return l.hay.find((r) => r.id === e.id && r.nombre === e.nombre && r.contacto === e.contacto) ?? null;

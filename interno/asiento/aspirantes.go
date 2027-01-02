@@ -45,15 +45,15 @@ func Conocidas(r *libro.Reglas, f aspirantes.Fuente) func(string) (aspirantes.As
 	}
 }
 
-// deCadaUna busca la carrera de cada aspirante en una semana: de las que valen, la de más respaldo. De cada una cuenta lo que hay hasta el último paso cerrado a esa hora (Unix), que es lo que se examina.
+// deCadaUna busca la carrera de cada aspirante en una semana: de las que valen, la de más apoyo de la gente conocida. De cada una cuenta lo que hay hasta el último paso cerrado a esa hora (Unix), que es lo que se examina.
 // falta dice de cuáles no se puede saber todavía, y por qué. La IA que tenía entonces la red no es una aspirante.
-func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, hora int64, antes *libro.Ensenaban, semana comprobar) (por map[string]candidata, falta map[string]error, err error) {
+func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c Comienzos, e uint32, hora int64, conocida map[common.Address]int64, semana comprobar) (por map[string]candidata, falta map[string]error, err error) {
 	ia, _, err := c.deLaRed(e)
 	if err != nil {
 		return nil, nil, err
 	}
 	desde, hasta, _ := tramoDe(reglas, e)
-	por, falta = map[string]candidata{}, map[string]error{}
+	todas, falta := map[string][]candidata{}, map[string]error{}
 	for _, u := range g.DeLaSemana(desde, hasta) { // de las demás no se guarda lo que escribieron los equipos: esperarlas sería no acabar nunca
 		suya, x := u.Conf.Aspirante, ultimoPaso(reglas, u.Registros, e, hora)
 		if suya == ia || suya == "" || x == nil {
@@ -63,22 +63,30 @@ func deCadaUna(ctx context.Context, g *carreras.Guarda, reglas *libro.Reglas, c 
 		if !r.Tiene(desde, hasta) {
 			continue
 		}
-		s, err := semanaDe(ctx, c, r, e, desde, hasta, semana)
-		switch ya := por[suya].s; {
-		case err != nil:
+		if s, err := semanaDe(ctx, c, r, e, desde, hasta, semana); err != nil {
 			falta[suya] = errors.Join(falta[suya], fmt.Errorf("la carrera %.12s…: %w", u.Conf.ID, err))
-		case s != nil && (ya == nil || masApoyada(antes, s, ya)):
-			por[suya] = candidata{r, s}
+		} else if s != nil {
+			todas[suya] = append(todas[suya], candidata{r, s})
 		}
+	}
+	por = map[string]candidata{}
+	for suya, l := range todas {
+		por[suya] = laDeMasApoyo(conocida, l)
 	}
 	return por, falta, nil
 }
 
-// masApoyada: la de más respaldo; si es el mismo, la de más trabajo. Sin lo primero, cualquiera podría abrir otra carrera de la misma aspirante con cuentas nuevas y trabajo inventado, copiar al final lo que
-// ha aprendido la buena, que es público, y cobrar en su lugar.
-func masApoyada(antes *libro.Ensenaban, a, b *carreras.Semana) bool {
-	x, y := antes.Suma(a.Unidades), antes.Suma(b.Unidades)
-	return x > y || x == y && mejorQue(a, b)
+// laDeMasApoyo de las carreras de una misma aspirante: la que tiene más gente conocida, por lo que enseñaba (libro.Apoyo); si es lo mismo, la de más trabajo. Sin lo primero, cualquiera podría abrir otra carrera de la misma aspirante con cuentas
+// nuevas y trabajo inventado, copiar al final lo que ha aprendido la buena, que es público, y cobrar en su lugar. Quién presentó a la aspirante no se mira: cada puerta guarda la primera presentación que le llega, y no es igual en todas.
+func laDeMasApoyo(conocida map[common.Address]int64, l []candidata) candidata {
+	hizo := map[string]map[common.Address]int64{}
+	for _, x := range l {
+		hizo[x.s.Carrera] = x.s.Unidades
+	}
+	apoyo := libro.Apoyos(conocida, hizo)
+	return slices.MinFunc(l, func(a, b candidata) int {
+		return cmp.Or(cmp.Compare(apoyo[b.s.Carrera].Peso, apoyo[a.s.Carrera].Peso), cmp.Compare(b.s.T, a.s.T), cmp.Compare(a.s.Carrera, b.s.Carrera))
+	})
 }
 
 // comprobar da lo que se enseñó en una carrera entre dos momentos: haciéndolo ahora, que puede tardar horas (carreras.Guarda.Semana), o solo si ya está hecho.
@@ -135,15 +143,17 @@ func PesoDe(r *libro.Reglas, ensenaban func(e uint32) *libro.Ensenaban) func(*pr
 		if ia, err := r.Aspirante(e); !ok || err != nil || x.Conf.Aspirante == ia {
 			return p, false
 		}
-		var antes *libro.Ensenaban
+		var conocida map[common.Address]int64
 		if ensenaban != nil {
-			antes = ensenaban(e)
+			antes := ensenaban(e)
+			p.SinSaber = antes == NoSeSabe
+			conocida = r.Conocida(antes)
 		}
-		p.Semana, p.SinSaber = e, antes == NoSeSabe
+		p.Semana = e
 		p.Ya = map[common.Address]int64{}
 		for d, n := range x.Dichas() {
-			if p.Todas += n; antes != nil && min(n, antes.De[d]) > 0 && firmo(x, d) { // quien abre una carrera puede escribir en ella que han enseñado otros
-				p.Ya[d] = min(n, antes.De[d])
+			if p.Todas += n; min(n, conocida[d]) > 0 && firmo(x, d) { // quien abre una carrera puede escribir en ella que han enseñado otros
+				p.Ya[d] = min(n, conocida[d])
 			}
 		}
 		return p, true
@@ -177,8 +187,8 @@ const (
 	minCuentas = 2
 )
 
-// ParaExaminarAspirantes dice qué aspirantes se examinan de una semana, con lo que hubiera cerrado a esa hora (Unix). A todos los puestos les sale lo mismo. Van primero las de más respaldo, porque cuentas
-// nuevas se hacen las que se quieran; después, las que tienen más trabajo. No espera a que se comprueben sus registros, que puede tardar horas: lo encarga (pasoAspirantes) y, mientras, da ErrTodavia.
+// ParaExaminarAspirantes dice qué aspirantes se examinan de una semana, con lo que hubiera cerrado a esa hora (Unix). A todos los puestos les sale lo mismo. Van primero las que tienen más trabajo de gente conocida
+// (libro.Conocida), porque cuentas nuevas se hacen las que se quieran; después, las que tienen más trabajo. No espera a que se comprueben sus registros, que puede tardar horas: lo encarga (pasoAspirantes) y, mientras, da ErrTodavia.
 func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int64) ([]DeAspirante, error) {
 	if !a.ensena() || a.c.Carreras == nil {
 		return nil, nil
@@ -194,7 +204,8 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 		return nil, errors.Join(ErrTodavia, err)
 	}
 	a.encargos.pon(e, hora)
-	por, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, h, siHecha(a.c.Carreras))
+	conocida := a.r.Conocida(h)
+	por, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, conocida, siHecha(a.c.Carreras))
 	if err != nil {
 		return nil, errors.Join(ErrTodavia, err)
 	}
@@ -204,13 +215,13 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	// A un puesto con menos disco le puede no caber lo de la mejor. Entonces no dice que se examine otra: calla, y lo deciden los que sí pueden mirarla.
 	desde, hasta, _ := tramoDe(a.r, e)
 	for _, u := range a.c.Carreras.DeLaSemana(desde, hasta) {
-		if k, hay := por[u.Conf.Aspirante]; hay && k.r.Conf.ID != u.Conf.ID && a.c.Carreras.NoCabe(u.Conf.ID) != nil && promete(h, u.Registros) > h.Suma(k.s.Unidades) {
+		if k, hay := por[u.Conf.Aspirante]; hay && k.r.Conf.ID != u.Conf.ID && a.c.Carreras.NoCabe(u.Conf.ID) != nil && promete(conocida, u.Registros) > libro.ApoyoDe(conocida, maps.Keys(k.s.Unidades)).Peso {
 			delete(por, u.Conf.Aspirante)
 		}
 	}
 	// Pasado el plazo, de cada una cuenta la mejor de las carreras que sí se han comprobado. Si se quitara a la que le falta algo, cualquiera la dejaría sin examen abriendo otra suya y escondiendo sus registros.
 	maps.DeleteFunc(por, func(_ string, k candidata) bool { return len(k.s.Unidades) < minCuentas })
-	l, apoyan := slices.Collect(maps.Values(por)), apoyos(h, por)
+	l, apoyan := slices.Collect(maps.Values(por)), apoyos(conocida, por)
 	slices.SortFunc(l, func(a, b candidata) int {
 		x, y := a.r.Conf.Aspirante, b.r.Conf.Aspirante
 		return cmp.Or(cmp.Compare(apoyan[y], apoyan[x]), cmp.Compare(b.s.T, a.s.T), cmp.Compare(x, y))
@@ -223,22 +234,19 @@ func (a *Asiento) ParaExaminarAspirantes(ctx context.Context, e uint32, hora int
 	return r, nil
 }
 
-// promete es el respaldo que tendría una carrera sin comprobar si fuera verdad lo que dice su cadena de quienes ya enseñaban. Cada uno tiene que haber firmado algo en ella: así no se puede inventar.
-func promete(antes *libro.Ensenaban, r *premios.Registros) (n int64) {
-	if antes == nil {
-		return 0
-	}
-	dicen := r.Dichas()
-	for d, h := range antes.De {
-		if x := min(dicen[d], h); x > 0 && r.Firmo(d) {
-			n += x
+// promete es el apoyo que tendría una carrera sin comprobar si fuera verdad lo que dice su cadena de la gente conocida. Cada uno tiene que haber firmado algo en ella: así no se puede inventar.
+func promete(conocida map[common.Address]int64, r *premios.Registros) int64 {
+	return libro.ApoyoDe(conocida, func(pon func(common.Address) bool) {
+		for d, n := range r.Dichas() {
+			if n > 0 && conocida[d] > 0 && r.Firmo(d) && !pon(d) {
+				return
+			}
 		}
-	}
-	return n
+	}).Peso
 }
 
-// apoyos es el respaldo de cada una si lo de cada cuenta contara solo en la que más ha enseñado. Si contara en todas, una sola cuenta con historia llenaría con las suyas los sitios del examen.
-func apoyos(antes *libro.Ensenaban, por map[string]candidata) map[string]int64 {
+// apoyos es lo que ha enseñado a cada una la gente conocida, y como mucho lo que solía, si lo de cada cuenta contara solo en la que más ha enseñado. Si contara en todas, una sola llenaría con las suyas los sitios del examen.
+func apoyos(conocida map[common.Address]int64, por map[string]candidata) map[string]int64 {
 	donde := map[common.Address]string{}
 	for ia, k := range por {
 		for d, n := range k.s.Unidades {
@@ -249,7 +257,7 @@ func apoyos(antes *libro.Ensenaban, por map[string]candidata) map[string]int64 {
 	}
 	l := map[string]int64{}
 	for d, ia := range donde {
-		l[ia] += antes.Suma(map[common.Address]int64{d: por[ia].s.Unidades[d]})
+		l[ia] += max(0, min(por[ia].s.Unidades[d], conocida[d]))
 	}
 	return l
 }
@@ -609,7 +617,7 @@ func (a *Asiento) pasoAspirantes(ctx context.Context) {
 			if err != nil {
 				return err
 			}
-			if _, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, h, a.c.Carreras.Semana); err != nil {
+			if _, falta, err := deCadaUna(ctx, a.c.Carreras, a.r, a.comienzos(), e, hora, a.r.Conocida(h), a.c.Carreras.Semana); err != nil {
 				return err
 			} else if len(falta) > 0 {
 				a.reg.Debug("a los registros de alguna aspirante les falta algo", "epoca", e, "falta", errors.Join(slices.Collect(maps.Values(falta))...))

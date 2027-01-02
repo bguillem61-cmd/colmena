@@ -60,9 +60,14 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
   con 0 dice «Los 9 son nuestros»; si nadie lo manda, «sin datos».
 - `incidencias`: la web no enseña `texto`, que podría ser cualquier cosa. Si empieza por «El puesto N» escribe su propia frase
   con ese número; si no, solo que hubo una avería. La misma, contada por varias puertas con menos de 5 minutos de diferencia, sale una
-  vez. Los simulacros salen de `hechos.json`, no de las puertas.
-- Las puertas ven datos parecidos pero no iguales: para «ordenadores» y «hoy» la web enseña el número más alto de las
-  que contestan y dice cuántas han contestado. No los suma: un ordenador puede hablar con varias puertas.
+  vez. Arriba del todo solo sale la que siguen viendo dos servidores distintos; la que ve uno solo va en su plegado, y lo dice. La que empieza en el
+  futuro no cuenta. Los simulacros salen de `hechos.json`, no de las puertas.
+- Las puertas ven datos parecidos pero no iguales. Para «ordenadores» y «ensenan» la web enseña la cifra más alta a la que llegan al menos dos
+  servidores distintos (`cifra` y `confirmado`, en `src/red/puertas.ts`): uno solo no puede hincharla. De cada semana, lo que digan más servidores
+  (`semanasDe`); la que solo cuenta uno, habiendo más, no sale. No se suma nada: un ordenador puede hablar con varias puertas. `hoy.preguntas` es de
+  cada puerta, no de la red: dos servidores honrados dicen cifras distintas.
+- Cada campo se comprueba al llegar (`revisar`, en el mismo fichero): uno de otro tipo es como si no viniera. Los servidores que no contestan no hacen
+  esperar: la página se pinta con lo que ya ha llegado.
 
 ## Lo demás
 
@@ -77,7 +82,7 @@ La web no inventa nada: si falta un campo o es `null`, escribe «sin datos». Es
 | `{puesto.url}/v1/epocas/{e}/resumen` | cuentas con monedas (líneas `p`) para la lista de la página Moneda |
 | `/config.json` | solo si la página no la sirve una puerta ni lleva la red dentro: `{"puertas":["https://…"]}` |
 | `/descargas.json` | instaladores publicados. Debe salir del disco y no del programa: contiene los sha256 de los propios programas. Si el dueño de la puerta no lo pone, ella da la última versión que han aprobado los puestos |
-| `/hechos.json` | quién controla cada parte, qué pasaría sin la empresa (`sin_empresa`), simulacros e incidencias escritas a mano, con fecha. También lo lee «Cómo funciona»: de ahí sale lo que falta por hacer. `datos.claves_version`: cuántas claves firman las versiones nuevas; lo pone la construcción a partir de `herramientas/versiones.json` |
+| `/hechos.json` | quién controla cada parte (`hoy`, `no` y `fin`, con red; `nace`, cómo será el primer día, mientras no la hay), qué pasaría sin la empresa (`sin_empresa`), simulacros e incidencias escritas a mano, con fecha. También lo lee «Cómo funciona»: de ahí sale lo que falta por hacer. `datos.claves_version`: cuántas claves firman las versiones nuevas; lo pone la construcción a partir de `herramientas/versiones.json` |
 
 De los errores de una puerta (`{"error","detalle"}` o el evento `error`) la web solo mira el código y el tiempo de espera. Un
 código que no conoce significa «prueba otra puerta»; el `detalle` no se enseña nunca.

@@ -1,12 +1,16 @@
 # Comprobar el trabajo de otros con tu ordenador
 
+*La red todavía no está abierta. Esto dice cómo funcionará.*
+
+*Las órdenes son las de la carpeta descargada en Linux. Con el paquete `.deb` se escribe `colmena` en lugar de `./red` ([y en otros sistemas](../README.md#cómo-se-escribe-una-orden)).*
+
 Se trata de repetir trabajos ya hechos, para ver si sale lo mismo. Hace falta un ordenador que pueda con la IA de la red: con la grande, 32 GB de memoria o una
 tarjeta gráfica de 24 GB. Con tarjeta va mucho más deprisa. No hace falta abrir puertos ni tener una dirección fija.
 
 ## Lo normal: ayuda con tu ordenador
 
 En la red de verdad nadie está puesto a dedo para esto. Los ordenadores que ayudan se repasan unos a otros, por sorteo. El programa lo hace solo, con la ventana
-abierta o con `red nodo`, y repasar bien también da monedas. Entran en el sorteo los que ya tienen trabajo pagado; al nacer la red, los de quienes entraron en el
+abierta o con `./red nodo`, y repasar bien también da monedas. En un servidor, `sudo ./red servicio poner nodo` lo deja encendido. Entran en el sorteo los que ya tienen trabajo pagado; al nacer la red, los de quienes entraron en el
 [sorteo de los nueve puestos](nacer-sin-dueno.md).
 
 ## Si ocupas uno de los nueve puestos
@@ -14,8 +18,8 @@ abierta o con `red nodo`, y repasar bien también da monedas. Entran en el sorte
 Los puestos también pueden comprobar trabajos: los que alguien pone en duda y, si nadie más repasa, los demás. Solo cuenta lo que digan igual seis puestos, así que
 hacen falta seis con un ordenador que pueda con la IA.
 
-- Si tu servidor puede con ella, arráncalo con `--arbitro`: `red servidor --cartera CARPETA --arbitro`.
-- Si es pequeño, hazlo desde otro ordenador con la misma cartera: `red arbitro --cartera CARPETA`.
+- Si tu servidor puede con ella, arráncalo con `--arbitro`: `./red servidor --cartera CARPETA --arbitro`.
+- Si es pequeño, hazlo desde otro ordenador con la misma cartera: `./red arbitro --cartera CARPETA`.
 
 Lo que se enseña a la IA lo comprueba otro programa, que no necesita tarjeta: vuelve a poner todas las notas de las respuestas. Cada servidor con
 puestos lo hace solo. Además abre carreras cuando le toca y copia las de los demás ([qué es una carrera](poner-una-mesa.md)). Para eso hacen falta 4 GB de
@@ -29,12 +33,13 @@ callados, empiezan los puestos.
 1. Descarga el programa y ejecuta esta orden:
 
    ```bash
-   red arbitro
+   ./red arbitro
    ```
 
    La primera vez crea su clave y te enseña su dirección pública. Envía solo esa dirección. La clave se queda en tu ordenador.
 2. Tu dirección tiene que estar en la lista de árbitros que lleva el programa (`arbitros`, en `red.json`). Cuando salga la
-   versión que la trae, ejecuta otra vez `red arbitro` y déjalo en marcha.
+   versión que la trae, ejecuta otra vez `./red arbitro` y déjalo en marcha. En un servidor con Linux, para que siga al cerrar la ventana, haz el paso 1 con
+   `sudo ./red arbitro --datos /var/lib/red` y este con `sudo ./red servicio poner arbitro`.
 
 Si lo apagas a mitad de un trabajo, al volver sigue por donde iba. Los árbitros se reparten los trabajos. Si uno lleva un día sin
 mirar los suyos, los hacen los demás.
@@ -52,7 +57,7 @@ mirar los suyos, los hacen los demás.
 Esto lo puede hacer cualquiera, sin permiso, sin cartera y sin la IA:
 
 ```bash
-red cuentas
+./red cuentas
 ```
 
 Guarda en tu ordenador las cuentas de todas las semanas, desde que se publican, y comprueba cada una con la cadena. Si los nueve puestos las

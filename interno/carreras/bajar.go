@@ -1093,10 +1093,11 @@ func (g *Guarda) hacerHueco(n, ms int64) error {
 		}
 	}
 	slices.SortFunc(l, func(a, b trozo) int { return cmp.Compare(b.ms, a.ms) })
-	quita := max(n, g.tope()/20) // de una vez, para no estar borrando a cada fichero
+	quita, lleno, quitado := max(n, g.tope()/20), err, false // de una vez, para no estar borrando a cada fichero
 	for _, t := range l {
 		for _, f := range t.rutas {
 			if i, e := os.Stat(f); e == nil && os.Remove(f) == nil {
+				quitado = true
 				quita -= i.Size()
 				g.mu.Lock()
 				g.ocupa -= i.Size()
@@ -1107,6 +1108,9 @@ func (g *Guarda) hacerHueco(n, ms int64) error {
 		if quita <= 0 {
 			break
 		}
+	}
+	if quitado { // aunque ahora quepa: lo que se ha quitado no vuelve hasta que se pague lo más viejo, y quien presta el disco tiene que saberlo
+		g.avisarLleno(lleno)
 	}
 	if err = g.cabe(n, false); err == nil {
 		return nil

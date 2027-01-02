@@ -33,7 +33,6 @@ import (
 	"colmena/interno/tipos"
 
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/ethereum/go-ethereum/crypto"
 )
 
 func init() {
@@ -869,7 +868,7 @@ Cada una tiene su ayuda: red silla ver --help
 
 func correrSilla(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "ayuda" {
-		fmt.Print(ayudaSilla)
+		fmt.Print(conMiOrden(ayudaSilla))
 		if len(args) == 0 {
 			return malUso("falta decir qué quieres hacer")
 		}
@@ -1070,11 +1069,11 @@ func contarSillas(v vistaSillas, red perfil.Red) {
 	}
 	fmt.Printf("Tu cuenta %s ha cobrado %d semanas de trabajo.\n", v.Cuenta, *v.Semanas)
 	if i := slices.IndexFunc(v.Sillas, func(x lineaSilla) bool { return x.Titular == v.Cuenta }); i >= 0 {
-		fmt.Printf("Ya ocupas el puesto %d. Llévalo con: red servidor --cartera CARPETA\n", i+1)
+		decir("Ya ocupas el puesto %d. Llévalo con: red servidor --cartera CARPETA\n", i+1)
 		return
 	}
 	if len(mias) > 0 {
-		fmt.Printf("Tú puedes pedir: %s. Por ejemplo: red silla pedir --numero %s\n", strings.Join(mias, ", "), mias[0])
+		decir("Tú puedes pedir: %s. Por ejemplo: red silla pedir --numero %s\n", strings.Join(mias, ", "), mias[0])
 	} else if len(libres) > 0 {
 		for _, x := range v.Sillas {
 			if x.PorQueNo != "" {
@@ -1160,7 +1159,7 @@ func sillaPedir(ctx context.Context, args []string) error {
 	if err := conCoste(ctx, c, cuenta, que, *si, func() (string, error) { return c.Aspirar(ctx, i) }); err != nil {
 		return err
 	}
-	fmt.Printf("Cuando pase el plazo: red silla ocupar --numero %d\n", *numero)
+	decir("Cuando pase el plazo: red silla ocupar --numero %d\n", *numero)
 	return nil
 }
 
@@ -1203,7 +1202,7 @@ func sillaOcupar(ctx context.Context, args []string) error {
 		return err
 	}
 	if q.Quien == cuenta {
-		fmt.Println("El puesto es tuyo. Para llevarlo: red servidor --cartera CARPETA. Si nadie lo lleva 60 días, otro podrá pedirlo.")
+		fmt.Println(conMiOrden("El puesto es tuyo. Para llevarlo: red servidor --cartera CARPETA. Si nadie lo lleva 60 días, otro podrá pedirlo."))
 	}
 	return nil
 }
@@ -1217,7 +1216,7 @@ func sillaAceptar(ctx context.Context, args []string) error {
 		return err
 	}
 	if *nacimiento != "" {
-		return aceptarNacimiento(*nacimiento, *datos, *si)
+		return aceptarNacimiento(ctx, *nacimiento, *datos, *si)
 	}
 	_, c, cuenta, err := conCartera(ctx, *rutaRed, *datos)
 	if err != nil {
@@ -1444,63 +1443,6 @@ func (s *servidor) bases(dir string) []string {
 		return nil // detrás de otro servidor: solo su dueño sabe el nombre
 	}
 	return strings.Split(dir, ", ")
-}
-
-// tocaApuntarse dice si hay que apuntar esta puerta otra vez. l es lo que se ha podido leer de la lista, y aMedias, si ha faltado algo. Cada anuncio inventado cuesta céntimos: con muchos puede que no se lea entera nunca, y
-// si hiciera falta, a los 90 DIA habrían desaparecido de ella todas las puertas de verdad. ultima es cuándo se apuntó desde que está encendida; 0 = ninguna vez.
-func tocaApuntarse(l []cadena.AnuncioPuerta, aMedias bool, yo cadena.AnuncioPuerta, ahora, dia, ultima int64) bool {
-	if i := slices.IndexFunc(l, func(a cadena.AnuncioPuerta) bool { return a.Quien == yo.Quien }); i >= 0 {
-		return l[i].Dominio != yo.Dominio || l[i].Clave != yo.Clave || l[i].Caduca <= ahora+30*dia
-	}
-	return !aMedias || ultima == 0 || ahora > ultima+45*dia
-}
-
-// mantenerAnuncio tiene al día el nombre de esta puerta en el contrato Registro: caduca a los 90 DIA.
-func (s *servidor) mantenerAnuncio(ctx context.Context) error {
-	dia := s.o.red.Perfil.Dia
-	var clave [32]byte
-	copy(clave[12:], crypto.PubkeyToAddress(s.claves.Puerta.PublicKey).Bytes())
-	yo, ultima := crypto.PubkeyToAddress(s.claves.Servicio.PublicKey), int64(0)
-	uno := func() error {
-		c, fin := context.WithTimeout(ctx, 3*time.Minute)
-		defer fin()
-		x, err := s.cadena.abrir(c)
-		if err != nil {
-			return err
-		}
-		k, ok := x.(*cadena.Cliente)
-		if !ok {
-			return errors.New("esta cadena no tiene Registro")
-		}
-		ahora, err := k.Ahora(c)
-		if err != nil {
-			return err
-		}
-		lee, basta := context.WithTimeout(c, 100*time.Second) // que quede tiempo para apuntarse
-		l, mal := k.Puertas(lee, 100000)
-		basta()
-		if !tocaApuntarse(l, mal != nil, cadena.AnuncioPuerta{Quien: yo, Clave: clave, Dominio: s.o.anunciarse}, ahora, dia, ultima) {
-			return nil
-		}
-		tx, err := k.AnunciarPuerta(c, clave, s.o.anunciarse)
-		if err == nil {
-			ultima = ahora
-			s.reg.Info("puerta apuntada en el contrato Registro", "nombre", s.o.anunciarse, "tx", tx)
-		}
-		return err
-	}
-	for ctx.Err() == nil {
-		espera := min(max(time.Duration(dia)*time.Second, 30*time.Second), 24*time.Hour)
-		if err := uno(); err != nil && ctx.Err() == nil {
-			s.reg.Warn("no puedo apuntar esta puerta en la lista pública de la red; lo vuelvo a intentar", "error", err)
-			espera = min(espera, 10*time.Minute)
-		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(espera):
-		}
-	}
-	return nil
 }
 
 // Puertas del contrato Registro, si la cadena es la de verdad.

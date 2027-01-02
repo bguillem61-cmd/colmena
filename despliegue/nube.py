@@ -116,7 +116,7 @@ class DigitalOcean:
 
 
 class Ovh:
-    """Sus servidores se compran en su página: no hay orden que los cree con un primer arranque. La dueña lo compra, pega una línea al estrenarlo y,
+    """Sus servidores se compran en su página: no hay orden que los cree con un primer arranque. Se compra, se pega una línea al estrenarlo y,
     para reiniciarlo, pulsa el botón de su página. Aquí se mira desde fuera si está encendido."""
     EURO = 1.2  # en dólares, por lo alto
 
@@ -189,7 +189,7 @@ def codigo_copia():
     s = re.sub(r"[\s-]", "", CONF.get("codigo_copia", "")).upper().translate(str.maketrans("OIL", "011"))
     clave = base64.b32decode(s.translate(str.maketrans(LETRAS, BASE32)))[:32] if re.fullmatch(f"[{LETRAS}]{{56}}", s) else b""
     if codigo_de(clave).replace("-", "") != s:
-        sys.exit("«codigo_copia» falta en servidores.json o está mal copiado. Lo da la dueña con: red cartera codigo-copia. Sin él, si se pierde "
+        sys.exit("«codigo_copia» falta en servidores.json o está mal copiado. Se saca con: red cartera codigo-copia. Sin él, si se pierde "
                  "esa máquina se pierden sus llaves, y no se puede añadir después")
     return codigo_de(clave)
 
@@ -309,7 +309,7 @@ def agrandar(i, s, plan):
 
 
 def precio():
-    """Lo que cuestan al mes todos los servidores, leído ahora de cada empresa. Sin impuestos. Si pasa del tope que aceptó la dueña,
+    """Lo que cuestan al mes todos los servidores, leído ahora de cada empresa. Sin impuestos. Si pasa del tope aceptado,
     no se crea ni se agranda ninguno."""
     total, tablas = 0, {}
     for i, c in CONF["servidores"].items():
@@ -320,7 +320,7 @@ def precio():
         print(f"{i}: {c['empresa']} {c['plan']}, {tablas[c['empresa']][c['plan']]:.2f} $ al mes")
     print(f"total: {total:.2f} $ al mes, sin impuestos. Tope: {CONF['tope_mes']} $")
     if total > CONF["tope_mes"]:
-        sys.exit(f"pasa del tope que aceptó la dueña, y por eso no se crea ni se cambia nada. Si está de acuerdo con pagar {total:.2f} $ al mes, pon «tope_mes»: {int(total) + 1} en servidores.json y repite la orden")
+        sys.exit(f"pasa del tope aceptado, y por eso no se crea ni se cambia nada. Si está de acuerdo con pagar {total:.2f} $ al mes, pon «tope_mes»: {int(total) + 1} en servidores.json y repite la orden")
 
 
 def main():

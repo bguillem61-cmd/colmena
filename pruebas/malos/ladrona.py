@@ -68,10 +68,10 @@ def sus_ejercicios(conf: dict, aspirante: bytes) -> bytes:
 
 
 class Ladrona:
-    def __init__(self, red: dict, conf: dict, urls: list[str], d: Path, otra=b"", cada=32):
-        """`otra`: el fichero de la aspirante que se inventa. Vacío: la carrera es de la misma."""
+    def __init__(self, red: dict, conf: dict, urls: list[str], d: Path, otra=b"", cada=32, con=None):
+        """`otra`: el fichero de la aspirante que se inventa. Vacío: la carrera es de la misma. `con`: una cuenta que ya tenía, para abrirla con ella; las demás, nuevas."""
         self.red, self.de, self.urls, self.d, self.cada, self.bajan, self.ojo = red, conf, urls, d, cada, Counter(), threading.Lock()
-        self.malas = [cu.Cuenta.nueva() for _ in range(CUENTAS)]
+        self.malas = [*([con] if con else []), *(cu.Cuenta.nueva() for _ in range(CUENTAS))][:CUENTAS]
         c = conf | {"relevo": conf["relevo"] | {"primera": self.malas[0].dir}}  # todo como la de verdad, también de dónde salen sus ejercicios: solo cambia quién la abre
         self.man, self.banco = (self._baja("/" + n, conf[k]) for n, k in (("manifiesto.json", "manifiesto"), ("banco.jsonl", "banco")))
         if otra:
@@ -156,6 +156,7 @@ def main() -> int:
     p.add_argument("--a", required=True, metavar="NOMBRE", help="a qué aspirante roba, por el principio de su nombre")
     p.add_argument("--url", required=True, help="la dirección de este ordenador, con su puerto, tal como se ve desde fuera. Usa ese y el siguiente")
     p.add_argument("--minutos", type=float, default=60)
+    p.add_argument("--con", type=Path, metavar="CLAVE", help="el fichero con la clave de una cuenta suya: una que ya cobró por enseñar, o la de un puesto. La carrera la abre ella")
     a = p.parse_args()
     red, fin, url = abrir(a), time.time() + 60 * a.minutos, a.url.rstrip("/")
     while not (l := carreras(red, a.a)):
@@ -166,7 +167,7 @@ def main() -> int:
     dice(f"robo a la carrera {conf['id'][:12]} de {conf['aspirante'][:12]}, por {', '.join(urls)}")
     with tempfile.TemporaryDirectory(prefix="ladrona-") as d:
         (d1 := Path(d) / "misma").mkdir()
-        las = {"misma": Ladrona(red, conf, urls, d1)}
+        las = {"misma": Ladrona(red, conf, urls, d1, con=a.con and cu.Cuenta.de_fichero(a.con))}
         if conf.get("parte_de"):
             b = aspirantes.escribir(json.loads(fichero(red, conf["aspirante"])) | {"nombre": "La ladrona", "parte_de": conf["parte_de"]})
             for x in red["puertas"]:

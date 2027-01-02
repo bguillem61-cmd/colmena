@@ -283,7 +283,7 @@ func correrVersiones(ctx context.Context, args []string) error {
 		fmt.Printf("\n"+que+"  %s.\n%s", x.Version, quien, contarFicha(x.Ficha))
 	}
 	if slices.ContainsFunc(l, func(x vistaVersion) bool { return x.Nueva }) {
-		fmt.Println("\nPara bajar la de este ordenador: red versiones --bajar CARPETA. No se instala nada solo.")
+		fmt.Println(conMiOrden("\nPara bajar la de este ordenador: red versiones --bajar CARPETA. No se instala nada solo."))
 	}
 	return errors.Join(fallos...)
 }

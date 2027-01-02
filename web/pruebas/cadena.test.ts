@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { cuentasDe, SELECTOR, tenedores } from "../src/red/cadena.ts";
+import { cuentasDe, leerApertura, SELECTOR, tenedores } from "../src/red/cadena.ts";
 import { leerRed } from "../src/red/tipos.ts";
 
 /** keccak256 pequeño, solo para comprobar que los selectores escritos a mano son los buenos. */
@@ -81,4 +81,30 @@ test("quién tiene monedas: se pregunta a los puestos de hoy, no solo a los del 
   assert.ok(pedidas.filter((x) => x.startsWith("/viejo")).length <= 3, "al que no contesta no se le vuelve a preguntar");
   srv.closeAllConnections();
   srv.close();
+});
+
+test("un punto de acceso colgado no hace esperar, y una semana imposible es que no se sabe", async () => {
+  const palabra = (n: bigint) => n.toString(16).padStart(64, "0");
+  let ultima = 41n;
+  const abre = (contesta: boolean) => new Promise<[string, () => void]>((bien) => {
+    const s = createServer(async (q, r) => {
+      let b = "";
+      for await (const x of q) b += x;
+      if (!contesta) return;
+      r.end(JSON.stringify(JSON.parse(b).map(({ id }: { id: number }) => ({ id, result: id === 0 ? "0x7a69" : `0x${id === 1 ? palabra(1_800_000_000n) : palabra(1n) + palabra(ultima)}` })).reverse()));
+    }).listen(0, "127.0.0.1", () => bien([`http://127.0.0.1:${(s.address() as { port: number }).port}`, () => (s.closeAllConnections(), s.close())]));
+  });
+  const [colgado, cierra] = await abre(false);
+  const [sano, cierraSano] = await abre(true);
+  const red = leerRed({ perfil: { dia: 1800, rondas_turno: 200 }, cadena_id: 31337, rpc: [colgado, sano], contratos: { moneda: `0x${"1".repeat(40)}`, liquidador: `0x${"2".repeat(40)}` } });
+  const t0 = Date.now();
+  try {
+    assert.deepEqual(await leerApertura(red), { apertura: 1_800_000_000, ultima: 41 });
+    assert.ok(Date.now() - t0 < 3000, `tarda ${Date.now() - t0} ms`);
+    ultima = (1n << 255n) - 1n;
+    assert.equal((await leerApertura(red)).ultima, undefined);
+  } finally {
+    cierra();
+    cierraSano();
+  }
 });

@@ -42,6 +42,7 @@ for _k, _v in ENTORNO.items():  # antes de abrir ninguna biblioteca: algunas lo 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
+from comun import de_paso  # noqa: E402
 from entrenar import entrenar as en  # noqa: E402
 from entrenar import formatos as fo  # noqa: E402
 from entrenar import modelo as mo  # noqa: E402
@@ -246,7 +247,7 @@ class EscritorLlama:
         self.gguf, self.man, self.config, self.formas, self.max_fichas, self.largo, self.r, self.gpu = Path(gguf), man, config, formas, max_fichas, -(-largo // 256) * 256, r, gpu
         self.filas, self.hilos, self.extra, self.clase, self.espera = filas, hilos or min(8, os.cpu_count() or 4), ["-fit", "off", *extra], clase or Servidor, espera
         self.fin, self.mu, self.leidas, self.escritas = set(man["fin"]), ru.Muestreo.de_manifiesto(man), 0, 0
-        self.carpeta = Path(tempfile.mkdtemp(prefix="anadido-", dir="/dev/shm" if Path("/dev/shm").is_dir() else None))
+        self.carpeta = de_paso.carpeta("anadido-", de_paso.memoria(4 * pq.tamano(formas)))
         self.lora, self.tiempos, self.rapido, self.cache, self.cache_cpu = None, {}, rapido, 0, 0.0
         if config.get("model_type") == "qwen3_5_text":
             self.FIJO, self.FIJO_SERVIDOR, self.POR_FICHA, self.POR_RANURA = lo_que_ocupa(config, self.gguf.stat().st_size)
@@ -385,7 +386,7 @@ class EscritorLlama:
         return {"f": f, "x": "largo"}
 
     def cerrar(self) -> None:
-        shutil.rmtree(self.carpeta, ignore_errors=True)
+        de_paso.quitar(self.carpeta)
 
 
 def lo_que_ocupa(c: dict, bytes_del_fichero: int) -> tuple[float, float, float, float]:

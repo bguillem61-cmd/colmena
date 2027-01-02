@@ -605,7 +605,8 @@ func TestFaltanPuestos(t *testing.T) {
 		c.red.Puestos[i].Apagado.Store(false)
 	}
 	hastaQue(t, "vuelve a cobrar", 30*time.Second, func() bool { return len(c.red.Finales(tipos.TRecibo)) >= antes+2 })
-	hastaQue(t, "nada pendiente", 20*time.Second, func() bool { return v.n.Estado().Pendientes == 0 })
+	// Mientras tanto sigue trabajando: en un ordenador lento casi siempre hay algo a medias.
+	hastaQue(t, "nada pendiente", 90*time.Second, func() bool { return v.n.Estado().Pendientes == 0 })
 	if err := v.parar(); err != nil {
 		t.Fatal(err)
 	}

@@ -232,14 +232,23 @@ func (x *aula) aprobarNota(p *publicos, e uint32, c *falsa.Carrera, mejora, supe
 	return sobre.ID(n.Fichero())
 }
 
-// enLaSemana7 es una red en la que por enseñar a su IA cobraron en la semana 0 dos cuentas, a (300) y b (100), y que en la 7 le enseña otra vez.
+// notaSinMejora le pone a la de una semana, cuando acaba, una nota que dice que no mejora: se paga lo mismo que sin ella, pero quien enseñó pasa a tener historia.
+func (x *aula) notaSinMejora(p *publicos, e uint32, c *falsa.Carrera) {
+	x.t.Helper()
+	x.reloj.en(max(x.r.Reglas.FinEpoca(e)+1, x.reloj.ahora().Unix()), 0)
+	x.pasos(2, time.Second)
+	x.aprobarNota(p, e, c, 0, 0, 0)
+}
+
+// enLaSemana7 es una red en la que por enseñar a su IA cobraron en la semana 0, que tuvo nota, dos cuentas, a (300) y b (100), y que en la 7 le enseña otra vez.
 func enLaSemana7(t *testing.T, ciegos, rotos []int, ias ...aspirantes.Aspirante) (x *aula, p *publicos, red *falsa.Carrera, u string) {
 	p = &publicos{m: map[string][]byte{}}
 	x = nuevaAula(t, func(y *perfil.Perfil) { y.Ensenar.Receta = recetaDeSiempre(t) }, conAspirantesMenos(&x, ciegos, rotos, ias...))
 	x.conNotas(p)
-	_, u0 := x.carrera("la de la semana 0", x.r.Puestos[0], 0, 100)
+	c0, u0 := x.carrera("la de la semana 0", x.r.Puestos[0], 0, 100)
 	x.todas(u0)
 	x.epoca(0, x.nodos(3))
+	x.notaSinMejora(p, 0, c0)
 	x.madurar(0)
 	x.hastaPagada(0, 60)
 	red, u = x.carrera("de la red", x.r.Puestos[1], 7, 60) // a 180 y b 60

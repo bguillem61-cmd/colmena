@@ -83,6 +83,23 @@ def test_las_que_siguen_acaban_igual(sitio):
     assert hechos.hechos(c.mesa.dir)["pagado_igual_que_aceptado"] and hechos.hechos(c.mesa.dir)["mismo_sha256"]
 
 
+def test_la_misma_cuenta_en_dos_ordenadores(sitio, tmp_path):
+    """Quien tiene dos ordenadores enseña en los dos con la misma cartera. Lo de los dos entra y nadie lo echa; y cuando uno se para y se despide, el otro sigue."""
+    a, k = sitio.crear(pasos_max=18, repasar=0.5, segundos=1.0), cu.Cuenta.nueva()
+    es = [rv.Equipo([a.url], tmp_path / n, c, desde=d) for n, c, d in (("casa", k, "127.0.0.7"), ("trabajo", k, "127.0.0.8"), ("otro", None, "127.0.0.9"))]
+    sitio.cosas += es
+    for e in es:
+        e.start()
+    hasta(lambda: a.mesa.paso >= 8, "ocho pasos", 60)
+    es[0].e.parar.set()
+    acaban(es)
+    cad, hecho = a.mesa.cad, lambda e: {x["id"] for x in map(json.loads, (e.linea.trabajo / "mis-aportes.jsonl").read_text().splitlines()) if x["que"] == "hecho"}
+    dentro = {x["id"] for e in cad.es if e.tipo == "paso" for x in e.c["aportes"] if x["cuenta"] == k.dir}
+    casa, trabajo = hecho(es[0]), hecho(es[1])
+    assert not any(map(cad.fuera, cad.cuentas)) and not casa & trabajo
+    assert len(casa - dentro) <= 1 and len(trabajo - dentro) <= 2 and len(trabajo) > len(casa) > 10  # a lo último de la carrera puede no darle tiempo
+
+
 def test_acaba_a_su_hora(sitio):
     """El reloj de una carrera no corre hasta que llega el primer equipo. Si además tiene hora de acabar, acaba entonces, y ninguna mesa puede cortarla antes ni alargarla."""
     fin = int(1000 * time.time()) + 4000
@@ -251,6 +268,14 @@ def test_mueren_la_mesa_y_sus_equipos_y_los_demas_acaban(sitio):
     assert sum(e.tipo == "relevo" for e in cad.es) == 1 and {e.resultado["huella"] for e in [*otros, nuevo]} == {cad.huella}
 
 
+def se_queda_atras(mesa):
+    """Esa mesa deja de mirar a las demás, desde que acaba la vuelta que tenga a medias: en un ordenador lento puede durar más de un segundo, y con una espera fija alcanzaba a la otra. Devuelve con qué vuelve a mirar."""
+    ya, mirar = threading.Event(), mesa.mirar
+    mesa.mirar = ya.set
+    hasta(ya.is_set, "que acabe la vuelta que tenía a medias")
+    return mirar
+
+
 def test_no_reparte_lo_siguiente_hasta_que_otra_tiene_lo_anterior(sitio, tmp_path):
     """Si no, al apagarse justo después de cerrar un paso, lo que hicieran los equipos con el siguiente no le valdría a nadie."""
     a = sitio.crear(repasar=0.0, segundos=0.0, huecos=4, relevo={"copia": 8.0, "calla": 5.0})
@@ -267,9 +292,7 @@ def test_no_reparte_lo_siguiente_hasta_que_otra_tiene_lo_anterior(sitio, tmp_pat
     hasta(lambda: a.mesa.mesas.url(b.cuenta.dir), "que la conozca")
     hace(pide(4))
     hasta(lambda: b.mesa.paso == 1 and a.mesa.copias, "que la siga")
-    r, mirar = pide(4), b.mesa.mirar
-    b.mesa.mirar = lambda: None  # la que sigue se queda atrás
-    time.sleep(0.6)
+    r, mirar = pide(4), se_queda_atras(b.mesa)
     hace(r)
     assert a.mesa.paso == 2 and b.mesa.paso == 1
     t, dado = time.monotonic(), []
@@ -285,12 +308,11 @@ def test_no_reparte_lo_siguiente_hasta_que_otra_tiene_lo_anterior(sitio, tmp_pat
 
 def test_la_votada_copia_lo_que_le_falta_antes_de_mandar(sitio):
     """Pasó una vez de cada veinte: votan a una mesa que va un paso por detrás de otra, y lo hecho con ese paso se perdía."""
-    a = sitio.crear(repasar=1.0, relevo={"copia": 0.0})
+    a = sitio.crear(repasar=1.0, segundos=2.0, relevo={"copia": 0.0})  # con pasos de medio segundo, en un ordenador lento se quedaba más atrás de lo que admite un voto
     b, c = sitio.mesa("b", de=[a]), sitio.mesa("c", de=[a])
     es = sitio.equipos(a, 3)
     hasta(lambda: b.mesa.paso >= 4 and len(b.mesa.cad.veteranas()) == 3 and b.mesa.mesas.url(c.cuenta.dir), "unos pasos", 60)
-    mirar, b.mesa.mirar = b.mesa.mirar, lambda: None  # se queda atrás
-    time.sleep(1.0)  # que acabe la vuelta que tuviera a medias
+    mirar = se_queda_atras(b.mesa)
     n = len(b.mesa.cad.es)
     hasta(lambda: len(c.mesa.cad.es) > n, "que la otra tenga uno más")
     for e in es:

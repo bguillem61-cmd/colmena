@@ -248,6 +248,7 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 	}
 	defer soltar()
 	matarMarcados(x.marca())
+	quitarPeritos(filepath.Join(Carpeta(x.cfg.Datos), "trabajo"))
 	defer func() {
 		x.cambiar(func(e *Estado) {
 			e.Fase, e.Detalle = Parado, ""
@@ -329,6 +330,15 @@ func (x *Ensenador) Correr(ctx context.Context) (err error) {
 		}
 	}
 	return ctx.Err()
+}
+
+// quitarPeritos borra las copias de una carrera que se bajaron para comprobar un paso discutido (equipo_cuenta.py, Perito) y se quedaron porque el programa murió a mitad: son decenas de GB. Con el cerrojo tomado, y sin
+// nada de otra vez en marcha, no las usa nadie.
+func quitarPeritos(trabajo string) {
+	l, _ := filepath.Glob(filepath.Join(trabajo, "perito-*"))
+	for _, d := range l {
+		_ = os.RemoveAll(d)
+	}
 }
 
 // errAMedias: se deja la carrera sin que haya acabado, para examinar a la IA o para pasar a otra. Quien solo quiere enseñar en una, sigue.
@@ -550,16 +560,29 @@ func (x *Ensenador) ensenar(ctx context.Context, pre Preparado, mesas []Mesa) er
 			} else {
 				_, deja = x.sinMesa(ctx, mesas, &sinVer)
 			}
-			if sinEntrar++; x.Estado().Fase != Buscando {
+			espera, porque := 0, "hay otra en la que conviene estar"
+			if sinVer > 0 { // no es que la otra sea mejor: de esta no queda nadie
+				porque = "su mesa no contesta o ya no la lleva"
+			}
+			switch e := x.Estado(); { // a quien espera su turno la mesa sí le contesta: a los nuevos se les hace sitio poco a poco, y quien se va pierde el suyo
+			case e.Fase == Buscando:
+				espera = sinEntrarVaA
+			case e.Fase == Esperando && e.Detalle == sinTrabajo:
+				espera = sinTrabajoVaA
+			}
+			if sinEntrar++; espera == 0 {
 				sinEntrar = 0
-			} else if !deja && sinEntrar >= 5 {
+			} else if !deja && sinEntrar >= espera {
 				x.cfg.Buscador.NoDeja(mesas[0].Carrera)
 				l, _, err := x.cfg.Buscador.Buscar(ctx)
-				deja = err == nil && l[0].Carrera != mesas[0].Carrera && l[0].NoPaga == ""
+				if deja = err == nil && l[0].Carrera != mesas[0].Carrera && l[0].NoPaga == ""; deja {
+					porque = "su mesa no me da trabajo"
+				}
 			}
 			if deja {
 				parado, medias, sigue = true, true, false
-				x.cfg.Registro.Printf("dejo la carrera %s: hay otra en la que conviene estar", mesas[0].Carrera[:12])
+				x.fase(Parando, "Dejo esta carrera, porque "+porque+".")
+				x.cfg.Registro.Printf("dejo la carrera %s: %s", mesas[0].Carrera[:12], porque)
 			}
 		}
 	}
@@ -617,6 +640,9 @@ const maxNoPudo = 5
 // cadaVigia es cada cuánto se mira si conviene pasar a otra carrera, y cadaMesa, si a la de ahora le queda alguna mesa.
 const cadaVigia, cadaMesa = 5 * time.Minute, time.Minute
 
+// Veces seguidas que se mira (cadaMesa) antes de irse a otra carrera que se pague: si no se consigue ni entrar, cinco; si ya está dentro y la mesa no le da trabajo, diez, que un apagón suyo lo arreglan antes las demás.
+const sinEntrarVaA, sinTrabajoVaA = 5, 10
+
 // sinMesa dice si a la carrera en la que se está ya no le queda ninguna mesa y hay otra en marcha: enseguida si las suyas contestan que van por otra, y si no contestan, a la tercera vez seguida. Quien enseña
 // insistiría un cuarto de hora él solo. aqui son las que siguen con ella.
 func (x *Ensenador) sinMesa(ctx context.Context, mesas []Mesa, sinVer *int) (aqui []Mesa, deja bool) {
@@ -644,6 +670,9 @@ func (x *Ensenador) hayOtraMejor(ctx context.Context, mesas []Mesa, sinVer *int)
 	aqui, deja := x.sinMesa(ctx, mesas, sinVer)
 	if len(aqui) == 0 || x.cfg.Buscador.Paga == nil {
 		return deja // donde no se paga por enseñar no se cambia por gusto
+	}
+	for i := range aqui { // que está dentro lo sabe él, aunque todavía no haya entregado nada: desde fuera no se ve
+		aqui[i].mia, aqui[i].dentro = true, []string{x.cfg.Firmante.Cuenta()}
 	}
 	l := x.cfg.Buscador.Mejor(ctx, aqui...)
 	return len(l) > 0 && l[0].NoPaga == ""

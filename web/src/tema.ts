@@ -18,7 +18,9 @@ export function ponerTema(t: Tema | null): void {
   }
 }
 
+/** Se cambia desde la cabecera y desde «Más»: el aviso es para que las dos digan lo mismo. */
 export function elegirTema(t: Tema): void {
   guardar("tema", t);
   ponerTema(t);
+  dispatchEvent(new Event("tema"));
 }

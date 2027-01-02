@@ -107,10 +107,20 @@ func (d *disco) cuentaDelDia(dia string) CuentaDelDia {
 	return c
 }
 
-func (d *disco) guardarCuenta(c CuentaDelDia) {
+// cuentaDeSiempre: quien ya trabajaba con un programa de antes, que no la llevaba, empieza por lo de hoy.
+func (d *disco) cuentaDeSiempre(hoy CuentaDelDia) CuentaDelDia {
+	var c CuentaDelDia
+	if leerJSON(d.ruta("siempre.json"), &c) != nil || c.Dia == "" {
+		return hoy
+	}
+	return c
+}
+
+func (d *disco) guardarCuenta(hoy, siempre CuentaDelDia) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.escribirJSON(d.ruta("hoy.json"), c) // es solo para enseñar: si falla no se pierde nada importante
+	d.escribirJSON(d.ruta("hoy.json"), hoy) // son solo para enseñarlas: si falla no se pierde nada importante
+	d.escribirJSON(d.ruta("siempre.json"), siempre)
 }
 
 // prueba es un objeto firmado con lo que demuestra que llegó a tiempo.

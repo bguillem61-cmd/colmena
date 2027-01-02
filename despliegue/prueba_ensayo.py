@@ -679,16 +679,203 @@ class Rehacer(unittest.TestCase):
 
 class Campanas(unittest.TestCase):
     def test_cada_campana_es_de_su_banco_y_de_su_modelo(self):
-        c, hay = json.loads((RAIZ / "despliegue/servidores.json").read_text()), 0
-        for perfil, f in c["campanas"].items():
-            if not (RAIZ / f).exists():
-                continue  # la definitiva se hace con las medidas de verdad; ensayo.py contratos se niega sin ella
-            hay += 1
-            k, b = json.loads((RAIZ / f).read_text()), (RAIZ / c["bancos"][perfil]).read_bytes()
-            l = [json.loads(x) for x in b.decode().splitlines()]
-            self.assertEqual((k["banco"], k["n"], k["manifiesto"]), (ensayo.sha(b), len(l), ensayo.sha((RAIZ / c["manifiesto"]).read_bytes())), perfil)
-            self.assertEqual(len({x["id"] for x in l}), len(l), perfil)
-        self.assertGreater(hay, 0)
+        hay = []
+        for conf in ("servidores.json", "servidor-ensayo.json"):
+            c = json.loads((AQUI / conf).read_text())
+            for perfil, f in c["campanas"].items():
+                hay.append(perfil)
+                k, b = json.loads((RAIZ / f).read_text()), (RAIZ / c["bancos"][perfil]).read_bytes()
+                l = [json.loads(x) for x in b.decode().splitlines()]
+                self.assertEqual((k["banco"], k["n"], k["manifiesto"]), (ensayo.sha(b), len(l), ensayo.sha((RAIZ / c["manifiesto"]).read_bytes())), perfil)
+                self.assertEqual(len({x["id"] for x in l}), len(l), perfil)
+        self.assertEqual(sorted(hay), ["definitivo", "ensayo-cerrado", "ensayo-publico"])
+
+
+class EnsayoPublico(unittest.TestCase):
+    """El que va antes de la red de verdad: un servidor con los nueve puestos, la IA pequeña y las reglas del sorteo sacadas de la red creada (ENSAYO-PUBLICO.md)."""
+    CONF = json.loads((AQUI / "servidor-ensayo.json").read_text())
+
+    def setUp(self):
+        self.addCleanup(mock.patch.stopall)
+        ensayo.D.mkdir(parents=True, exist_ok=True)
+        self.c = self.CONF | {"codigo_copia": C["codigo_copia"], "responsable": "Empresa de Prueba SL", "contacto": "hola@ejemplo.invalid", "programa": C["programa"]}
+        mock.patch.object(ensayo, "conf", lambda: self.c).start()
+        mock.patch.object(ensayo, "textos_sin_rellenar", lambda: []).start()
+        mock.patch.object(ensayo, "maquinas", lambda: {"m": {"id": "m1"}}).start()
+        puestos = {str(n): f"0x{n + 1:040x}" for n in range(9)}
+        mock.patch.object(ensayo, "altas", lambda: {"m": {"id": "m1", "url": "https://m.prueba", "ip": "192.0.2.1", "pais": "ES", "publicas": {"clave_x": equis(1), "servicio": "0x" + "1" * 40, "puestos": puestos}}}).start()
+        for f in (*ensayo.D.glob("copia-llaves-*.json"), *ensayo.D.glob("*ensayo-publico*.json"), ensayo.D / "regla.json"):
+            f.unlink(missing_ok=True)
+        ensayo.guardar("reiniciados.json", {"m": "m1"})
+        ensayo.guardar("copia-llaves-1.json", {"codigo": CODIGO, "paquetes": [paquete("m", puestos)]})
+
+    def test_nace_con_un_servidor_la_ia_pequena_y_tiempo_para_publicar(self):
+        corre = mock.patch.object(ensayo, "corre", return_value="").start()
+        ensayo.contratos("ensayo-publico", False)
+        o = list(map(str, corre.call_args.args))
+        tras = lambda x: o[o.index(x) + 1]
+        self.assertEqual((o[1], tras("--perfil"), tras("--ia"), tras("--empieza-en")), ("desplegar", "ensayo-publico", self.c["ia"], "14"))
+        self.assertEqual([pathlib.Path(x).name for x in tras("--trabajo").split(",")], ["ensayo-publico.json", "banco.jsonl"])
+        self.assertIn("--solo-estimar", o)
+        with self.assertRaises(SystemExit) as x:  # con la configuración de las redes cerradas no se crea por error
+            self.c = C | {"responsable": "X", "contacto": "x@x"}
+            ensayo.contratos("ensayo-publico", True)
+        self.assertRegex(str(x.exception), "tienen que contestar|servidor-ensayo.json")
+
+    def test_las_reglas_salen_de_la_red_creada(self):
+        sin = dict(dias=14, semanas=7, lista="https://ejemplo.org/apuntados")
+        with self.assertRaises(SystemExit) as x:
+            ensayo.reglas(**sin)
+        self.assertIn("primero hay que crear la red", str(x.exception))
+        genesis = int(time.time()) + 100_000
+        ensayo.guardar("red-ensayo-publico.json", {"perfil": {"dia": 12342}, "cuentas_empresa": ["0x" + "b" * 40, "0x" + "a" * 40], "contratos": {"genesis": genesis, "liquidador": "0x" + "AB" * 20}})
+        dice = mock.patch.object(ensayo.subprocess, "run", return_value=mock.Mock(stderr="red silla: todavía no: la lista se cierra el …")).start()
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            ensayo.reglas(**sin)
+        r = ensayo.leer("regla.json")
+        self.assertEqual({k: r[k] for k in ("perfil", "desde", "dia", "semanas", "ensayo", "azar")}, {"perfil": "definitivo", "desde": genesis, "dia": 12342, "semanas": 7, "ensayo": "0x" + "ab" * 20, "azar": "drand"})
+        self.assertEqual((r["corte"] - genesis, r["excluidas"]), (14 * 7 * 12342, ["0x" + "a" * 40, "0x" + "b" * 40]))
+        self.assertGreaterEqual(r["espera"], 34 * 12342 + 86400)
+        self.assertIn(ensayo.fecha(r["corte"] + r["espera"]), s.getvalue())
+        for mal in ({"semanas": 2}, {"semanas": 15}, {"lista": ""}):
+            with self.assertRaises(SystemExit):
+                ensayo.reglas(**sin | mal)
+        dice.return_value.stderr = "red silla: las reglas del sorteo no valen"
+        with self.assertRaises(SystemExit) as x:
+            ensayo.reglas(**sin)
+        self.assertIn("no admite esas reglas", str(x.exception))
+        self.assertFalse((ensayo.D / "regla.json").exists())
+        # Cuando la red ya ha empezado no se pueden cambiar.
+        ensayo.guardar("regla.json", r)
+        with mock.patch.object(ensayo.time, "time", lambda: genesis + 10), self.assertRaises(SystemExit) as x:
+            ensayo.reglas(**sin)
+        self.assertIn("hacer trampa", str(x.exception))
+
+    def cerrada(self, hace):
+        """Las reglas del sorteo, con la lista cerrada hace esos segundos, después de catorce días."""
+        corte = int(time.time()) - hace
+        ensayo.guardar("regla.json", {"desde": corte - 14 * 7 * 12342, "corte": corte, "dia": 12342})
+        self.addCleanup(lambda: (ensayo.D / "regla.json").unlink(missing_ok=True))
+
+    def test_ningun_puesto_se_da_antes_de_cerrar_la_lista(self):
+        """A quien tiene un puesto le toca un día abrir la carrera: con cuatro cuentas suyas se lleva casi todo lo de ese día, y acababa con tres puestos de la red de verdad. Y con tres de fuera antes de pagar el último día
+        que cuenta, ese pago se puede parar, y sin él no hay lista."""
+        quien, estado, fuera, puestos, c = "0x" + "c" * 40, {13: "espera", 12: "ventana"}, set(), list(range(9)), ensayo.conf()
+        ensayo.guardar("vigente.json", {"perfil": "ensayo-publico"})
+        mock.patch.object(ensayo, "bajar", lambda *a: json.dumps({"puestos": [{"silla": n, "en_linea": True, "empresa": n not in fuera} for n in range(9)],
+                                                                  "epocas": [{"epoca": 15, "estado": "abierta"}, {"epoca": 14, "estado": "espera"}, *({"epoca": n, "estado": x} for n, x in estado.items())]}).encode()).start()
+        mock.patch.object(ensayo, "conf", lambda: c | {"servidores": {"m": c["servidores"]["m"] | {"puestos": puestos}}}).start()
+        escribe = mock.patch.object(ensayo, "escribir_cesion", side_effect=SystemExit("se escribe")).start()
+
+        def dice(numero):
+            (ensayo.D / f"puesto-{numero}.json").unlink(missing_ok=True)
+            with self.assertRaises(SystemExit) as x:
+                ensayo.ceder(numero, quien, [], "")
+            return str(x.exception)
+        (ensayo.D / "regla.json").unlink(missing_ok=True)
+        self.assertIn("ensayo.py reglas", dice("9"))
+        self.cerrada(hace=-60)
+        self.assertRegex(dice("9"), "(?s)se cierra el .*los nueve puestos son nuestros.*cuentas suyas.*la nota")
+        escribe.assert_not_called()
+        self.cerrada(hace=1)
+        self.assertEqual(dice("9"), "se escribe")
+        fuera.add(8), puestos.remove(8)
+        self.assertEqual(dice("8"), "se escribe")
+        puestos.remove(7)  # ya anunciado, aunque todavía lo llevemos nosotros: el tercero no
+        self.assertRegex(dice("7"), "(?s)ya se han dado dos puestos.*el último día que cuenta.*parar un pago")
+        fuera.add(7)
+        self.assertRegex(dice("7"), "ya se han dado dos puestos")
+        self.assertEqual(dice("8"), "se escribe")  # si su dueño desaparece, ese sí se le puede dar a otra persona
+        estado[13] = "sin_informe"  # el último día no lo cobra nadie, pero el de antes sigue por pagar
+        self.assertRegex(dice("7"), "ya se han dado dos puestos")
+        estado.update({12: "pagada"})
+        self.assertEqual(dice("7"), "se escribe")
+        estado.update({13: "pagada"})
+        self.assertEqual(dice("7"), "se escribe")
+        estado.clear()  # si no se sabe, no
+        mock.patch.object(ensayo, "bajar", lambda *a: json.dumps({"puestos": [{"silla": n, "en_linea": True, "empresa": n not in fuera} for n in range(9)]}).encode()).start()
+        self.assertRegex(dice("7"), "ya se han dado dos puestos")
+
+    def test_un_puesto_pasa_a_una_persona_de_fuera(self):
+        """Con los nueve puestos en un servidor nuestro, al apagarlo la red se pararía casi diez días. Por eso se dan antes, uno al día, cuando la lista del sorteo ya está cerrada."""
+        quien, mudos, hechas = "0x" + "c" * 40, set(), []
+        self.cerrada(hace=6 * 86400)
+        mock.patch.object(ensayo, "bajar", lambda *a: json.dumps({"puestos": [{"silla": n, "en_linea": n + 1 not in mudos, "empresa": True} for n in range(9)], "epocas": [{"epoca": 20, "estado": "abierta"}, {"epoca": 13, "estado": "pagada"}]}).encode()).start()
+        mock.patch.object(ensayo.time, "sleep", lambda _: None).start()
+        guarda = mock.patch.object(ensayo, "guardar_conf").start()
+        acepta = [True]
+        f = ensayo.D / "puesto-9.json"
+        self.addCleanup(lambda: f.unlink(missing_ok=True))
+        f.unlink(missing_ok=True)
+        caduca = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() + 86400))
+
+        def corre(*o):
+            hechas.append(("redacta", *map(str, o)))
+            pathlib.Path(o[o.index("--salida") + 1]).write_text(json.dumps({"puesto": {"numero": 9, "entra": quien}, "caduca": caduca}))
+            return "Hará esto" if acepta[0] else "Quien entra todavía no lo ha aceptado, y sin eso…"
+        mock.patch.object(ensayo, "corre", corre).start()
+        nuestros = [9]
+        mock.patch.object(ensayo, "suyos", lambda i, perfil: list(range(nuestros[0]))).start()
+        mock.patch.object(ensayo, "orden", lambda simulacros, firman, primero, permitir: hechas.append(("orden", [x.name for x in permitir]))).start()
+        envios = iter([mock.Mock(returncode=1, stderr="firman 0 puestos y hacen falta 6"), mock.Mock(returncode=0, stdout="Anunciada. Se podrá hacer desde el 8-1")])
+        mock.patch.object(ensayo.subprocess, "run", lambda o, **k: hechas.append(("envía", *o)) or next(envios)).start()
+
+        def negado(dice, *o):
+            with self.assertRaises(SystemExit) as x:
+                ensayo.ceder(*o, [], "")
+            self.assertIn(dice, str(x.exception))
+            guarda.assert_not_called()
+        ensayo.guardar("vigente.json", {})
+        negado("todavía no hay red", "9", quien)
+        ensayo.guardar("vigente.json", {"perfil": "ensayo-publico"})
+        negado("di qué puesto", "10", quien)
+        negado("di qué puesto", "9", None)
+        mudos.add(7)
+        negado("no contestan los puestos 7", "9", quien)
+        acepta[0] = False
+        negado("todavía no lo ha aceptado", "7", quien)  # el que no contesta sí se le puede dar a otra persona
+        self.assertEqual([h[0] for h in hechas], ["redacta"])  # sin que lo acepte no se da ninguna orden
+        self.assertFalse((ensayo.D / "puesto-7.json").exists())  # y la próxima vez se empieza de nuevo
+        mudos.clear()
+        hechas.clear()
+        acepta[0] = True
+        with contextlib.redirect_stdout(io.StringIO()) as s:
+            ensayo.ceder("9", quien, [], "")
+        self.assertEqual([h[0] for h in hechas], ["redacta", "orden", "envía", "envía"])  # la primera vez aún no habían firmado
+        o = hechas[0]
+        self.assertEqual((o[o.index("--numero") + 1], o[o.index("--entra") + 1], hechas[1][1]), ("9", quien, ["nueva-puesto-9.json"]))
+        self.assertEqual(hechas[2][hechas[2].index("--paga") + 1], str(ensayo.S / "desplegador"))
+        self.assertIn("Anunciada", s.getvalue())
+        self.assertEqual(guarda.call_args.args[0]["servidores"]["m"]["puestos"], list(range(8)))  # mirar deja de buscarlo en el nuestro
+        # Con cinco nuestros no llegan las firmas: dice qué tienen que hacer los demás. Al repetirla no escribe otra decisión, que no valdría con las firmas que ya tiene.
+        f.unlink()
+        guarda.reset_mock()
+        hechas.clear()
+        nuestros[0] = 5
+        faltan = mock.Mock(returncode=1, stderr="red silla: firman 5 puestos y hacen falta 6. No se ha enviado nada")
+        envios = iter([faltan, faltan, mock.Mock(returncode=0, stdout="Anunciada")])  # la segunda vez, la firma de fuera tarda un momento en verse
+        with self.assertRaises(SystemExit) as x, contextlib.redirect_stdout(io.StringIO()):
+            ensayo.ceder("9", quien, [], "")
+        self.assertRegex(str(x.exception), r"(?s)quedan 5 puestos nuestros: tienen que firmar también 1 o más.*silla accion firmar puesto-9\.json --datos /var/lib/red.*repite esta misma orden")
+        guarda.assert_not_called()
+        with contextlib.redirect_stdout(io.StringIO()):
+            ensayo.ceder("9", quien.upper().replace("0X", "0x"), [], "")
+        self.assertEqual([h[0] for h in hechas], ["redacta", "orden", "envía", "envía", "envía"])
+        guarda.assert_called_once()
+        # Repetida más tarde, dice cómo ha quedado. Si la han vetado, el puesto sigue siendo nuestro y la próxima vez se escribe otra.
+        nuestros[0] = 9
+        for dicho, dice, quedan, sigue in (("Ya está hecha.", f"ya es de {quien}", list(range(8)), True), ("La han vetado: no se hará.", "no cambia de manos", list(range(9)), False),
+                                           ("Nadie la hizo a tiempo y ya no vale.", "no cambia de manos", list(range(9)), False)):
+            f.write_text(json.dumps({"puesto": {"numero": 9, "entra": quien}, "caduca": caduca}))
+            envios = iter([mock.Mock(returncode=0, stdout=dicho)])
+            with contextlib.redirect_stdout(io.StringIO()) as s:
+                try:
+                    ensayo.ceder("9", quien, [], "")
+                except SystemExit as x:
+                    print(x)
+            self.assertIn(dice, s.getvalue())
+            self.assertNotIn("será de", s.getvalue())
+            self.assertEqual((guarda.call_args.args[0]["servidores"]["m"]["puestos"], f.exists()), (quedan, sigue))
 
 
 class Copia(unittest.TestCase):

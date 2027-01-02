@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"colmena/interno/ensenar"
 	"colmena/interno/libro"
 	"colmena/interno/premios"
 
@@ -23,8 +24,8 @@ type Examinable struct {
 // ErrTodavia: a los registros de una semana aún les puede faltar algo. Hay que volver a mirarlo.
 var ErrTodavia = errors.New("todavía no están enteros los registros de esa semana")
 
-// DosCarreras: esa semana hay dos carreras que se podrían pagar, abiertas por puestos distintos, y ninguna releva a la otra. Sin nota no se sabe cuál es la de verdad: si se examinara la de más
-// unidades, un solo puesto se podría inventar una en la que solo enseñan cuentas suyas, y ponerle la nota con ellas.
+// DosCarreras: esa semana hay dos carreras que se podrían pagar, y ninguna releva a la otra porque se hubiera quedado a medias. Sin nota no se sabe cuál es la de verdad, y lo decide una persona: a la que se examine le ponen la nota los que enseñan en ella, así que un solo puesto
+// se podría inventar una con cuentas suyas y ponérsela él. Por eso tampoco vale elegir por quién está en cada una: a unos les bastaría una cuenta conocida con mucho peso, y a otros, la gente de la buena.
 type DosCarreras struct {
 	Carreras [2]string // la de más unidades, primero
 	Puestos  [2]int    // qué puesto abrió cada una, desde 1
@@ -56,22 +57,37 @@ func (c Comienzos) releva(b, a *premios.Registros, corte int64) bool {
 	return false
 }
 
-// laOtra busca, entre las que se podrían pagar, una que compita con la elegida: de otro puesto, con trabajo comprobado y sin que una releve a la otra.
-func (a *Asiento) laOtra(l eleccion, corte int64) *DosCarreras {
+// acabo dice si una carrera de esa semana llegó a su final. De qué semana es lo dice cuándo cerró su primer paso, con la misma cuenta que al abrirla: en el último rato de una semana ya se abren las de la siguiente. O dónde tiene casi todos
+// sus pasos. Así no cuenta la de la semana de antes, que puede cerrar tarde su último paso.
+func (a *Asiento) acabo(r *premios.Registros, e uint32) bool {
+	desde, hasta, _ := tramoDe(a.r, e)
+	semana := ensenar.Semana{Genesis: a.r.InicioEpoca(0), Dura: (hasta - desde) / 1000}
+	_, abrio, _ := r.Abrio()
+	dentro, fuera := 0, 0
+	for _, x := range r.Cadena {
+		if x.Paso && desde <= x.Ms && x.Ms < hasta {
+			dentro++
+		} else if x.Paso {
+			fuera++
+		}
+	}
+	return (dentro > fuera || semana.De(abrio/1000) == int64(e)) && r.Cadena[len(r.Cadena)-1].Fin
+}
+
+// laOtra busca, entre las que se podrían pagar, una que compita con la elegida: con trabajo comprobado y sin que una releve a la otra. También si es del mismo puesto: el que se reinicia sigue con la suya, y el que la pierde abre otra que dice
+// a cuál sigue, así que dos sueltas suyas no salen solas. Y también si la elegida releva a una que ya había llegado a su final: todas acaban un rato antes que su semana, y en ese hueco un puesto malo podía abrir la que la sigue, con cuentas
+// suyas y más trabajo inventado, y ponerse la nota cualquier semana.
+func (a *Asiento) laOtra(e uint32, l eleccion, corte int64) *DosCarreras {
 	c := a.comienzos()
-	abre := func(r *premios.Registros) (quien common.Address, puesto int) { // se compara la cuenta: el mismo puesto puede haber cambiado de manos esa semana
+	abre := func(r *premios.Registros) int {
 		quien, ms, _ := r.Abrio()
 		i, _ := a.r.Sillas().De(quien, ms/1000)
-		return quien, i + 1
+		return i + 1
 	}
 	mia := l.todas[slices.IndexFunc(l.todas, func(x candidata) bool { return x.s == l.s })]
-	yo, mio := abre(mia.r)
 	for _, x := range l.todas {
-		if x.s == l.s || x.s.T == 0 {
-			continue
-		}
-		if q, suyo := abre(x.r); q != yo && !c.releva(x.r, mia.r, corte) && !c.releva(mia.r, x.r, corte) {
-			return &DosCarreras{[2]string{mia.s.Carrera, x.s.Carrera}, [2]int{mio, suyo}}
+		if x.s != l.s && x.s.T > 0 && !c.releva(x.r, mia.r, corte) && (!c.releva(mia.r, x.r, corte) || a.acabo(x.r, e)) {
+			return &DosCarreras{[2]string{mia.s.Carrera, x.s.Carrera}, [2]int{abre(mia.r), abre(x.r)}}
 		}
 	}
 	return nil
@@ -93,7 +109,7 @@ func (a *Asiento) porQueNo(ctx context.Context, e uint32, corte int64) error {
 
 // ParaExaminar dice qué se examina de una semana: la carrera que se pagaría sin nota, contando lo que hubiera cerrado a esa hora (Unix), y hasta su último paso. A todos los
 // puestos les sale lo mismo: es la regla de pagar, con la cadena cortada en el mismo sitio. Una carrera acaba con su semana, y su último paso se puede cerrar un poco tarde: si ya ha acabado, es ese, que
-// es el que guardan las mesas. nil si esa semana no se enseñó nada que se pueda pagar. *DosCarreras si no lo puede decidir la regla.
+// es el que guardan las mesas. nil si esa semana no se enseñó nada que se pueda pagar. *DosCarreras si compiten dos.
 func (a *Asiento) ParaExaminar(ctx context.Context, e uint32, hora int64) (*Examinable, error) {
 	if !a.ensena() || a.c.Carreras == nil {
 		return nil, nil
@@ -116,7 +132,7 @@ func (a *Asiento) ParaExaminar(ctx context.Context, e uint32, hora int64) (*Exam
 		}
 		return nil, nil
 	}
-	if d := a.laOtra(l, hora*1000); d != nil {
+	if d := a.laOtra(e, l, hora*1000); d != nil {
 		return nil, d
 	}
 	u, ok := a.c.Carreras.La(l.x.Carrera)

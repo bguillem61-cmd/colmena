@@ -126,23 +126,50 @@ func FicheroPorResumen(ctx context.Context, datos string, puertas []string, sha 
 	}
 	c := clienteVersiones()
 	defer c.CloseIdleConnections()
+	ctx, parar := context.WithCancel(ctx)
+	defer parar()
+	type dado struct {
+		b   []byte
+		err error
+	}
+	dan, quedan, pedidas := make(chan dado, len(puertas)), puertas, 0
+	pedir := func() {
+		if len(quedan) == 0 {
+			return
+		}
+		p := quedan[0]
+		quedan, pedidas = quedan[1:], pedidas+1
+		go func() {
+			b, err := traerCorto(ctx, c, strings.TrimSuffix(p, "/")+"/v1/ficheros/"+sha)
+			if err == nil && sobre.ID(b) != sha {
+				err = fmt.Errorf("%s ha dado un fichero que no es el acordado", p)
+			}
+			dan <- dado{b, err}
+		}()
+	}
 	fallos := []error{errors.New("ninguna puerta da el fichero " + sha[:12])}
-	for _, p := range puertas {
-		b, err := traerCorto(ctx, c, strings.TrimSuffix(p, "/")+"/v1/ficheros/"+sha)
-		if err == nil && sobre.ID(b) != sha {
-			err = fmt.Errorf("%s ha dado un fichero que no es el acordado", p)
+	otra := time.NewTicker(esperaPuerta)
+	defer otra.Stop()
+	for pedir(); pedidas > 0; {
+		select {
+		case x := <-dan:
+			if x.err == nil {
+				if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err == nil {
+					_ = escribirEntero(ruta, x.b, 0o600) // solo ahorra bajarlo otra vez
+				}
+				return x.b, nil
+			}
+			fallos, pedidas = append(fallos, x.err), pedidas-1
+			pedir()
+		case <-otra.C:
+			pedir()
 		}
-		if err != nil {
-			fallos = append(fallos, err)
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(ruta), 0o700); err == nil {
-			_ = escribirEntero(ruta, b, 0o600) // solo ahorra bajarlo otra vez
-		}
-		return b, nil
 	}
 	return nil, errors.Join(fallos...)
 }
+
+// esperaPuerta es lo que se espera a una puerta antes de preguntar también a la siguiente. Cualquiera pone la suya: una que acepta y no contesta nunca dejaba sin el fichero a quien tuviera prisa, aunque lo tuvieran todas las demás.
+var esperaPuerta = 2 * time.Second
 
 // TraerDePuertas pide algo público a las puertas, por orden, hasta que una conteste.
 func TraerDePuertas(ctx context.Context, puertas []string, ruta string) ([]byte, error) {

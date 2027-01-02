@@ -1,0 +1,71 @@
+# La página en los tres motores: el de Safari (todos los iPhone y los Mac), el de Firefox y el de Chrome. Enfrente, puertas y programa de mentira:
+# no toca ninguna red. Lo que un motor no sabe hacer en las pruebas sale en el resumen como «NO SE COMPRUEBA».
+name: navegadores
+on:
+  push:
+    branches: ["laboratorio-*", "navegadores"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prueba:
+    strategy:
+      fail-fast: false
+      matrix:
+        navegador: [webkit, firefox, chromium]
+    name: ${{ matrix.navegador }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NAVEGADOR: ${{ matrix.navegador }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: La página y el navegador
+        run: |
+          npm ci
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps "$NAVEGADOR"
+          if [ "$NAVEGADOR" = webkit ]; then sudo apt-get install -y -q --no-install-recommends glib-networking; fi  # sin él, este WebKit no sabe abrir https
+          npm run build
+      - name: Todas las pantallas
+        env:
+          FOTOS: ${{ runner.temp }}/fotos
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 --test-timeout=1500000 --test-reporter=spec pruebas/pagina.mjs pruebas/pagina-dentro.mjs pruebas/portada.mjs 2>&1 | tee "$RUNNER_TEMP/salida.txt"
+      - name: La que enseña una puerta cualquiera no pide nada a otro sitio
+        run: |
+          go build -o "$RUNNER_TEMP/ayudante" ./pruebas/ayudante
+          RAIZ_WEB=dist "$RUNNER_TEMP/ayudante" puerta 127.0.0.1:7801,127.0.0.1:7802 &
+          for i in $(seq 50); do curl -fs http://127.0.0.1:7801/v1/salud && break; sleep 0.2; done
+          node pruebas/cualquier-puerta.mjs http://127.0.0.1:7801/ > "$RUNNER_TEMP/pide.json"
+          node -e '
+            const x = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const fuera = x.peticiones.filter((p) => !/^(http:\/\/127\.0\.0\.1:780[12]\/|data:|blob:)/.test(p.url));
+            const vacias = Object.keys(x.textos).filter((k) => x.textos[k].trim().length < 40);
+            console.log(Object.keys(x.textos).length, "pantallas,", x.peticiones.length, "peticiones,", x.letras, "letras");
+            if (x.fallos.length || fuera.length || vacias.length) { console.log(JSON.stringify({ fallos: x.fallos, fuera, vacias }, null, 1)); process.exit(1); }
+          ' "$RUNNER_TEMP/pide.json"
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### $NAVEGADOR"
+            grep -E "^ℹ (tests|pass|fail) " "$RUNNER_TEMP/salida.txt" | sed 's/^ℹ /- /'
+            grep -hoE "NO SE COMPRUEBA.*|^✖ [^(]*" "$RUNNER_TEMP/salida.txt" | sort -u | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: paginas-${{ matrix.navegador }}
+          path: |
+            ${{ runner.temp }}/fotos/*.png
+            ${{ runner.temp }}/salida.txt
+            ${{ runner.temp }}/pide.json
+          if-no-files-found: ignore

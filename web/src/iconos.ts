@@ -9,12 +9,17 @@ const trazos: Record<string, string> = {
   estado: "M2 10.5h3.5L8 4l4 12.5 2.5-6H18",
   moneda: "M10 2.5l6.5 3.75v7.5L10 17.5l-6.5-3.75v-7.5zM10 6.75l2.8 1.62v3.26L10 13.25l-2.8-1.62V8.37z",
   mas: "M3 5.5h14M3 10h14M3 14.5h14",
+  rayo: "M11 2.5L4.5 11.25H9.5L8.75 17.5 15.5 8.5h-5.25z",
+  movil: "M6 2.5h8v15H6zM9 14.75h2",
+  compartir: "M10 12.5V3M6.75 6L10 2.75 13.25 6M6.5 8.75h-3v8.5h13v-8.5h-3",
+  como: `${circulo}M7.9 8a2.1 2.1 0 1 1 3 1.9c-.6.35-.9.75-.9 1.5M10 13.9v.1`,
+  ias: "M3.25 16.75V11h3.5v5.75M8.25 16.75v-13h3.5v13M13.25 16.75V7.5h3.5v9.25M2 16.75h16",
   ordenador: `${pantalla}M6.75 8.9L9 11l4.25-4.4`,
   enviar: "M3.5 10h13M11.25 4.75L16.5 10l-5.25 5.25",
   flecha: "M3.5 10h13M11.25 4.75L16.5 10l-5.25 5.25",
   punta: "M7.5 4.5L13 10l-5.5 5.5",
-  parar: "M6 6h8v8H6z",
-  pausa: "M7.25 5v10M12.75 5v10",
+  parar: "M5.5 5.5h9v9h-9z",
+  pausa: "M6.25 5.25h1.5v9.5h-1.5zM12.25 5.25h1.5v9.5h-1.5z",
   copiar: "M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7",
   aviso: "M10 3.25l7.5 13.25h-15zM10 8.25v4M10 14.25v.25",
   info: `${circulo}M10 9.25V14M10 6.25v.25`,
@@ -50,7 +55,7 @@ export function icono(nombre: keyof typeof trazos | string, clase = "icono"): SV
   return s(
     "svg",
     { clase, viewBox: "0 0 20 20", width: 20, height: 20, "aria-hidden": "true", focusable: "false" },
-    s("path", { d: trazos[nombre] ?? "", fill: nombre === "parar" ? "currentColor" : "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "square", "stroke-linejoin": "miter" }),
+    s("path", { d: trazos[nombre] ?? "", fill: ["parar", "pausa", "seguir"].includes(nombre) ? "currentColor" : "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "square", "stroke-linejoin": "miter" }),
   );
 }
 
@@ -90,5 +95,24 @@ export function rotulo(nombre: string): Element {
   return s("svg", { clase: "rotulo", viewBox: `-1 0 ${(x - 1.6).toFixed(1)} 13`, "aria-hidden": "true", focusable: "false" }, trazos);
 }
 
-/** Ilustración de publico/dibujos. Es adorno: no dice nada que no esté en el texto. */
-export const dibujo3d = (nombre: string, clase = "") => h("img", { src: `dibujos/${nombre}.webp`, alt: "", clase, loading: "lazy", decoding: "async" });
+/**
+ * Ilustración de publico/dibujos. Es adorno: no dice nada que no esté en el texto. Si no llega se esconde, sin mover lo demás, que un iPhone pondría en su sitio una imagen
+ * rota. Y se vuelve a pedir: al recuperar la conexión o, si no se había perdido, un par de veces, que casi siempre es un corte pasajero.
+ */
+export function dibujo3d(nombre: string, clase = ""): HTMLImageElement {
+  const src = `dibujos/${nombre}.webp`;
+  const i = h("img", { src, alt: "", clase, loading: "lazy", decoding: "async" });
+  const pide = () => {
+    if (!i.isConnected) return;
+    i.removeAttribute("src"); // Safari recuerda que falló: con la misma dirección puesta encima contesta «error» sin pedirla
+    i.src = src;
+  };
+  let veces = 0;
+  i.addEventListener("load", () => i.style.removeProperty("visibility"));
+  i.addEventListener("error", () => {
+    i.style.setProperty("visibility", "hidden");
+    if (!navigator.onLine) addEventListener("online", pide, { once: true });
+    else if (++veces < 3) setTimeout(pide, veces * 3000);
+  });
+  return i;
+}

@@ -100,6 +100,10 @@ func (s *servidor) control(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.PathValue("orden") {
 	case "abrir":
+		if s.a.ctx.Err() != nil { // si enseñara su página, quien pregunta se iría y no quedaría ninguno abierto
+			fallo(w, http.StatusServiceUnavailable, "cerrando", "Me estoy cerrando.")
+			return
+		}
 		responder(w, 200, map[string]string{"url": s.entrada()})
 	case "salir":
 		responder(w, 200, map[string]string{"url": ""})
@@ -585,7 +589,7 @@ func (a *App) Estado() Estado {
 	var en EstadoNodo
 	if a.nodo != nil {
 		en = a.nodo.Estado()
-		e.Hoy = en.Hoy
+		e.Hoy, e.Siempre = en.Hoy, en.Siempre
 		if en.Aviso != "" {
 			e.Avisos = append(e.Avisos, Aviso{"nodo", en.Aviso})
 		}

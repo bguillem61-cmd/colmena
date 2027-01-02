@@ -1,0 +1,66 @@
+{
+ "programa": {
+  "url": "",
+  "sha256": ""
+ },
+ "ordenes": [],
+ "llaves": {
+  "publicas": {},
+  "solo_hasta": 0
+ },
+ "codigo_copia": "",
+ "tope_mes": 45,
+ "servidores": {
+  "m": {
+   "empresa": "vultr",
+   "region": "mad",
+   "plan": "vc2-4c-8gb",
+   "imagen": 2284,
+   "puestos": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "contesta": true,
+   "arbitro": true,
+   "pais": "ES"
+  }
+ },
+ "responsable": "",
+ "contacto": "",
+ "dominio": "",
+ "arbitros_de_fuera": [],
+ "contestadores_de_reserva": [
+  {
+   "clave_x": "UXHBjBW9_UVBABfjv77xTC8Qf1LnJVgCd44kWMQnwi8",
+   "nodo": "0xd568bc0287ee454e8e9b9f81f631edca50509991",
+   "pais": "EU"
+  },
+  {
+   "clave_x": "2IJOlKu1d_bOZl71Hidt-KGNNAvjAwgiZbUGAwKVPk0",
+   "nodo": "0x7bfb7c5e7e244d6891fb0412c3d1055bb9b399a0",
+   "pais": "EU"
+  },
+  {
+   "clave_x": "YjZhyTfIL571KfKIGYGPMy5thuP4tfawLGmLKqs40FM",
+   "nodo": "0xdd60797ecfff6e1ae0d3a9acbd3fdcbbef4c43f0",
+   "pais": "EU"
+  }
+ ],
+ "ia": "Qwen3.5 de 4.000 millones",
+ "empieza_en": 14,
+ "manifiesto": "spec/manifiestos/qwen3.5-4b.json",
+ "campanas": {
+  "ensayo-publico": "despliegue/campanas/ensayo-publico.json"
+ },
+ "bancos": {
+  "ensayo-publico": "mejora/datos/es-1/banco.jsonl"
+ },
+ "cuenta_empresa": "0x42b6908cb30a7e88e70738ee2eb46fc4c134bc48"
+}

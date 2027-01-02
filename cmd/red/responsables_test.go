@@ -90,7 +90,7 @@ func TestResponsables(t *testing.T) {
 		!strings.Contains(sal, "Empresa, S.L. · hola@empresa.example · ES · viene escrito en el programa · ahora no contesta") || strings.Count(sal, "OJO") != 1 {
 		t.Fatal(n, sal, mal)
 	}
-	if n, sal, mal := con("preguntar", "¿Hola?"); n == 0 || !strings.Contains(sal, "Taller de Ana") || !strings.Contains(mal, "red responsables elegir") || preguntas != 0 {
+	if n, sal, mal := con("preguntar", "¿Hola?"); n == 0 || !strings.Contains(sal, "Taller de Ana") || !strings.Contains(mal, " responsables elegir NÚMERO") || preguntas != 0 { // delante, el programa tal como se llama aquí: red, o red.exe
 		t.Fatal(n, sal, mal, preguntas)
 	}
 	if n, _, mal := con("responsables", "elegir", "Taller"); n == 0 || !strings.Contains(mal, "escribe su número") {

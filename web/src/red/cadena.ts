@@ -1,5 +1,5 @@
 // Lectura de los contratos desde el navegador, sin cartera y sin claves: solo preguntas.
-import { json, leerCuerpo, limite } from "./pedir.ts";
+import { callada, json, laPrimera, leerCuerpo, limite } from "./pedir.ts";
 import { direccionBuena, type Red } from "./tipos.ts";
 
 /** Cuatro primeros bytes de keccak256 de cada función. pruebas/cadena.test.ts los vuelve a calcular. */
@@ -23,38 +23,46 @@ export interface Llamada {
 
 const datos = (l: Llamada) => `0x${SELECTOR[l.f]}${l.dir ? l.dir.slice(2).toLowerCase().padStart(64, "0") : ""}`;
 
+interface Dicho {
+  r: (bigint[] | null)[];
+  punto: string;
+  i: number;
+}
+
 /**
  * Hace varias llamadas a la vez. Cada resultado son palabras de 32 bytes, o null si el contrato no
- * contestó a esa. Falla si ningún punto de acceso responde o si es de otra cadena.
+ * contestó a esa. Falla si ningún punto de acceso responde o si es de otra cadena. Si uno tarda, se prueba también con el siguiente.
  */
-export async function llamar(red: Red, ls: Llamada[], desde = 0): Promise<{ r: (bigint[] | null)[]; punto: string; i: number }> {
+export async function llamar(red: Red, ls: Llamada[], desde = 0): Promise<Dicho> {
   let ultimo: unknown = new Error("sin puntos de acceso");
-  for (let k = 0; k < red.rpc.length; k++) {
-    const i = (desde + k) % red.rpc.length;
-    const u = red.rpc[i]!;
-    try {
-      const lote = [
-        { jsonrpc: "2.0", id: 0, method: "eth_chainId", params: [] as unknown[] },
-        ...ls.map((l, n) => ({ jsonrpc: "2.0", id: n + 1, method: "eth_call", params: [{ to: l.a, data: datos(l) }, "latest"] })),
-      ];
-      const v: any = await json(u, 9000, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lote) });
-      if (!Array.isArray(v) || v.length !== lote.length) throw new Error("respuesta incompleta");
-      const por = new Map<number, any>(v.map((x: any) => [Number(x?.id), x]));
-      if (Number(por.get(0)?.result) !== red.cadena_id) throw new Error("es otra cadena");
-      const r = ls.map((_, n) => {
-        const h = por.get(n + 1)?.result;
-        if (typeof h !== "string" || !/^0x([0-9a-fA-F]{64})+$/.test(h)) return null;
-        return h.slice(2).match(/.{64}/g)!.map((w) => BigInt(`0x${w}`));
-      });
-      // Si no contestó ninguna, no es que valgan cero: es que no hay contrato o el punto falla.
-      if (r.every((x) => x === null)) throw new Error("no contesta ningún contrato");
-      return { r, punto: new URL(u).host, i };
-    } catch (e) {
-      ultimo = e;
-    }
-  }
-  throw ultimo;
+  const orden = red.rpc.map((_, k) => red.rpc[(desde + k) % red.rpc.length]!);
+  const x = await laPrimera(orden, (u) => preguntarA(red, u, ls).catch((e) => {
+    ultimo = e;
+    return null;
+  }), 2000);
+  if (!x) throw ultimo;
+  return x;
 }
+
+async function preguntarA(red: Red, u: string, ls: Llamada[]): Promise<Dicho> {
+  const lote = [
+    { jsonrpc: "2.0", id: 0, method: "eth_chainId", params: [] as unknown[] },
+    ...ls.map((l, n) => ({ jsonrpc: "2.0", id: n + 1, method: "eth_call", params: [{ to: l.a, data: datos(l) }, "latest"] })),
+  ];
+  const v: any = await json(u, callada(u) ? 4000 : 9000, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lote) });
+  if (!Array.isArray(v) || v.length !== lote.length) throw new Error("respuesta incompleta");
+  const por = new Map<number, any>(v.map((x: any) => [Number(x?.id), x]));
+  if (Number(texto(por.get(0)?.result)) !== red.cadena_id) throw new Error("es otra cadena");
+  const r = ls.map((_, n) => {
+    const h = texto(por.get(n + 1)?.result);
+    return /^0x([0-9a-fA-F]{64})+$/.test(h) ? h.slice(2).match(/.{64}/g)!.map((w) => BigInt(`0x${w}`)) : null;
+  });
+  // Si no contestó ninguna, no es que valgan cero: es que no hay contrato o el punto falla.
+  if (r.every((x) => x === null)) throw new Error("no contesta ningún contrato");
+  return { r, punto: new URL(u).host, i: red.rpc.indexOf(u) };
+}
+
+const texto = (x: unknown): string => (typeof x === "string" ? x : "");
 
 const direccion = (w: bigint) => `0x${w.toString(16).padStart(40, "0")}`;
 
@@ -102,7 +110,8 @@ export async function leerMoneda(red: Red): Promise<Cuentas> {
   };
 }
 
-const ultimaDe = (r: bigint[] | null | undefined) => (r ? (r[0] ? Number(r[1] ?? 0n) : null) : undefined);
+/** Una semana que no puede ser (serían más de mil años) es que no se sabe. */
+const ultimaDe = (r: bigint[] | null | undefined): number | null | undefined => (!r || (r[1] ?? 0n) > 100_000n ? undefined : r[0] ? Number(r[1] ?? 0n) : null);
 
 /** Solo lo que hace falta para saber en qué estado está la moneda y cuándo es el próximo pago. */
 export async function leerApertura(red: Red): Promise<Pick<Cuentas, "apertura" | "ultima">> {

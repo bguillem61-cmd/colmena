@@ -305,7 +305,7 @@ func correrDesplegar(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("Guardado en %s\n", *salida)
 	if *aceptan != "" {
-		fmt.Printf(`Falta que los nueve estén de verdad. Cada uno, con ese fichero y los de %s:
+		decir(`Falta que los nueve estén de verdad. Cada uno, con ese fichero y los de %s:
   red servidor --red red.json --ficheros ficheros --cartera CARPETA     (manda él la primera señal del puesto)
 Antes del %s, mira si la han dado los nueve: red desplegar --comprobar-presencia %s
 Si falta alguno, no uses esta red: crea otra con el siguiente del sorteo.

@@ -17,7 +17,7 @@ const dist = join(raiz, `.dist-${process.pid}`); // se hace aparte y se cambia d
 const lee = (ruta) => JSON.parse(readFileSync(join(raiz, ruta), "utf8"));
 const nombres = lee("../spec/nombres.json");
 // El modelo de siempre es el que se despliega. De él salen los tamaños que dice la página cuando todavía no hay red.
-const { nombre, creador, origen, licencia, bytes, memoria } = lee(`../${lee("../despliegue/servidores.json").manifiesto}`).modelo;
+const { nombre, creador, origen, licencia, bytes, memoria, especialistas } = lee(`../${lee("../despliegue/servidores.json").manifiesto}`).modelo;
 const { es } = await import("./src/textos/es.ts");
 
 const [publicar, rutaRed = join(raiz, "../cmd/red/red.json")] = process.argv.slice(2);
@@ -49,9 +49,8 @@ const temaOscuro = {
   },
 };
 
-const r = await build({
+const comun = {
   absWorkingDir: raiz,
-  entryPoints: { app: "src/inicio.ts", antes: "src/antes.ts" },
   plugins: [temaOscuro],
   external: ["../letras/*"], // las sirve la propia página, junto a index.html
   bundle: true,
@@ -59,14 +58,17 @@ const r = await build({
   format: "iife",
   charset: "utf8",
   legalComments: "none",
-  target: ["chrome90", "edge90", "firefox90", "safari15"],
-  define: { NOMBRE: JSON.stringify(nombres.red), MODELO: JSON.stringify({ modelo: { nombre, creador, origen, licencia, bytes, memoria } }) },
+  define: { NOMBRE: JSON.stringify(nombres.red), REQUISITOS: JSON.stringify(lee("../spec/requisitos.json").ias.map(({ nombre, usar, ensenar }) => ({ nombre, usar: usar.memoria, ensenar }))), MODELO: JSON.stringify({ modelo: { nombre, creador, origen, licencia, bytes, memoria, especialistas } }) },
   entryNames: "[name]",
   outdir: dist,
-  metafile: true,
   write: false,
   logLevel: "warning",
-});
+};
+const r = [
+  ...(await build({ ...comun, entryPoints: { app: "src/inicio.ts" }, target: ["chrome90", "edge90", "firefox90", "safari15"] })).outputFiles,
+  // El pequeño lo tienen que entender también los navegadores más viejos: es el que dice que hace falta uno más nuevo.
+  ...(await build({ ...comun, entryPoints: { antes: "src/antes.ts" }, target: "es2015" })).outputFiles,
+];
 
 mkdirSync(join(dist, "assets"), { recursive: true });
 cpSync(join(raiz, "publico"), dist, { recursive: true });
@@ -78,7 +80,7 @@ const hechos = lee("publico/hechos.json");
 hechos.datos = { claves_version: versiones.fuentes.length ? versiones.claves.length : 0 };
 writeFileSync(join(dist, "hechos.json"), `${JSON.stringify(hechos, null, 2)}\n`);
 const salida = {};
-for (const f of r.outputFiles) {
+for (const f of r) {
   // El nombre sale solo del contenido (el de esbuild depende también de las carpetas): así cualquiera
   // puede construirlo en su ordenador y comparar.
   const [, tipo] = /\.(css|js)$/.exec(f.path);
@@ -92,7 +94,7 @@ const pon = (texto, v) => texto.replace(/\{\{(\w+)\}\}/g, (_, k) => {
   if (!(k in v)) throw new Error(`falta ${k}`);
   return v[k];
 });
-const html = pon(readFileSync(join(raiz, "src/index.html"), "utf8"), { NOMBRE: nombres.red, LEMA: es.lema, ...salida });
+const html = pon(readFileSync(join(raiz, "src/index.html"), "utf8"), { NOMBRE: nombres.red, LEMA: es.lema, TITULO: es.portada.titulo, ...salida });
 if (html.split('<script id="local" type="application/json">null</script>').length !== 2) throw new Error("index.html ha perdido el hueco del token (API_LOCAL.md)");
 if (html.split('<script id="red" type="application/json">null</script>').length !== 2) throw new Error("index.html ha perdido el hueco de la red");
 writeFileSync(join(dist, "index.html"), html);
@@ -116,11 +118,12 @@ writeFileSync(join(dist, "manifest.webmanifest"), `${JSON.stringify({
   ],
 }, null, 2)}\n`);
 
-// Lo que se guarda para abrir sin conexión: todo menos las descargas y la configuración del sitio.
+// Lo que se guarda para abrir sin conexión: todo menos las descargas, la configuración del sitio y dos imágenes que casi nadie ve: la que sale al
+// compartir el enlace y el planeta dibujado, para quien no tiene WebGL.
 const lista = ["./", ...readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
   .map((d) => `./${join(d.parentPath, d.name).slice(dist.length + 1).replaceAll("\\", "/")}`)
-  .filter((n) => !["./index.html", "./descargas.json", "./config.json"].includes(n) && !n.endsWith(".txt"))
+  .filter((n) => !["./index.html", "./descargas.json", "./config.json", "./tarjeta.jpg", "./dibujos/planeta.webp"].includes(n) && !n.endsWith(".txt"))
   .sort()];
 const h = createHash("sha256");
 for (const n of ["index.html", ...lista.slice(1)]) h.update(n).update(readFileSync(join(dist, n)));

@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -105,6 +107,34 @@ test("todas las averías de una puerta acaban igual: la respuesta entera", async
       assert.equal(r.fin, "eog");
       tiempos.silencio = 700;
     }
+  }
+});
+
+test("la puerta colgada retrasa una sola vez: la pregunta siguiente entra por la otra", async () => {
+  let llegan = 0;
+  const colgada = createServer(() => void llegan++); // acepta y no contesta
+  await new Promise<void>((bien) => colgada.listen(0, "127.0.0.1", bien));
+  const url = `http://127.0.0.1:${(colgada.address() as AddressInfo).port}`;
+  const normal = tiempos.aceptar;
+  tiempos.aceptar = 400; // una pregunta corta no gasta los doce segundos de una larga
+  const va = async (texto: string) => {
+    const t0 = Date.now();
+    let primera = 0;
+    const r = await preguntar(pet(texto), red.contestadores.slice(0, 1), () => ({ ajenas: [url, ...puertas], suyas: [] }), { texto: () => void (primera ||= Date.now() - t0), estado: () => {} }, new AbortController().signal);
+    return { fin: r.fin, primera };
+  };
+  try {
+    await modos("normal", "normal");
+    const a = await va("con una colgada");
+    assert.ok(a.fin === "eog" && a.primera >= 400 && a.primera < 1400, `tarda ${a.primera} ms`);
+    assert.equal(llegan, 1);
+    const b = await va("y otra más");
+    assert.ok(b.fin === "eog" && b.primera < 300, `tarda ${b.primera} ms`);
+    assert.equal(llegan, 1, "se le ha vuelto a preguntar la primera");
+  } finally {
+    tiempos.aceptar = normal;
+    colgada.closeAllConnections();
+    colgada.close();
   }
 });
 

@@ -10,8 +10,11 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"colmena/interno/certificado"
@@ -33,29 +36,64 @@ type ConfigTLS struct {
 	Avisa func(nombre, texto string)
 }
 
+// Entrada es el puerto cifrado de un servidor, que sabe qué certificados tiene ya.
+type Entrada struct {
+	net.Listener
+	vale func(nombre string) bool
+}
+
+// TieneCertificado dice si ya hay uno que valga para ese nombre. Para darlo, la autoridad ha tenido que entrar aquí por él desde internet.
+func (e *Entrada) TieneCertificado(nombre string) bool { return e.vale(nombre) }
+
 // EscucharTLS abre los puertos y se ocupa de los certificados. Son dos independientes: si falla el de la
 // dirección, los nombres siguen funcionando, y al revés. Los que falten se piden por detrás, con reintentos.
-func EscucharTLS(ctx context.Context, c ConfigTLS) (net.Listener, error) {
-	tc, reto, parar, err := certificados(ctx, c)
+func EscucharTLS(ctx context.Context, c ConfigTLS) (*Entrada, error) {
+	tc, reto, parar, vale, err := certificados(ctx, c)
 	if err != nil {
 		return nil, err
 	}
 	l80, err := net.Listen("tcp", c.HTTP)
 	if err != nil {
 		parar()
-		return nil, fmt.Errorf("no puedo abrir el puerto %s, que hace falta para el certificado: %w", c.HTTP, err)
+		return nil, NoSeAbre(c.HTTP, err)
 	}
 	l, err := net.Listen("tcp", c.HTTPS)
 	if err != nil {
 		l80.Close()
 		parar()
-		return nil, fmt.Errorf("no puedo abrir el puerto %s: %w", c.HTTPS, err)
+		return nil, NoSeAbre(c.HTTPS, err)
 	}
 	s := &http.Server{Handler: reto(http.HandlerFunc(aHTTPS)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 10 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 8 << 10}
 	go s.Serve(l80)
 	go func() { <-ctx.Done(); s.Close(); parar() }()
-	return tls.NewListener(l, tc), nil
+	return &Entrada{tls.NewListener(l, tc), vale}, nil
+}
+
+// PuertoOcupado dice que ese puerto ya lo usa otro programa.
+type PuertoOcupado string
+
+func (p PuertoOcupado) Error() string {
+	s := "el puerto " + string(p) + " ya lo usa otro programa de este ordenador. Ciérralo y vuelve a probar."
+	if runtime.GOOS == "linux" {
+		s += " Para ver cuál es: sudo ss -ltnp 'sport = :" + string(p) + "'"
+	}
+	return s
+}
+
+// enUsoWindows es lo que dice Windows (WSAEADDRINUSE). Allí syscall.EADDRINUSE es otro número, y no coincidía nunca.
+const enUsoWindows = syscall.Errno(10048)
+
+// NoSeAbre dice por qué no se ha podido escuchar en dir y qué se puede hacer: el sistema lo cuenta en inglés y no dice ninguna de las dos cosas.
+func NoSeAbre(dir string, err error) error {
+	_, puerto, e := net.SplitHostPort(dir)
+	switch {
+	case e == nil && errors.Is(err, os.ErrPermission):
+		return fmt.Errorf("el sistema no deja abrir el puerto %s sin permiso de administrador: escribe la misma orden con sudo delante", puerto)
+	case e == nil && (errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, enUsoWindows)):
+		return PuertoOcupado(puerto)
+	}
+	return fmt.Errorf("no puedo escuchar en %s: %w", dir, err)
 }
 
 // aHTTPS manda a la dirección segura. Solo se repite el nombre si es un nombre normal.
@@ -72,7 +110,7 @@ func aHTTPS(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "https://"+h+r.URL.RequestURI(), http.StatusMovedPermanently)
 }
 
-func certificados(ctx context.Context, c ConfigTLS) (*tls.Config, func(http.Handler) http.Handler, func(), error) {
+func certificados(ctx context.Context, c ConfigTLS) (*tls.Config, func(http.Handler) http.Handler, func(), func(nombre string) bool, error) {
 	var nombres []string
 	for _, n := range c.Nombres {
 		if n = strings.ToLower(strings.TrimSpace(n)); n != "" {
@@ -81,11 +119,11 @@ func certificados(ctx context.Context, c ConfigTLS) (*tls.Config, func(http.Hand
 	}
 	if c.IP != "" {
 		if a, err := netip.ParseAddr(c.IP); err != nil || a.IsPrivate() || a.IsLoopback() || a.IsUnspecified() || a.IsLinkLocalUnicast() {
-			return nil, nil, nil, errors.New("para una dirección interna no se puede pedir un certificado")
+			return nil, nil, nil, nil, errors.New("para una dirección interna no se puede pedir un certificado")
 		}
 	}
 	if len(nombres) == 0 && c.IP == "" {
-		return nil, nil, nil, errors.New("hace falta al menos un nombre o una dirección pública para el certificado")
+		return nil, nil, nil, nil, errors.New("hace falta al menos un nombre o una dirección pública para el certificado")
 	}
 	reg := zap.New(aSlog(c.Registro))
 	sitio := &certmagic.FileStorage{Path: c.Dir}
@@ -116,7 +154,7 @@ func certificados(ctx context.Context, c ConfigTLS) (*tls.Config, func(http.Hand
 	if len(nombres) > 0 {
 		if err := normal.ManageAsync(ctx, nombres); err != nil {
 			cache.Stop()
-			return nil, nil, nil, fmt.Errorf("certificados: %w", err)
+			return nil, nil, nil, nil, fmt.Errorf("certificados: %w", err)
 		}
 	}
 	if c.IP != "" {
@@ -144,16 +182,15 @@ func certificados(ctx context.Context, c ConfigTLS) (*tls.Config, func(http.Hand
 	tc := normal.TLSConfig()
 	tc.NextProtos = append([]string{"h2", "http/1.1"}, tc.NextProtos...)
 	tc.MinVersion = tls.VersionTLS12
+	vale := func(n string) bool { return certificado.Vale(cache, n) }
 	reto := func(h http.Handler) http.Handler {
-		h = certificado.AlPrincipio(func() bool {
-			return slices.ContainsFunc(todos, func(n string) bool { return certificado.Vale(cache, n) })
-		}, h)
+		h = certificado.AlPrincipio(func() bool { return slices.ContainsFunc(todos, vale) }, h)
 		for _, a := range acmes {
 			h = a.HTTPChallengeHandler(h)
 		}
 		return h
 	}
-	return tc, reto, cache.Stop, nil
+	return tc, reto, cache.Stop, vale, nil
 }
 
 func primeroNoVacio(ip string, nombres []string) string {

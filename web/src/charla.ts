@@ -19,7 +19,9 @@ export interface Turno {
   hora: number;
   recortada: boolean;
   gastadas?: number; // fichas pagadas con monedas para pasar antes
-  sinPagar?: string | null; // se quería pagar y fue sin pagar: la razón ("" si no se sabe)
+  sinPagar?: (() => string) | null; // se quería pagar y fue sin pagar: la razón ("" si no se sabe), en el idioma que haya al pintarla
+  vieja?: boolean; // se vuelve a pedir, y la respuesta que se ve es todavía la de antes
+  repetida?: boolean; // se volvió a pedir y no llegó nada: se ve la de antes
 }
 
 export const LIMITE_PREGUNTA = 8000; // letras

@@ -100,6 +100,18 @@ func TestPuede(t *testing.T) {
 			t.Errorf("tenía que decir %q: %+v", c.dice, c.r)
 		}
 	}
+	// Cuando se sabe lo que ocupa esa IA, el sitio sale de ahí: la pequeña ocupa 2,7 GB, y no los 16 que le cabrían a su tarjeta.
+	pequena := aspirantes.Pide{Tarjeta: 16, Memoria: 15, Modelo: 2_740_937_888}
+	for libre, puede := range map[uint64]bool{26e9: true, 20e9: false} {
+		r := con(func(e *Equipo) { e.Tarjeta.Total, e.Disco = 16*gib, libre }).Puede(pequena)
+		if r.Puede != puede || !puede && !strings.Contains(r.Motivo, "Hacen falta 25 GB libres") {
+			t.Errorf("con %d GB libres: %+v", libre/1e9, r)
+		}
+	}
+	var ficha struct{ Modelo struct{ Bytes int64 } }
+	if b, err := os.ReadFile("../../spec/manifiestos/qwen3.6-35b-a3b.json"); err != nil || json.Unmarshal(b, &ficha) != nil || ficha.Modelo.Bytes != bytesGrande {
+		t.Errorf("la IA grande ocupa %d: %v", ficha.Modelo.Bytes, err)
+	}
 	// El camino de las de 12 GB, que está apagado.
 	conChicas = true
 	defer func() { conChicas = false }()
@@ -145,6 +157,9 @@ func TestModeloAparte(t *testing.T) {
 	l, _ := os.ReadDir(filepath.Dir(p))
 	if p == m || len(l) != 1 || filepath.Base(p) != modeloGrande || aparte(d, m) != p {
 		t.Fatal(p, len(l))
+	}
+	if n := SeBorra(d, false); n != 0 { // el modelo se queda: el botón no puede prometer ese sitio
+		t.Errorf("dice que se liberan %d bytes", n)
 	}
 	if n := Ocupa(d); n != 1<<20 {
 		t.Errorf("dice que ocupa %d", n)
@@ -756,6 +771,26 @@ func ensenador(t *testing.T, codigo string) (*Ensenador, string) {
 	return x, datos
 }
 
+// Si el programa se cerró de golpe mientras comprobaba un paso discutido, la copia de la carrera se quedaba en el disco, y no la borraba nadie. Lo demás de esa carpeta se aprovecha.
+func TestAlVolverNoQuedanCopiasDeUnaCarrera(t *testing.T) {
+	x, datos := ensenador(t, `di(t="fase", fase="escribiendo", detalle="paso 1")`)
+	trabajo := filepath.Join(datos, "ensenar", "trabajo")
+	for _, f := range []string{"perito-1234-abc/apuntes.jsonl", "perito-vieja/aportes/a.sobre", "base/base.json"} {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(filepath.Join(trabajo, f)), 0o700), os.WriteFile(filepath.Join(trabajo, f), nil, 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := x.Correr(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := filepath.Glob(filepath.Join(trabajo, "perito-*")); len(l) > 0 {
+		t.Errorf("siguen ahí: %v", l)
+	}
+	if !existeFichero(filepath.Join(trabajo, "base", "base.json")) {
+		t.Error("ha borrado también lo que se aprovecha")
+	}
+}
+
 func TestUnaCarreraEntera(t *testing.T) {
 	x, datos := ensenador(t, `
 assert json.loads(lee.readline()) == {"cuenta": "0xabcdef0000000000000000000000000000000001"}
@@ -856,7 +891,7 @@ func TestCodigosDeSalida(t *testing.T) {
 		codigo string
 		dice   string
 	}{
-		{`di(t="error", texto="no cabe en la tarjeta", grave=True); sys.exit(4)`, "no cabe en la tarjeta Con 32 GB de memoria"},
+		{`di(t="error", texto="no cabe en la tarjeta", grave=True); sys.exit(4)`, "no cabe en la tarjeta " + otraCosa},
 		{`di(t="fuera", motivo="un repaso no cuadra"); sys.exit(5)`, "ha dejado fuera a este ordenador: un repaso no cuadra"},
 	} {
 		x, _ := ensenador(t, c.codigo)

@@ -520,6 +520,26 @@ func (r *Registros) Dichas() map[common.Address]int64 {
 	return l
 }
 
+// Firmadas dice cuántas de las entregas que trae esta cadena firmó de verdad cada una de las cuentas que interesan, y en qué momento entró la última (en milésimas; ese lo pone la mesa). Las demás se las puede inventar.
+func (r *Registros) Firmadas(interesa func(common.Address) bool) map[common.Address][2]int64 {
+	l, vistas, abren := map[common.Address][2]int64{}, map[string]bool{}, []string{r.Conf.ID}
+	for _, e := range r.Cadena {
+		for _, x := range e.aportes {
+			if !interesa(x.cuenta) || vistas[x.id] || x.paso < 0 || x.paso >= int64(len(abren)) || !r.Conf.Atada {
+				continue
+			}
+			vistas[x.id] = true
+			if q, err := sobre.QuienFirmoTexto("rv1/enjambre/aporte\n"+x.id+"\n"+abren[x.paso], x.firma); err == nil && q == x.cuenta {
+				l[q] = [2]int64{l[q][0] + 1, e.Ms}
+			}
+		}
+		if e.Paso {
+			abren = append(abren, e.ID)
+		}
+	}
+	return l
+}
+
 // Firmo dice si una cuenta firmó de verdad algo de lo que dice esta cadena que hizo. Lo demás que dice la mesa de ella puede ser inventado.
 func (r *Registros) Firmo(d common.Address) bool {
 	abren := []string{r.Conf.ID} // con qué apunte se abrió cada paso
