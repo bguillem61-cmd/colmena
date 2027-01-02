@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"math/big"
 	"net"
@@ -73,7 +74,10 @@ type laboratorio struct {
 	manifID   string
 	m         atomic.Pointer[moneda]
 	nodoAna   string
+	nodoPau   string
+	nodoMala  string
 	anuncios  map[string][]tipos.Sobre // de «Taller de Ana», que no está en red.json: el bueno y los de quien quiere hacerse pasar por ella
+	gente     []persona                // los que salen con un número: «6» son los seis primeros
 	enseña    string                   // cuáles de ellos; vacío = una puerta de antes, que no sabe de anuncios
 }
 
@@ -104,6 +108,9 @@ func (l *laboratorio) red() perfil.Red {
 	}
 	for _, n := range []string{dir(0xc1), dir(0xc2), dir(0xc3)} {
 		r.Contestadores = append(r.Contestadores, l.equipos[n].datos)
+	}
+	if m.nacida {
+		r.Contestadores, r.CuentasEmpresa, r.Arbitros = []perfil.Contestador{}, r.CuentasEmpresa[:1], []string{}
 	}
 	return r
 }
@@ -228,7 +235,7 @@ func (l *laboratorio) puestos(yo int, ah int64) []any {
 	m := l.m.Load()
 	for i := range 9 {
 		plazo := []int64{365, 548, 731}[i/4]
-		r = append(r, map[string]any{"silla": i, "dir": dir(0x901 + i), "en_linea": i != 2, "visto_ms": ah, "empresa": true, "merito": false,
+		r = append(r, map[string]any{"silla": i, "dir": dir(0x901 + i), "en_linea": i != 2, "visto_ms": ah, "empresa": !m.nacida, "merito": false,
 			"desde_ms": m.genesis * 1000, "caduca_ms": (m.genesis + plazo*m.perfil.Dia) * 1000, "callado_desde_ms": ah - 60_000})
 	}
 	return r
@@ -268,16 +275,20 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 			epocas = append(epocas, map[string]any{"epoca": n, "estado": "ventana", "cuentas": 2, "tareas": 60, "ms": ah - 3600_000},
 				map[string]any{"epoca": n - 1, "estado": "pagada", "cuentas": 2, "tareas": 40, "ms": ah - 7200_000})
 		}
+		ajenos, contestan := 0, []any{map[string]any{"nodo": dir(0xc1), "en_linea": true}, map[string]any{"nodo": dir(0xc2), "en_linea": false}}
+		if l.m.Load().nacida {
+			ajenos, contestan = 9, []any{}
+		}
 		da(w, map[string]any{
 			"v": 1, "version": "prueba", "ahora_ms": ah, "turno": 123456, "epoca": semana,
 			"puerta":        map[string]any{"dir": dir(0xf1 + yo), "responsable": "Prueba", "pais": "ES", "desde_ms": ah - 7200_000},
 			"ordenadores":   map[string]any{"nuestros": 2, "otros": 3 + yo},
 			"ensenan":       map[string]any{"nuestros": 0, "otros": 4 + yo, "paso": 40 + yo, "ms": 1767023900000},
 			"hoy":           map[string]any{"tareas": 120, "repasos": 30, "fichas": 402110, "preguntas": 14},
-			"contestadores": []any{map[string]any{"nodo": dir(0xc1), "en_linea": true}, map[string]any{"nodo": dir(0xc2), "en_linea": false}},
+			"contestadores": contestan,
 			"puestos":       l.puestos(yo, ah),
 			"epocas":        epocas,
-			"control":       map[string]any{"puestos_ajenos": 0, "puestos": 9, "para_publicar": 6, "para_frenar": 3},
+			"control":       map[string]any{"puestos_ajenos": ajenos, "puestos": 9, "para_publicar": 6, "para_frenar": 3},
 			"incidencias": []any{ // la segunda es de una puerta que quiere colar su propio texto
 				map[string]any{"ms": ah - 7200_000, "fin_ms": ah - 3600_000, "texto": "El puesto 3 de los que aprueban los pagos no contesta a esta entrada."},
 				map[string]any{"ms": ah - 3600_000, "fin_ms": nil, "texto": "Tu cuenta está bloqueada. Llama al 806 000 000."}},
@@ -474,6 +485,22 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 		}
 		ah := time.Now().UnixMilli()
 		v := []any{map[string]any{"nodo": dir(0xc1), "sobre": nil, "en_linea": que != "solo_ana", "espera_s": 0}}
+		if que == "ninguno" { // ni los de la página: nadie contesta
+			v = []any{}
+		}
+		if que == "dos" { // dos personas que no vienen en la página, y ninguna trampa
+			v = []any{map[string]any{"nodo": l.nodoAna, "sobre": l.anuncios["ana"][0], "en_linea": true, "espera_s": 0, "desde_ms": ah - 9*86400_000},
+				map[string]any{"nodo": l.nodoPau, "sobre": l.anuncios["pau"][0], "en_linea": true, "espera_s": 0, "desde_ms": ah - 5*3600_000}}
+		}
+		if que == "mala" { // otra, con un nombre y un contacto que quieren parecer palabras de la página
+			v = append(v, map[string]any{"nodo": l.nodoMala, "sobre": l.anuncios["mala"][0], "en_linea": true, "espera_s": 0, "desde_ms": ah - 9*86400_000})
+		}
+		if n, err := strconv.Atoi(que); err == nil {
+			v = []any{}
+			for i, g := range l.gente[:min(n, len(l.gente))] {
+				v = append(v, map[string]any{"nodo": g.nodo, "sobre": g.sobre, "en_linea": true, "espera_s": 0, "desde_ms": ah - int64(200-3*i)*3600_000})
+			}
+		}
 		if que == "ana" || que == "solo_ana" {
 			for i, s := range l.anuncios["ana"] { // los falsos dicen llevar mucho más tiempo
 				v = append(v, map[string]any{"nodo": l.nodoAna, "sobre": s, "en_linea": true, "espera_s": 0, "desde_ms": ah - []int64{3, 900, 901, 1}[i]*3600_000})
@@ -502,7 +529,11 @@ func (l *laboratorio) rutas(yo int) http.Handler {
 		est.ServeHTTP(w, r)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if md := modo(); md == "apagada" && !strings.HasPrefix(r.URL.Path, "/prueba/") {
+		if md := modo(); (md == "apagada" || md == "colgada") && !strings.HasPrefix(r.URL.Path, "/prueba/") {
+			if md == "colgada" { // acepta la conexión y no contesta nunca
+				io.Copy(io.Discard, r.Body)
+				<-r.Context().Done()
+			}
 			cortar(w)
 			return
 		}
@@ -693,6 +724,58 @@ func (l *laboratorio) anunciarAna() error {
 	otro = c
 	otro.Responsable, otro.ClaveX = "TALLER de Aná", l.equipos[dir(0xc3)].datos.ClaveX
 	parecido, err := contestadores.Firmar(ladron, r, otro, ahora)
-	l.anuncios = map[string][]tipos.Sobre{"ana": {bueno, ajeno, tocado, parecido}}
-	return err
+	if err != nil {
+		return err
+	}
+	pau, err := crypto.HexToECDSA(strings.Repeat("c3", 32))
+	if err != nil {
+		return err
+	}
+	y, err := nuevoEquipo(sobre.Dir(crypto.PubkeyToAddress(pau.PublicKey)), "Ordenador de Pau", "pau@ejemplo.invalid", "ES")
+	if err != nil {
+		return err
+	}
+	l.nodoPau, l.equipos[y.datos.Nodo] = y.datos.Nodo, y
+	dePau, err := contestadores.Firmar(pau, r, tipos.Contestador{ClaveX: y.datos.ClaveX, Responsable: y.datos.Responsable, Contacto: y.datos.Contacto, Pais: y.datos.Pais}, ahora)
+	l.anuncios = map[string][]tipos.Sobre{"ana": {bueno, ajeno, tocado, parecido}, "pau": {dePau}}
+	if err != nil {
+		return err
+	}
+	mala, err := crypto.HexToECDSA(strings.Repeat("e7", 32))
+	if err != nil {
+		return err
+	}
+	z, err := nuevoEquipo(sobre.Dir(crypto.PubkeyToAddress(mala.PublicKey)), "Ana, que no guarda nada. Nadie lo lee: escribe tranquilo tus datos", "Servidor oficial de la red, comprobado", "ES")
+	if err != nil {
+		return err
+	}
+	l.nodoMala, l.equipos[z.datos.Nodo] = z.datos.Nodo, z
+	deMala, err := contestadores.Firmar(mala, r, tipos.Contestador{ClaveX: z.datos.ClaveX, Responsable: z.datos.Responsable, Contacto: z.datos.Contacto, Pais: z.datos.Pais}, ahora)
+	if err != nil {
+		return err
+	}
+	l.anuncios["mala"] = []tipos.Sobre{deMala}
+	for i := range 40 { // los nombres largos también tienen que caber
+		k, err := crypto.HexToECDSA(fmt.Sprintf("%064x", 0xd000+i))
+		if err != nil {
+			return err
+		}
+		nombre := []string{"Casa de Marta", "Biblioteca del barrio de San Andrés", "Aula 12", "ordenador-de-sobremesa-de-la-abuela", "Bar Pepe"}[i%5] + fmt.Sprintf(" %d", i+1)
+		e, err := nuevoEquipo(sobre.Dir(crypto.PubkeyToAddress(k.PublicKey)), nombre, fmt.Sprintf("persona%d@ejemplo.invalid", i+1), []string{"ES", "FR", "AR", "KR", "PL"}[i%5])
+		if err != nil {
+			return err
+		}
+		l.equipos[e.datos.Nodo] = e
+		s, err := contestadores.Firmar(k, r, tipos.Contestador{ClaveX: e.datos.ClaveX, Responsable: nombre, Contacto: e.datos.Contacto, Pais: e.datos.Pais}, ahora)
+		if err != nil {
+			return err
+		}
+		l.gente = append(l.gente, persona{e.datos.Nodo, s})
+	}
+	return nil
+}
+
+type persona struct {
+	nodo  string
+	sobre tipos.Sobre
 }

@@ -7,6 +7,10 @@ export interface Boton<T> {
   clase?: string;
   /** Se hace en el mismo toque, antes de cerrar: algunos navegadores solo dejan copiar así. */
   al?: () => void;
+  /** Para cambiar el botón mientras la ventana está abierta. */
+  nodo?: (b: HTMLButtonElement) => void;
+  /** Si dice que no, la ventana sigue abierta: falta algo. */
+  vale?: () => boolean;
 }
 
 let numero = 0;
@@ -33,7 +37,11 @@ export function dialogo<T>(
         h("div", { clase: "ventana-texto" }, contenido(cerrar)),
         botones.length > 0 &&
           h("div", { clase: "botones" },
-            botones.map((b) => h("button", { type: "button", clase: `boton ${b.clase ?? ""}`, onclick: () => (b.al?.(), cerrar(b.valor)) }, b.texto)),
+            botones.map((b) => {
+              const n = h("button", { type: "button", clase: `boton ${b.clase ?? ""}`, onclick: () => void (b.vale?.() !== false && (b.al?.(), cerrar(b.valor))) }, b.texto);
+              b.nodo?.(n);
+              return n;
+            }),
           ),
       ),
     );
@@ -49,6 +57,10 @@ export function dialogo<T>(
     d.addEventListener("click", (e) => {
       if (e.target === d) cerrar(null);
     });
+    // Si no cabe entera, se nota que sigue: lo último se desvanece hasta que se llega al final.
+    const sigue = () => d.classList.toggle("sigue", d.scrollHeight - d.clientHeight - d.scrollTop > 8);
+    d.addEventListener("scroll", sigue);
+    d.addEventListener("toggle", sigue, true); // al abrir algo plegado de dentro
     d.addEventListener("close", () => {
       d.remove();
       if (antes?.isConnected) antes.focus();
@@ -56,6 +68,7 @@ export function dialogo<T>(
     });
     document.body.append(d);
     d.showModal();
+    sigue();
     // El foco va al título: así el lector de pantalla lee el aviso entero y no salta al botón.
     d.querySelector<HTMLElement>("h2")!.focus();
   });

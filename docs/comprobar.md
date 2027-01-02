@@ -6,7 +6,7 @@ No hace falta permiso ni tener monedas.
 2. Ejecuta esta orden con el número de la época:
 
    ```bash
-   red comprobar --epoca 12
+   ./red comprobar --epoca 12
    ```
 
 El programa baja de un puesto todos los trabajos firmados de esa época, comprueba cada firma, repite el sorteo con el

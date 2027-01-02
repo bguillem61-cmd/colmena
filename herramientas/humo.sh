@@ -20,7 +20,7 @@ if [ "$codigo" -ne 2 ]; then echo "humo: una orden desconocida debe salir con 2 
 codigo=0
 dicho=$("$programa" ensena --puede --datos "$datos" 2>/dev/null) || codigo=$?
 echo "$dicho"
-case "$codigo/$dicho" in 0/*" puede enseñar "*|1/*"tarjeta"*"sí puede contestar"*|1/*"solo para ordenadores con"*) ;; *) echo "humo: «ensena --puede» no dice bien si este ordenador puede (sale $codigo)" >&2; exit 1 ;; esac
+case "$codigo/$dicho" in 0/*" puede enseñar "*|1/*"tarjeta"*"í puede examinar a la IA y contestar preguntas"*|1/*"solo para ordenadores con"*) ;; *) echo "humo: «ensena --puede» no dice bien si este ordenador puede (sale $codigo)" >&2; exit 1 ;; esac
 # En Linux x64, además, que arranque el Python que baja el programa: tiene que valer en un ordenador que no tenga ninguno.
 if [ "$(uname -sm)" = "Linux x86_64" ]; then
   for intento in 1 2 3; do

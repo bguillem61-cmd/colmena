@@ -1,4 +1,11 @@
-# Una IA abierta que mejora con los ordenadores de todos
+![Un planeta hecho de celdas, con algunas encendidas: una por cada ordenador que ayuda](web/publico/tarjeta.jpg)
+
+# La próxima gran IA puede salir de tu casa
+
+Ordenadores de cualquier parte del mundo, juntos, enseñando a una IA abierta. Lo que aprende queda para todos.
+
+La inteligencia artificial va a cambiarlo todo. Hoy la deciden unas pocas empresas. Creemos que puede ser de otra manera: una IA que aprende en las casas de la gente, con la energía que otros gastan
+en minar, y que se examina cada semana, delante de todos. Ese es el sueño. Lo que ya funciona, lo que falta y lo que ha salido mal está escrito aquí, con sus números.
 
 Muchos ordenadores usan, examinan y enseñan juntos a una IA de código abierto. Cuando se abra, cualquiera podrá entrar sin pedir permiso. Solo cuenta el trabajo
 útil y comprobado.
@@ -8,7 +15,7 @@ Solo hay monedas de prueba que no valen nada. No ha habido auditoría externa. E
 
 ## Qué hemos medido
 
-Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos. En ejercicios nuevos de lo que practicó pasó de acertar 48,7 de cada 100 a 88,2.
+Cuatro equipos, en cuatro países, enseñaron juntos a la IA durante 45 minutos, con tarjetas de 96 GB, que no son de casa. En ejercicios nuevos de lo que practicó pasó de acertar 48,7 de cada 100 a 88,2.
 En conocimiento general y español bajó un poco, y contesta más largo. Eran ordenadores alquilados por nosotros.
 [Todos los números, con su margen](docs/problema-abierto.md#5-resultados).
 
@@ -30,6 +37,9 @@ nuestras. Todas las máquinas las alquilamos y las llevamos nosotros.
 - **Aprender ejercicios más difíciles,** los que practicará la red desde el primer día. Cinco tarjetas de casa en cinco países, hora y media: de 64,6 a 72,0 aciertos de cada 100 en 1.500 preguntas nuevas, 5,0 puntos más como poco. Dos de cada tres puntos ganados
   son de un solo tipo de ejercicio. En lo que no practica nadie no se ve cambio.
 
+- **Muchas veces no se nota.** De siete notas que puso la propia red a la IA grande, en semanas de minutos, cinco contaron como mejora cero. Y con los ejercicios de ahora, en siete semanas de once minutos, pasó de
+  65,2 a 66,7, que puede ser casualidad. Hace falta enseñarle bastante rato seguido.
+
 Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de verdad, y con días de verdad (los de esas redes duraban menos de dos minutos).
 [Lo que todavía no es verdad](docs/limites.md).
 
@@ -39,10 +49,27 @@ Lo que no hemos probado: con gente que no se conoce, con cien ordenadores de ver
 |---|---|
 | preguntar a la IA de la red | un navegador, también en el móvil |
 | usar una IA pequeña sin que nada salga de tu ordenador | 8 GB de memoria |
-| examinar a la IA de la red, o contestar a otras personas | con la IA grande, 32 GB de memoria o una tarjeta gráfica de 24 GB |
-| [enseñarle](docs/ensenar.md) | Linux y una tarjeta de NVIDIA: de 24 GB para la IA grande, de 16 para la pequeña |
-| [llevar una mesa](docs/poner-una-mesa.md), donde se enseña | Linux, 4 GB de memoria, siempre encendido y con entrada desde internet. No hace falta tarjeta |
-| [proponer otra IA](docs/otra-ia.md) para la red | un modelo abierto y un sitio donde llevar su mesa |
+| examinar a la IA de la red, o contestar a otras personas | con la IA grande, 32 GB de memoria o una tarjeta gráfica de 24 GB; con la pequeña, 8 GB de memoria |
+| [enseñarle](docs/ensenar.md) | Linux, un procesador Intel o AMD y una tarjeta de NVIDIA, de 24 GB para la grande y de 16 para la pequeña. En el disco, 45 GB libres para la grande y 25 para la pequeña |
+| [llevar una mesa](docs/poner-una-mesa.md), donde se enseña, o [una puerta](docs/montar-una-puerta.md) | Linux, de 1 a 4 GB de memoria, siempre encendido y con entrada desde internet. No hace falta tarjeta |
+| [proponer otra IA](docs/otra-ia.md) para la red | uno de los dos modelos que el programa sabe enseñar hoy, con otros ejercicios, y un sitio donde llevar su mesa |
+
+El programa es para Windows 10 u 11 de 64 bits, para un Mac con chip M1 o posterior y macOS 13.3 o posterior, y para un Linux de 64 bits de 2022 o posterior. Dice él solo qué puede hacer tu ordenador.
+
+## Instalarlo
+
+**Todavía no hay ningún instalador publicado.** Saldrá cuando se abra la red, en esta misma página, en «Releases», y en la web: un instalador para Windows, una carpeta comprimida para Mac, y un `.deb` o una carpeta para Linux. El `.deb` es para un ordenador con escritorio; en un servidor, mejor la carpeta. Hasta entonces se puede
+[construir](#construirlo): trae una IA pequeña para usarla en privado, y todavía no puede unirse a ninguna red.
+
+## Cómo se escribe una orden
+
+En las guías, las órdenes empiezan por `./red`. Así se llama el programa en la carpeta que se descarga para Linux. En los demás sitios es el mismo, con otro nombre:
+
+| Cómo lo instalaste | En lugar de `./red` se escribe |
+|---|---|
+| paquete `.deb` (Ubuntu, Debian) | `colmena` |
+| Mac | `/Applications/Colmena.app/Contents/MacOS/red` |
+| Windows, en una ventana de PowerShell | `& "$env:LOCALAPPDATA\Programs\Colmena\red.exe"` |
 
 ## Lo que hay aquí
 
@@ -71,7 +98,7 @@ Por dentro: [protocolo](spec/PROTOCOLO.md), [contratos](spec/CONTRATOS.md) y [c�
 
 De [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B), de Alibaba, con licencia Apache 2.0. No la hemos creado nosotros. Se usa la
 [versión reducida a 4 bits](https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF) de Unsloth, que ocupa 22,4 GB, con lo que ha aprendido en la red. Aprende de ejercicios que fabrica y corrige
-un programa, y de sus propias respuestas. No se usan datos personales ni respuestas de otras IA cerradas. Puede cambiar: cualquiera puede [proponer otra](docs/otra-ia.md), y decide un examen.
+un programa, y de sus propias respuestas. No se usan datos personales ni respuestas de otras IA cerradas. Puede cambiar: cualquiera puede [proponer otra](docs/otra-ia.md), y decide un examen. Hoy el programa solo sabe enseñar a dos: esta y la pequeña.
 
 La pequeña, para usarla en privado en ordenadores con menos memoria, es [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B), también de Alibaba y con la misma licencia (2,7 GB). También se le puede enseñar.
 
@@ -90,7 +117,7 @@ Licencia: Apache 2.0.
 ---
 
 **In English.** An open AI that improves with everyone's computers. Many computers use it, test it and teach it together, and nobody has to give permission. In our own test, four
-teams in four countries taught a large open model for 45 minutes: on new exercises of the kinds it practised it went from 48.7 to 88.2 right out of 100, and on general
-knowledge and Spanish it dropped slightly (one run, on computers we rented). The network is not open yet and nobody earns anything today: the coin meant to reward that
+teams in four countries taught a large open model for 45 minutes, with 96 GB cards, which are not home cards: on new exercises of the kinds it practised it went from 48.7 to 88.2 right out of 100, and on general
+knowledge and Spanish it dropped slightly (one run, on computers we rented). With little teaching time it often does not show: of seven marks the network itself gave the big model, in weeks that lasted minutes, five counted as zero. The network is not open yet and nobody earns anything today: the coin meant to reward that
 work does not exist: there are only test coins, worth nothing. There has been no external audit. Documentation is in Spanish for now; the program and the website are in Spanish and
 English.

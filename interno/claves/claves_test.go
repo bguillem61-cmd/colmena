@@ -88,3 +88,21 @@ func TestAnadirNuncaPisa(t *testing.T) {
 		t.Error("quedan llaves en ficheros sueltos:", l)
 	}
 }
+
+// Uno vacío, como lo dejaba la versión anterior al llenarse el disco, se rehace. Si tiene algo, aunque no se entienda, no se toca: pueden ser llaves.
+func TestSoloRehaceElQueEstaVacioDeVerdad(t *testing.T) {
+	for dentro, rehace := range map[string]bool{"": true, " ": false, `{"v":1,"servi`: false} {
+		d := t.TempDir()
+		ruta := filepath.Join(d, "claves.json")
+		if err := os.WriteFile(ruta, []byte(dentro), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		k, err := AbrirOCrear(d, []int{4})
+		if b, _ := os.ReadFile(ruta); rehace != (err == nil) || rehace && len(k.Puestos) != 1 || !rehace && string(b) != dentro {
+			t.Errorf("con «%s» dentro: %v, y queda «%s»", dentro, err, b)
+		}
+		if l, _ := os.ReadDir(d); len(l) != 1 {
+			t.Errorf("con «%s» dentro deja %v", dentro, l)
+		}
+	}
+}

@@ -135,6 +135,17 @@ España. Las alquilamos y las llevamos nosotros.
 - Después enseñaron a la vez seis RTX 3090, en EE. UU., Serbia, Ucrania, Nueva Zelanda y Chequia, también en una cadena nuestra y partiendo de la IA de fábrica. Con 120 preguntas nuevas cada
   vez, la red puso dos notas sola: de 50 a 67,5 (9,8 puntos más, como poco) y de 54,2 a 70 (7,1 más, como poco). Los exámenes de una misma semana salieron idénticos en países distintos.
 
+### Una red que siguió sin quien la creó
+
+La noche del 31 de diciembre de 2026, otra red nuestra nació de un sorteo, con nueve puestos y ninguno de la cuenta que la creó. El único servidor de esa cuenta lo borramos en la primera semana. Las semanas duraban 11 minutos y 54 segundos, la cadena
+era nuestra y los ordenadores los alquilamos y los llevamos nosotros.
+
+- **Pagó 11 semanas después de apagar el servidor de quien la creó.** Dos programas distintos rehicieron desde fuera las cuentas de las 11, y coinciden. En todas cobró alguien por examinar y repasar. Por enseñar, en ocho, porque en esa prueba bastaban dos
+  cuentas que se comprobaran entre ellas. Con las tres que harán falta de verdad, habría sido solo en cuatro.
+- **La red mejoró la IA dos veces sin que nadie hiciera nada.** En 40 preguntas nuevas de lo que practica, la primera vez pasó de 65 a 95 aciertos de cada 100 (13,5 puntos más, como poco) y la segunda, de 65 a 82,5 (5,2 más, como poco). Entre una y otra
+  pasaron diez semanas en las que no llegó al mínimo de 5 puntos, y se quedó como estaba.
+- **Qué no dice.** Con la primera mejora contestó a una persona nueva. Con la segunda no contestó nadie: ya habíamos apagado el ordenador que contestaba. Y todas las llaves las teníamos nosotros: falta verlo con gente que no se conoce y semanas de verdad.
+
 ### Dos IA a la vez, y la que gana pasa a contestar
 
 La noche del 31 de diciembre de 2026 hicimos nacer una red cerrada con nueve puestos salidos de un sorteo, ninguno de quien la creó. Contestaba la IA pequeña, Qwen3.5-4B. Otra cuenta nuestra, sin puesto, presentó la grande con lo que ya

@@ -56,6 +56,8 @@ export interface EstadoLocal {
   } | null;
   equipo?: { fichas_s_mil: number | null; memoria_bytes: number | null; huecos: number; huecos_max: number };
   hoy?: { tareas: number; repasos: number; fichas: number; segundos: number };
+  /** Lo mismo desde el primer día en este ordenador. Un programa de antes no lo manda. */
+  siempre?: { tareas: number; repasos: number; fichas: number; segundos: number };
   monedas?: { simbolo: string; pendientes: string | null; recibidas: string | null; proximo_pago_ms: number | null } | null;
   red?: { perfil: string; aviso: string; conectado: boolean; no_cabe?: string; puerta: string | null; turno: number | null } | null;
   actualizacion?: VersionLocal | null;
@@ -95,6 +97,8 @@ export interface EnsenarLocal {
 export interface Ensenable {
   id: string;
   nombre: string;
+  /** La presentó alguien: no viene con el programa. */
+  ajena: boolean;
   bytes: number;
   pide: { tarjeta_gb: number; memoria_gb: number };
   puede: boolean;

@@ -66,9 +66,30 @@ func TestLaDefinitivaPagaPorEnsenar(t *testing.T) {
 	if p.Ensenar.revisar(p) == nil {
 		t.Error("se puede abrir sin decir qué carreras se pagan")
 	}
-	for _, n := range []string{"local", "ensayo-cerrado", "ensayo-publico"} {
+	for _, n := range []string{"local", "ensayo-cerrado"} {
 		if Perfiles[n].Ensenar != (Ensenar{}) {
 			t.Errorf("en %s lo dice cada prueba", n)
 		}
+	}
+}
+
+// En el ensayo público cada día de verdad es una semana de la red, y se enseña y se cobra como en la definitiva: de quien enseña en él salen los nueve puestos.
+func TestElEnsayoPublicoTieneUnaSemanaCadaDia(t *testing.T) {
+	p, d := Perfiles["ensayo-publico"], Perfiles["definitivo"]
+	if s := p.Epoca(); s > 86400 || s < 86400-60 {
+		t.Errorf("una semana dura %d segundos: en un mes se iría de hora", s)
+	}
+	if turno := int64(p.RondasTurno) * 3; p.Epoca()%turno != 0 || turno < 540 || turno > 660 {
+		t.Errorf("los turnos de %d segundos no caben enteros en una semana, o son muy distintos de los de diez minutos de la definitiva", turno)
+	}
+	if p.Dia%3 != 0 {
+		t.Error("el azar público sale cada tres segundos: un DIA tiene que llevar los justos")
+	}
+	e := d.Ensenar
+	if e.Meta /= 7; p.Ensenar != e || p.MinNodosPago != d.MinNodosPago || p.MinNodosPago != 3 || p.Ensenar.revisar(p) != nil {
+		t.Errorf("no paga por enseñar como la definitiva: %+v", p.Ensenar)
+	}
+	if p.Cuantas() != d.Cuantas() || p.CuantasFuera() != d.CuantasFuera() {
+		t.Error("el examen no es el de la definitiva")
 	}
 }

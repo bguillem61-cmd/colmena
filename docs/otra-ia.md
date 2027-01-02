@@ -7,8 +7,8 @@ Cada semana hacen todas el mismo examen que la IA que contesta. Si una la supera
 
 ## Qué hace falta
 
-- **Un modelo abierto**, con licencia Apache-2.0 o MIT, de una clase que el programa sepa enseñar. Hoy son dos: Qwen3.5 y los de su familia con especialistas, como Qwen3.6-35B-A3B. Para añadir otra clase hace falta una versión nueva del
-  programa, que aprueban los nueve puestos.
+- **Uno de los dos modelos que el programa sabe enseñar hoy:** Qwen3.5-4B, la pequeña, o Qwen3.6-35B-A3B, la grande. Lo que propones es que practique otros ejercicios, o que parta de algo que ya haya aprendido. Para otro modelo, también
+  para otro de la misma familia, hace falta una versión nueva del programa, que aprueban los nueve puestos.
 - **Una lista de ejercicios**, de los tipos que el programa sabe fabricar y corregir.
 - **Un sitio donde llevar su mesa** ([cómo](poner-una-mesa.md)): un ordenador siempre encendido al que se pueda entrar desde internet. No pide tarjeta gráfica.
 - **Tres personas o más** que quieran enseñarle, cada una con la tarjeta que pida ese modelo.
@@ -17,17 +17,20 @@ Presentarla no cuesta nada y no pide permiso.
 
 ## Cómo se hace
 
-1. Escribe su fichero. El programa calcula lo que falta:
+1. Escribe su fichero. El programa calcula lo que falta. Por ejemplo, la pequeña practicando dos tipos de ejercicio:
 
-       red aspirante preparar --manifiesto modelo.json --config config.json --tareas tareas.json --nombre "Mi IA" --salida mi-ia.json
+       curl -LO https://huggingface.co/Qwen/Qwen3.5-4B/resolve/main/config.json
+       echo '{"decimal_arithmetic":[1,5],"spiral_matrix":[4]}' > tareas.json
+       ./red aspirante preparar --manifiesto qwen3.5-4b.json --config config.json --tareas tareas.json --nombre "La que hace cuentas" --salida mi-ia.json
 
-   En `tareas.json` va qué practica: `{"decimal_arithmetic":[1,5],"spiral_matrix":[4]}`. `modelo.json` es la ficha del modelo, como las de `spec/manifiestos`, y `config.json`, el del modelo original. De ejemplo tienes las dos que trae el programa, en `mejora/datos/aspirantes`.
-2. Preséntala: `red aspirante presentar mi-ia.json`. Las puertas de la red se la copian unas a otras.
-3. Abre su mesa: `red mesa --abrir --aspirante NOMBRE --url http://TU-IP:8080`. El nombre son las ocho primeras letras que enseña `red aspirante ver`. Déjala encendida: cada semana abre una carrera nueva, que sigue donde acabó la anterior.
+   `qwen3.5-4b.json` es la ficha del modelo, y está en [spec/manifiestos](../spec/manifiestos). `config.json` es del modelo original. En `tareas.json` va qué practica y de qué niveles. Las dos que trae el programa ya están escritas, en `mejora/datos/aspirantes`. Lo primero que mira la orden es si ese modelo
+   es de los que sabe enseñar.
+2. Preséntala: `./red aspirante presentar mi-ia.json`. Las puertas de la red se la copian unas a otras.
+3. Abre su mesa: `./red mesa --abrir --aspirante NOMBRE --url http://TU-IP:8080`. El nombre son las ocho primeras letras que enseña `./red aspirante ver`. Déjala encendida: cada semana abre una carrera nueva, que sigue donde acabó la anterior.
    Si alguien pone otra igual sin `--abrir`, copia lo que hace la tuya y, si la tuya se va, sigue ella.
-4. Pide a la gente que le enseñe: `red ensena --a NOMBRE`.
+4. Pide a la gente que le enseñe: `./red ensena --a NOMBRE`.
 
-Para ver las que hay, quién les enseña y sus notas: `red aspirante ver`, o «Las IA» en la página. Desde la ventana del programa se puede también presentar un fichero ya escrito y elegir a cuál enseñas.
+Para ver las que hay, quién les enseña y sus notas: `./red aspirante ver`, o «Las IA» en la página. Desde la ventana del programa se puede también presentar un fichero ya escrito y elegir a cuál enseñas.
 
 Lo que practica cada una cambia solo con las semanas. Se quita lo que ya acierta casi siempre, se prueban niveles nuevos y se quedan los que le cuestan pero no le sobran. Sale de lo que se acertó la semana anterior, y cualquiera
 puede repetir la cuenta.
@@ -46,7 +49,7 @@ Al cambiar, nadie pierde monedas: lo que se enseñó a la de antes y estaba sin 
 
 ## El cuaderno: que la siguiente no empiece de cero
 
-Cada semana, cuando los puestos comprueban una carrera, guardan en texto las soluciones que acertaron quienes enseñaban: es su **cuaderno**. Las puertas se lo copian unas a otras. Lo baja cualquiera con `red cuaderno --salida CARPETA`.
+Cada semana, cuando los puestos comprueban una carrera, guardan en texto las soluciones que acertaron quienes enseñaban: es su **cuaderno**. Las puertas se lo copian unas a otras. Lo baja cualquiera con `./red cuaderno --salida CARPETA`.
 El programa no se fía de la puerta que se lo da: fabrica otra vez cada ejercicio y corrige cada solución. Las que no pasan no las guarda, y lo dice. Una puerta guarda 300 MB y, si se llena, tira los más viejos. De una aspirante solo hay
 cuaderno si a los puestos les sobra disco para sus registros.
 

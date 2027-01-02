@@ -33,7 +33,7 @@ type Ensenaban struct {
 	Ya int64
 }
 
-// HistoriaDeEnsenar es la media de cada cuenta, hacia abajo, en las últimas ocho semanas, siete o más antes que e, en las que alguien cobró por enseñar; si hay menos, en las que haya. pagadas da las cuentas de una semana, o nil si no se pagó
+// HistoriaDeEnsenar es la media de cada cuenta, hacia abajo, en las últimas ocho semanas con nota, siete o más antes que e, en las que alguien cobró por enseñar; si hay menos, en las que haya. pagadas da las cuentas de una semana, o nil si no se pagó
 // nada. Si de una pagada no las tiene nadie, no se sabe: ni se inventa ni vale cero. nil: nadie enseñaba.
 func HistoriaDeEnsenar(e uint32, pagadas func(w uint32) (*Resumen, error)) (*Ensenaban, error) {
 	h := &Ensenaban{De: map[common.Address]int64{}}
@@ -65,7 +65,9 @@ func HistoriaDeEnsenar(e uint32, pagadas func(w uint32) (*Resumen, error)) (*Ens
 }
 
 // enseno es lo que cuenta de una semana ya pagada para la historia de enseñar: de cada cuenta, lo que enseñó a la IA de la red o lo que puso por la aspirante que cobró, lo mayor de las dos cosas. No se suman: lo segundo lo escribe quien
-// lleva esa carrera, que puede ponerle a una cuenta suya toda la historia que tenga, y sumándolo crecería cada vez. Así, enseñar a una aspirante conserva la historia, y solo la aumenta enseñar a la IA de la red. nil: por enseñar no cobró nadie.
+// lleva esa carrera, que puede ponerle a una cuenta suya toda la historia que tenga, y sumándolo crecería cada vez. Así, enseñar a una aspirante conserva la historia, y solo la aumenta enseñar a la IA de la red. nil: esa semana no cuenta.
+// Si se pagó por enseñar a la IA de la red y la semana no tuvo nota, no cuenta nada de ella. Sin nota se paga la cuarta parte a la que más trabajo dice, y nadie ha mirado si enseñó algo: un puesto se la puede inventar entera. Que se lleve esas monedas no le da peso después
+// para examinar, para decir a qué carrera va cada uno, ni en el sorteo de los puestos de otra red.
 func (r *Resumen) enseno() (l map[common.Address]int64) {
 	if r == nil {
 		return nil
@@ -79,6 +81,9 @@ func (r *Resumen) enseno() (l map[common.Address]int64) {
 		}
 	}
 	if r.Ensenado != nil && r.Ensenado.U.Sign() > 0 {
+		if r.Ensenado.Nota == "" { // ni lo de una aspirante que cobrara: si contara solo eso, quien enseña a la de la red perdería su peso sin haberlo dejado
+			return nil
+		}
 		poner(r.Ensenado.Cuentas)
 	}
 	if r.Aspirante != nil {

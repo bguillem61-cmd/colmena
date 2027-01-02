@@ -38,16 +38,17 @@ type examinador struct {
 	traer *vigencias.Bajadas
 
 	mu        sync.Mutex
-	copia     time.Time                      // cuándo se preguntó por última vez dónde está cada puesto
-	hace      map[uint32]examenes.Encargo    // lo que se está examinando, por semana
-	deOtras   map[string]examenes.Encargo    // y de las aspirantes, por semana y nombre
-	empezo    time.Time                      // cuándo se empezó el último
-	tarda     time.Duration                  // y lo que tardó el último de la IA de la red; 0 = no se sabe
-	tardaOtra time.Duration                  // y el de una aspirante, que es más largo
-	modelos   map[string]*bajandoModelo      // los modelos que se están bajando para examinar, por su sha256
-	atras     map[examenes.Encargo]time.Time // los de aspirantes que no se han podido empezar o han fallado, y cuándo: van detrás de los demás
-	dejados   map[examenes.Encargo]bool      // y los que ya no se intentan más
-	llevaba   struct {                       // por dónde iba hace un rato lo que se está bajando, para decir a qué paso va
+	copia     time.Time                   // cuándo se preguntó por última vez dónde está cada puesto
+	hace      map[uint32]examenes.Encargo // lo que se está examinando, por semana
+	deOtras   map[string]examenes.Encargo // y de las aspirantes, por semana y nombre
+	empezo    time.Time                   // cuándo se empezó el último
+	tarda     time.Duration               // y lo que tardó el último de la IA de la red; 0 = no se sabe
+	tardaOtra time.Duration               // y el de una aspirante, que es más largo
+	modelos   map[string]*bajandoModelo   // los modelos que se están bajando para examinar, por su sha256
+	atras     map[examenes.Encargo]int    // los de aspirantes que no se han podido empezar o han fallado, y en qué orden: van detrás de los demás
+	relegados int                         // cuántas veces se ha puesto alguno detrás
+	dejados   map[examenes.Encargo]bool   // y los que ya no se intentan más
+	llevaba   struct {                    // por dónde iba hace un rato lo que se está bajando, para decir a qué paso va
 		sha    string
 		hechos int64
 		cuando time.Time
@@ -147,7 +148,7 @@ func (x *examinador) Toca(ctx context.Context) (*ensenar.Examen, error) {
 	// Primero el que vence antes, y el de la IA de la red antes que los de las aspirantes. Los que no se han podido empezar, por turno detrás: a una aspirante la presenta cualquiera, y una con un modelo que no se
 	// acaba de bajar nunca dejaría sin examen a las que vienen después.
 	for _, e := range slices.SortedFunc(maps.Keys(toca), func(a, b examenes.Encargo) int {
-		return cmp.Or(x.atras[a].Compare(x.atras[b]), cmp.Compare(a.Semana, b.Semana), cmp.Compare(a.Aspirante, b.Aspirante))
+		return cmp.Or(cmp.Compare(x.atras[a], x.atras[b]), cmp.Compare(a.Semana, b.Semana), cmp.Compare(a.Aspirante, b.Aspirante))
 	}) {
 		if toca[e] < mayoria || falta[e] == 0 || x.dejados[e] {
 			continue
@@ -191,9 +192,10 @@ func (x *examinador) Relegar(q *ensenar.Examen, paraSiempre bool) {
 
 func (x *examinador) relegar(e examenes.Encargo) {
 	if x.atras == nil {
-		x.atras = map[examenes.Encargo]time.Time{}
+		x.atras = map[examenes.Encargo]int{}
 	}
-	x.atras[e] = time.Now()
+	x.relegados++ // un número, y no la hora: en Windows el reloj va a saltos, y dos seguidos salían iguales
+	x.atras[e] = x.relegados
 }
 
 // elDe da el encargo de un examen que ya se ha dicho que toca.

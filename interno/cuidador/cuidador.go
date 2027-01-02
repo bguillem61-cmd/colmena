@@ -579,6 +579,9 @@ func (q *Cuidador) Correr(ctx context.Context) error {
 	}
 }
 
+// ErrLaLlevaOtro: el ordenador tiene internet, pero su dirección pública la lleva otro aparato, el router de una casa o el de algunos proveedores.
+var ErrLaLlevaOtro = errors.New("esta máquina no tiene una dirección pública propia")
+
 // IPPublica es la dirección con la que esta máquina sale a internet. No envía nada.
 func IPPublica() (string, error) {
 	c, err := net.Dial("udp4", "1.1.1.1:53")
@@ -588,7 +591,7 @@ func IPPublica() (string, error) {
 	defer c.Close()
 	ip := c.LocalAddr().(*net.UDPAddr).IP
 	if ip.IsPrivate() || ip.IsLoopback() {
-		return "", errors.New("esta máquina no tiene una dirección pública propia")
+		return "", ErrLaLlevaOtro
 	}
 	return ip.String(), nil
 }

@@ -5,7 +5,7 @@
   diferencial.py carreras [cuántas] [primera semilla]     lo que enseñó cada cuenta, contado desde los registros de carreras inventadas
   diferencial.py seguidas [redes] [primera semilla] [semanas]     muchas semanas seguidas de una red: quién enseñaba ya sale de las cuentas de las de antes
 """
-import contextlib, functools, io, json, pathlib, shutil, subprocess, sys, tempfile, urllib.error
+import contextlib, functools, io, json, pathlib, re, shutil, subprocess, sys, tempfile, urllib.error
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
@@ -71,7 +71,7 @@ def carreras(n, base):
 def seguidas(redes, base, cuantas):
     """De cada semana, la misma historia de enseñar, lo mismo ya pagado y las mismas cuentas; o los dos dicen que no se sabe. El segundo programa solo tiene las cuentas de las semanas de antes, como quien se las pide a un puesto."""
     p = subprocess.Popen(["go", "run", "./pruebas/diferencial", str(redes), str(base), str(cuantas), "seguidas"], cwd=RAIZ, stdout=subprocess.PIPE)
-    mal, n, de, vistas, cobran, no_se, sin_nadie, sin_pagar, vuelven, por_ella, textos, raices, estaba = 0, 0, None, {}, 0, [0, 0], 0, 0, 0, 0, {}, {}, {}
+    mal, n, de, vistas, cobran, no_se, sin_nadie, sin_pagar, sin_nota, vuelven, por_ella, textos, raices, estaba = 0, 0, None, {}, 0, [0, 0], 0, 0, 0, 0, 0, {}, {}, {}
 
     def bajar(u):
         if (k := int(u.split("/")[-2])) not in textos:
@@ -106,6 +106,7 @@ def seguidas(redes, base, cuantas):
         estaba |= {c: e for c in en["unidades"]}
         cobran, por_ella = cobran + ("\na " in k["resumen"]), por_ella + ("\na " in k["resumen"] and "\ne " not in k["resumen"])
         sin_nadie, sin_pagar = sin_nadie + (not en["unidades"]), sin_pagar + (not k["pagada"])
+        sin_nota += bool(k["pagada"] and en["unidades"] and not en["nota"] and not re.search(r"(?m)^n .* 0$", k["resumen"]))
         if k["pagada"]:
             raices[e] = k["raiz"]
             if not k["perdida"]:
@@ -113,7 +114,7 @@ def seguidas(redes, base, cuantas):
     if p.wait():
         sys.exit("el generador ha fallado")
     print(f"{n - mal} de {n} semanas idénticas, en {redes} redes inventadas. Con historia de cuántas semanas: {'; '.join(f'{a}: {b}' for a, b in sorted(vistas.items()))}. Porque nadie tiene unas cuentas, sin saberla: {no_se[0]}; sin saber lo ya pagado: {no_se[1]}. "
-          f"Cobra una aspirante: {cobran}, y en {por_ella} nadie enseñó a la de la red. Semanas en que nadie le enseñó: {sin_nadie}; sin pagar: {sin_pagar}. Veces que vuelve una cuenta que faltaba más de ocho semanas: {vuelven}.")
+          f"Cobra una aspirante: {cobran}, y en {por_ella} nadie enseñó a la de la red. Semanas en que nadie le enseñó: {sin_nadie}; sin pagar: {sin_pagar}; pagadas sin nota, que no dan historia: {sin_nota}. Veces que vuelve una cuenta que faltaba más de ocho semanas: {vuelven}.")
     sys.exit(1 if mal else 0)
 
 

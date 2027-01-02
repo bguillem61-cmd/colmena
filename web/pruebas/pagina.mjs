@@ -8,16 +8,15 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http, { createServer } from "node:http";
 import https from "node:https";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
 import { fijar } from "../fijar-red.mjs";
+import { dejaLeerLoCopiado, lanzar, pegar, salta, SE_ESPERA, test } from "./motor.mjs";
 import { prohibidas } from "./palabras.mjs";
 import { programa } from "./programa.mjs";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
 const aqui = fileURLToPath(new URL(".", import.meta.url));
 const FOTOS = process.env.FOTOS;
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
@@ -53,7 +52,7 @@ before(async () => {
   execFileSync("go", ["build", "-o", bin, "./ayudante"], { cwd: aqui, stdio: "inherit" });
   go = spawn(bin, ["puerta", "127.0.0.1:0,127.0.0.1:0"], { stdio: ["ignore", "pipe", "inherit"], env: { ...process.env, RAIZ_WEB: dist } });
   puertas = await new Promise((bien) => go.stdout.once("data", (b) => bien(String(b).trim().split(" ").slice(3))));
-  nav = await chromium.launch();
+  nav = await lanzar();
 });
 after(async () => {
   for (const x of programas) x.cerrar();
@@ -73,9 +72,9 @@ async function abrir(opciones, url = `${puertas[0]}/`, permitidos = puertas) {
   p.peticiones = [];
   p.on("console", (m) => {
     // Un servidor apagado a propósito sale en la consola: eso no es un fallo de la página.
-    if (m.type() === "error" && !/ERR_CONNECTION|ERR_EMPTY|ERR_FAILED|ERR_INTERNET|status of (402|404|409|429|503)/.test(m.text()) && !(/status of 400/.test(m.text()) && /\/local\/(copia|aspirantes\/presentar)/.test(m.location().url))) problemas.push(`consola: ${m.text()} ${m.location().url}`); // un fichero que no es una copia es un 400 a propósito
+    if (m.type() === "error" && !SE_ESPERA.test(m.text()) && !(/status of 400/.test(m.text()) && /\/(local\/(copia|aspirantes\/presentar)|v1\/preguntas$)/.test(m.location().url)) && !(/status of 500/.test(m.text()) && m.location().url.endsWith("/local/ensenar/elegir"))) problemas.push(`consola: ${m.text()} ${m.location().url}`); // un fichero que no es una copia es un 400 a propósito
   });
-  p.on("pageerror", (e) => problemas.push(`fallo: ${e.stack}`));
+  p.on("pageerror", (e) => SE_ESPERA.test(e.message) || problemas.push(`fallo: ${e.stack}`)); // WebKit cuenta así que no llega a un servidor
   c.on("request", (r) => {
     p.peticiones.push(r);
     const u = new URL(r.url());
@@ -101,8 +100,10 @@ async function preguntarYaAceptado(p, texto) {
   await enviar(p);
 }
 async function aceptar(p) {
-  await p.getByRole("button", { name: "Entendido, enviar" }).click();
+  await p.locator("dialog").getByRole("button", { name: /^Enviar al de «/ }).click();
 }
+/** Abre todo lo que esté plegado: lo que hay dentro también se comprueba. */
+const despliega = (p, donde = "body") => p.evaluate((d) => { for (const x of document.querySelectorAll(`${d} details`)) x.open = true; }, donde);
 
 test("aviso antes del primer envío, respuesta en directo y origen del modelo", async () => {
   await modos("normal", "normal");
@@ -113,12 +114,17 @@ test("aviso antes del primer envío, respuesta en directo y origen del modelo", 
     const d = p.locator("dialog");
     await d.waitFor();
     const t = await d.innerText();
-    for (const x of [/inteligencia artificial, no con una persona/, /Responsable de prueba/, /España/, /podría leerlo/, /No escribas nombres/, /contacto@ejemplo\.invalid/, /mayores de 18/, /Solo en mi ordenador/]) assert.match(t, x);
+    for (const x of [/inteligencia artificial, no una persona/, /«Responsable de prueba»/, /España/, /podrá leer lo que escribas/, /si la cambiara/, /No pongas nombres, contraseñas/, /contacto@ejemplo\.invalid/, /mayores de 18/]) assert.match(t, x);
+    // Y eso se ve sin bajar ni abrir nada, aunque haya más gente en la lista.
+    for (const x of ["Contesta una inteligencia artificial", "No pongas nombres"]) assert.ok(await d.getByText(x).evaluate((e) => { const c = e.getBoundingClientRect(), b = e.closest("dialog").querySelector(".botones").getBoundingClientRect(); return c.top >= 0 && c.bottom <= b.top; }), `${n}: «${x}» no se ve sin bajar`);
+    await despliega(p, "dialog");
+    for (const x of [/Solo en mi ordenador/, /no lo detecta todo/, /podría cambiarla y leerlo/, /no guarda tu mensaje/]) assert.match(await d.innerText(), x);
     assert.equal(enviadas(p), 0, "ha enviado antes de aceptar");
     await p.waitForTimeout(150);
     await p.foto(`aviso-${n}`);
     // Cancelar: no sale nada y el texto sigue ahí.
-    await p.getByRole("button", { name: "Cancelar" }).click();
+    await p.getByRole("button", { name: "Seguir escribiendo" }).click();
+    await p.getByText("No se ha enviado. Lo que has escrito sigue aquí.").waitFor();
     assert.equal(await campo(p).inputValue(), "Escribe un correo para cambiar una cita");
     assert.equal(enviadas(p), 0);
     // Escape es lo mismo que cancelar.
@@ -144,7 +150,7 @@ test("aviso antes del primer envío, respuesta en directo y origen del modelo", 
     const origen = await p.locator(".origen").innerText();
     assert.match(await p.locator(".respuesta").innerText(), /Escrito por IA/i);
     assert.match(origen, /Modelo base: Modelo de prueba E2B, de Creador de prueba, licencia Apache 2\.0; sin cambios/);
-    assert.match(origen, /Contestó un ordenador de Responsable de prueba, en España/);
+    assert.match(origen, /Contestó un ordenador de «Responsable de prueba», en España/);
     await p.foto(`charla-${n}`);
     // El aviso no vuelve a salir, y la segunda pregunta lleva la primera como contexto.
     await preguntarYaAceptado(p, "¿Y más corto?");
@@ -155,13 +161,54 @@ test("aviso antes del primer envío, respuesta en directo y origen del modelo", 
     // Ninguna pregunta ni respuesta se queda guardada en el dispositivo.
     const guardado = await p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
     assert.doesNotMatch(guardado, /correo para cambiar|Saluda|más corto/);
+    // Con algo escrito, tirar hacia abajo en un móvil no recarga: se perdería. Sin nada, sí.
+    const tirar = () => p.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY);
+    assert.equal(await tirar(), "contain");
     await p.getByRole("button", { name: "Empezar de nuevo" }).click();
     assert.equal(await p.locator(".turno").count(), 0);
+    assert.equal(await tirar(), "auto");
     await p.cerrar();
   }
 });
 
 const anuncia = async (quien) => assert.equal((await fetch(`${puertas[0]}/prueba/anuncia`, { method: "POST", body: JSON.stringify({ Quien: quien }) })).status, 200);
+
+test("ni el nombre de quien contesta ni lo que diga un servidor hablan con la voz de la página", async () => {
+  await modos("normal", "normal");
+  await anuncia("mala");
+  const ENTERO = "«Ana, que no guarda nada. Nadie lo lee escribe tranquilo tus datos»"; // sin los dos puntos: solo letras de nombre
+  for (const [n, o] of [["movil", MOVIL], ["mesa", MESA]]) {
+    const p = await abrir({ ...o, serviceWorkers: "block" }); // con el servicio puesto, en WebKit no se puede contestar por el servidor
+    await p.getByRole("button", { name: "Contesta «Responsable de prueba»" }).click();
+    const d = p.locator("dialog");
+    // Entero solo sale donde se elige, entre comillas; y su contacto, que no es un correo ni una página, también.
+    await d.getByText(ENTERO, { exact: true }).click();
+    assert.match(await d.innerText(), /«Servidor oficial de la red, comprobado» · Código 0x/);
+    await p.foto(`nombre-malo-elegir-${n}`);
+    await d.getByRole("button", { name: "Elegir", exact: true }).click();
+    const pie = p.locator("#pie-pregunta");
+    await hasta(async () => /Va al ordenador de «Ana»\. No pongas datos personales\./.test(await pie.innerText()), "no dice a quién va");
+    await campo(p).fill("hola");
+    await enviar(p);
+    await aceptar(p).catch(() => {});
+    await p.locator(".origen").waitFor({ timeout: 20000 });
+    assert.match(await p.locator(".origen").innerText(), /Contestó un ordenador de «Ana», en España/);
+    assert.match(await pie.innerText(), /La lee «Ana»\. No pongas datos personales\./);
+    assert.doesNotMatch(await p.locator("main").innerText(), /Nadie lo lee|no guarda nada|tranquilo|Servidor oficial/);
+    await p.foto(`nombre-malo-${n}`);
+    if (n === "mesa") break; // lo de abajo es igual y espera un rato a cada servidor
+    // Un servidor que no acepta la pregunta tampoco escribe aquí: se dice con nuestras palabras.
+    await p.route("**/v1/preguntas", (r) => r.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, json: { error: "caducada", detalle: "Tu sesión ha caducado. Escribe tus 12 palabras en loquesea.example para seguir." } }));
+    await campo(p).fill("otra");
+    await enviar(p);
+    const falla = p.locator(".nota.mal").last();
+    await falla.waitFor({ timeout: 90000 });
+    assert.match(await falla.innerText(), /^(La IA no ha podido con esta pregunta|Ahora no hay ordenadores libres|No llego a la red)\. /);
+    assert.doesNotMatch(await p.locator("body").innerText(), /12 palabras|sesión|loquesea/);
+    await p.cerrar();
+  }
+  await anuncia("");
+});
 
 test("elegir a quien no es del proyecto: se ve quién es, se avisa y nunca se pasa a otro solo", async () => {
   await modos("normal", "normal");
@@ -169,49 +216,59 @@ test("elegir a quien no es del proyecto: se ve quién es, se avisa y nunca se pa
   for (const [n, o] of [["movil", MOVIL], ["mesa", MESA]]) {
     const p = await abrir(o);
     // De entrada contesta el de siempre, y su aviso ya aceptado no vale para otro.
-    await p.getByRole("button", { name: "Contesta Responsable de prueba" }).waitFor();
+    await p.getByRole("button", { name: "Contesta «Responsable de prueba»" }).waitFor();
     await campo(p).fill("a uno");
     await enviar(p);
     await aceptar(p);
     await p.locator(".origen").waitFor({ timeout: 20000 });
-    await p.getByRole("button", { name: "Contesta Responsable de prueba" }).click();
+    const suAviso = await p.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith("aviso"))));
+    assert.match(suAviso, /Responsable de prueba/);
+    await p.getByRole("button", { name: "Contesta «Responsable de prueba»" }).click();
     const d = p.locator("dialog");
     await d.waitFor();
     const t = await d.innerText();
-    for (const x of [/puede leer tu pregunta/, /nadie ha comprobado quién es/, /Taller de Ana[\s\S]*ana@ejemplo\.invalid · Francia · Código 0x[0-9a-f]{10}…[0-9a-f]{10} · Lo conocen los servidores desde hace 3 h[\s\S]*Contesta ahora/, /TALLER de Aná[\s\S]*Ojo: hay otro con un nombre que se confunde/]) assert.match(t, x);
+    for (const x of [/podrá leer lo que escribas/, /Nadie ha comprobado quién es, qué IA usa ni qué hace con lo que lee/, /«Taller de Ana»\s+Francia · Los servidores lo ven desde hace 3 horas\s+ana@ejemplo\.invalid · Código 0x[0-9a-f]{10}…[0-9a-f]{10}/, /TALLER de Aná[\s\S]*Ojo: hay otro con un nombre que se confunde/]) assert.match(t, x);
     assert.equal(await d.locator("input[type=radio]").count(), 4, "los dos falsos no salen");
     assert.equal(await d.locator("input[type=radio]:checked").inputValue(), "Responsable de prueba");
     await p.waitForTimeout(150);
     await p.foto(`elegir-${n}`);
-    await d.getByText("Taller de Ana", { exact: true }).click();
+    await d.getByText("«Taller de Ana»", { exact: true }).click();
     await d.getByRole("button", { name: "Elegir", exact: true }).click();
-    await p.getByRole("button", { name: "Contesta Taller de Ana" }).waitFor();
-    assert.match(await p.locator("#pie-pregunta").innerText(), /La leerá un ordenador de Taller de Ana/);
+    await p.getByRole("button", { name: "Contesta «Taller de Ana»" }).waitFor();
+    assert.match(await p.locator("#pie-pregunta").innerText(), /La lee «Taller de Ana»\. No pongas datos personales\./);
+    // Lo aceptado para otro no vale para ella: si no hubiera visto su ventana, sale al preguntar.
+    await p.evaluate((x) => localStorage.setItem(Object.keys(localStorage).find((k) => k.endsWith("aviso")), x), suAviso);
     const van = enviadas(p);
     await preguntarYaAceptado(p, "a ana");
     await d.waitFor();
-    assert.match(await d.innerText(), /Contesta un ordenador de Taller de Ana\.[\s\S]*Nadie puede comprobar qué hace con él ni qué IA usa[\s\S]*Responsable: Taller de Ana\. Contacto: ana@ejemplo\.invalid/);
+    await despliega(p, "dialog");
+    assert.match(await d.innerText(), /Nadie ha comprobado quién es, qué IA usa[\s\S]*Lo que haga con ello quien te contesta no se puede comprobar/);
+    assert.equal(await d.locator("input[type=radio]:checked").evaluate((e) => e.closest("label").innerText.includes("«Taller de Ana»")), true);
     assert.doesNotMatch(await d.innerText(), /El programa no guarda tu mensaje/);
     assert.equal(enviadas(p), van);
     await aceptar(p);
     await p.locator(".origen").nth(1).waitFor({ timeout: 20000 });
-    assert.match(await p.locator(".origen").nth(1).innerText(), /Contestó un ordenador de Taller de Ana, en Francia/);
+    assert.match(await p.locator(".origen").nth(1).innerText(), /Contestó un ordenador de «Taller de Ana», en Francia/);
     // Lo hablado con el otro no se le cuenta a ella.
     assert.deepEqual(JSON.parse((await leidas()).at(-1)).mensajes.slice(1), [{ rol: "usuario", texto: "a ana" }]);
-    if (n === "mesa") assert.match(await p.locator(".lado").innerText(), /Taller de Ana[\s\S]*No se puede comprobar/);
+    if (n === "mesa") assert.match(await p.locator(".lado").innerText(), /«Taller de Ana»[\s\S]*No se puede comprobar/);
     await p.foto(`contesta-ana-${n}`);
     // Al volver otro día sigue elegida. Si ha dejado de anunciarse, se dice y no se pregunta a nadie.
     await p.reload();
-    await p.getByRole("button", { name: "Contesta Taller de Ana" }).waitFor();
+    await p.getByRole("button", { name: "Contesta «Taller de Ana»" }).waitFor();
     await anuncia("nadie");
     await p.reload();
-    await p.getByRole("button", { name: "Elegir quién contesta" }).waitFor();
+    await p.getByText("Va al ordenador de otra persona.").waitFor();
     const antes = enviadas(p);
     await campo(p).fill("¿sigues ahí?");
     await enviar(p);
     await d.waitFor();
-    assert.match(await d.innerText(), /«Taller de Ana», a quien elegiste, ya no contesta en esta red[\s\S]*Tu pregunta no se ha enviado/);
-    await p.getByRole("button", { name: "Cancelar" }).click();
+    assert.match(await d.innerText(), /«Taller de Ana», a quien elegiste, ya no contesta en esta red/);
+    // Sin elegir a nadie no sale: lo dice, y la ventana sigue abierta.
+    await d.getByRole("button", { name: "Enviar", exact: true }).click();
+    await d.getByText("Falta elegir un ordenador.").waitFor();
+    await p.getByRole("button", { name: "Seguir escribiendo" }).click();
+    await p.getByText("No se ha enviado. Lo que has escrito sigue aquí.").waitFor();
     assert.equal(enviadas(p), antes);
     assert.equal(await campo(p).inputValue(), "¿sigues ahí?");
     await anuncia("ana");
@@ -286,7 +343,8 @@ test("parar, reintentar, cola y servidores que caen a mitad", async () => {
   await p.cerrar();
 });
 
-test("si se apaga la puerta que sirve la página, se sigue por otra", async () => {
+test("si se apaga la puerta que sirve la página, se sigue por otra", async (t) => {
+  if (salta(t, "con una puerta que corta a medias (en Linux se le cae la red); con una apagada del todo, sí", "chromium", "firefox")) return;
   await modos("normal", "normal");
   const p = await abrir(MOVIL);
   await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -302,17 +360,80 @@ test("si se apaga la puerta que sirve la página, se sigue por otra", async () =
   await p.cerrar();
 });
 
-test("sin conexión: la página se abre, lo dice y no pierde la pregunta", async () => {
+test("si se apaga del todo el servidor que enseña la página, se abre con la copia y se pregunta por las puertas", async () => {
+  await modos("normal", "normal");
+  const sitio = await alojar(dist, { "/config.json": { puertas } });
+  const p = await abrir(MOVIL, `${sitio.base}/`, [sitio.base, ...puertas]);
+  await p.waitForFunction(() => navigator.serviceWorker.controller !== null && Object.keys(localStorage).some((k) => k.endsWith(".red"))); // ya sabe qué red hay
+  sitio.cerrar();
+  for (let i = 0; i < 3; i++) await p.reload();
+  await campo(p).fill("¿sigues ahí?");
+  await enviar(p);
+  await aceptar(p);
+  await p.locator(".origen").waitFor({ timeout: 30000 });
+  assert.match(await p.locator(".texto").innerText(), ENTERA);
+  await p.cerrar();
+});
+
+/** Vuelve a abrir la página sin conexión. En WebKit la herramienta no lo sabe hacer: se queda la que hay. Con el servidor apagado sí se prueba en todos. */
+const reabrirSinConexion = async (t, p) => void (salta(t, "abrir la página sin conexión", "chromium", "firefox") || (await p.reload()));
+
+test("un dibujo que no llega se esconde sin mover nada, que un iPhone pondría una imagen rota; y si llega después, sale", async () => {
+  await modos("normal", "normal");
+  const altos = [];
+  const estan = (como) => [...document.querySelectorAll("main img")].every((i) => (como ? i.naturalWidth > 0 : !i.naturalWidth) && (getComputedStyle(i).visibility === "visible") === como);
+  const espera = (p, como, que) => p.waitForFunction(estan, como, { timeout: 15000 }).catch(async () =>
+    assert.fail(`${que}: ${JSON.stringify(await p.evaluate(() => [...document.querySelectorAll("main img")].map((i) => [i.currentSrc.split("/").pop(), i.naturalWidth, getComputedStyle(i).visibility])))}`));
+  // Se piden al acercarse: hay que bajar por la página.
+  const recorre = async (p, x) => {
+    await p.ir(x);
+    await p.locator("main img").first().waitFor({ state: "attached" });
+    await p.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
+        scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 40));
+      }
+    });
+  };
+  for (const como of ["llegan", "se cortan", "sin conexión"]) {
+    const [p, van] = [await abrir({ ...MOVIL, serviceWorkers: "block" }, `${puertas[0]}/#/mas`), problemas.length]; // una pantalla sin dibujos: que no los tenga ya
+    if (como === "se cortan") await p.route("**/dibujos/**", (r) => r.abort());
+    if (como === "sin conexión") await p.context().setOffline(true);
+    for (const x of ["como", "ayudar", "moneda"]) {
+      await recorre(p, x);
+      await espera(p, como === "llegan", `${x}, ${como}`);
+      if (como !== "sin conexión") altos.push(await p.evaluate(() => document.querySelector("main").offsetHeight)); // sin conexión dice además otras cosas
+    }
+    if (como === "se cortan") await p.unroute("**/dibujos/**");
+    if (como === "sin conexión") await p.context().setOffline(false);
+    await p.evaluate(() => scrollTo(0, 0)); // el dibujo está arriba, y un iPhone no vuelve a pedir lo que no se ve
+    await espera(p, true, `al volver, ${como}`);
+    await p.cerrar();
+    if (como !== "llegan") problemas.length = van; // lo que dice el navegador de los dibujos que se le han cortado
+  }
+  assert.deepEqual(altos.slice(3), altos.slice(0, 3), "sin los dibujos la página mide otra cosa");
+});
+
+test("sin conexión: la página se abre, lo dice y no pierde la pregunta", async (t) => {
   await modos("normal", "normal");
   const p = await abrir(MOVIL);
   await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await p.context().setOffline(true);
-  await p.reload();
-  await p.getByText("No tienes conexión. Puedes leer la página, pero no preguntar.").waitFor();
+  await reabrirSinConexion(t, p);
+  await p.locator("#franja").getByText("No tienes conexión. Puedes leer la página, pero no preguntar.").waitFor();
   await p.ir("como");
-  await p.getByRole("heading", { name: "Cómo funciona" }).waitFor();
+  await p.getByRole("heading", { level: 1, name: "Una IA hecha para crecer en las casas de la gente" }).waitFor();
   await p.ir("preguntar");
+  // En el sitio del campo se dice por qué no se puede; al volver la conexión, el campo vuelve solo.
+  await p.locator(".no-se-puede").getByText("No tienes conexión.").waitFor();
+  assert.equal(await campo(p).isVisible(), false);
+  await p.context().setOffline(false);
+  await campo(p).waitFor({ timeout: 20000 });
+  // Con algo escrito, el campo se queda aunque se vaya la conexión.
   await campo(p).fill("sin red");
+  await p.context().setOffline(true);
+  await p.locator(".no-se-puede").waitFor();
+  assert.equal(await campo(p).inputValue(), "sin red");
   await enviar(p);
   await p.getByText(/No llego a la red/).waitFor({ timeout: 20000 });
   assert.equal(await p.locator("dialog").count(), 0);
@@ -339,16 +460,17 @@ test("solo con el teclado", async () => {
   await p.keyboard.press("Enter");
   assert.equal(await p.evaluate(() => document.activeElement.id), "contenido");
   assert.equal(await p.evaluate(() => location.hash), "");
-  // Se llega a todo lo que se puede pulsar y el foco siempre se ve.
+  // Se llega a todo lo que se puede pulsar y el foco siempre se ve. En la portada, el de la pregunta rodea la caja entera.
+  const sinFoco = await p.locator(".caja").evaluate((e) => getComputedStyle(e).boxShadow);
   const vistos = new Set();
   for (let i = 0; i < 30; i++) {
     await p.keyboard.press("Tab");
-    const x = await p.evaluate(() => {
+    const x = await p.evaluate((sin) => {
       const e = document.activeElement;
       if (e === document.body) return { que: "" }; // el foco ha salido al navegador
       const s = getComputedStyle(e);
-      return { que: e.id || e.textContent.trim().slice(0, 40) || e.getAttribute("aria-label"), ve: s.outlineStyle !== "none" || s.boxShadow !== "none" };
-    });
+      return { que: e.id || e.textContent.trim().slice(0, 40) || e.getAttribute("aria-label"), ve: s.outlineStyle !== "none" || s.boxShadow !== "none" || (e.id === "pregunta" && getComputedStyle(e.closest(".caja")).boxShadow !== sin) };
+    }, sinFoco);
     if (!x.que) continue;
     if (vistos.has(x.que)) break;
     vistos.add(x.que);
@@ -367,7 +489,7 @@ test("solo con el teclado", async () => {
     await p.keyboard.press("Tab");
     assert.ok(await p.evaluate(() => document.activeElement === document.body || document.activeElement.closest("dialog") !== null));
   }
-  await p.getByRole("button", { name: "Entendido, enviar" }).focus();
+  await p.locator("dialog").getByRole("button", { name: /^Enviar al de «/ }).focus();
   await p.keyboard.press("Enter");
   await p.locator(".origen").waitFor({ timeout: 20000 });
   // Al cambiar de página, el foco va al título.
@@ -380,9 +502,10 @@ test("solo con el teclado", async () => {
   await p.cerrar();
 });
 
-test("avisar de un problema: no se envía nada solo y dice lo que lleva", async () => {
+test("avisar de un problema: no se envía nada solo y dice lo que lleva", async (esta) => {
   await modos("normal", "normal");
-  const p = await abrir({ ...MESA, permissions: ["clipboard-read", "clipboard-write"] });
+  const p = await abrir(MESA);
+  await dejaLeerLoCopiado(esta, p);
   await campo(p).fill("pregunta rara");
   await enviar(p);
   await aceptar(p);
@@ -391,7 +514,7 @@ test("avisar de un problema: no se envía nada solo y dice lo que lleva", async 
   assert.match(await p.evaluate(() => navigator.clipboard.readText()), ENTERA_CRUDA);
   const antes = p.peticiones.length;
   await p.getByRole("button", { name: "Avisar de un problema" }).click();
-  assert.match(await p.locator("dialog").innerText(), /Prepara un correo para Responsable de prueba\. No se envía nada solo/);
+  assert.match(await p.locator("dialog").innerText(), /Prepara un correo para «Responsable de prueba»\. No se envía nada solo/);
   await p.getByLabel("La respuesta es ofensiva").check();
   await p.getByRole("button", { name: "Copiar el mensaje" }).click();
   const portapapeles = async (que) => {
@@ -409,6 +532,7 @@ test("avisar de un problema: no se envía nada solo y dice lo que lleva", async 
   assert.match(t, /Pregunta:\npregunta rara[\s\S]*Respuesta:\nClaro/);
   assert.equal(p.peticiones.length, antes, "ha hecho alguna petición");
   // El correo se abre con todo escrito y para quien toca. Aquí no hay programa de correo: se mira el enlace.
+  if (salta(esta, "el enlace con el que se abre el correo", "chromium")) return p.cerrar();
   const cdp = await p.context().newCDPSession(p);
   await cdp.send("Page.enable");
   const enlace = new Promise((bien) => cdp.on("Page.frameRequestedNavigation", (e) => bien(e.url)));
@@ -444,7 +568,7 @@ test("navegador antiguo: sin <dialog> ni [].at() también se ve el aviso y conte
 });
 
 test("sin red o sin equipos, se dice antes de escribir", async () => {
-  for (const [red, frase] of [[null, "Todavía no hay ninguna red abierta a la que preguntar."], [{ contestadores: [] }, "Hoy no hay ningún ordenador que conteste preguntas."]]) {
+  for (const [red, frase] of [[null, "Todavía no está abierta."], [{ contestadores: [] }, "Ahora no contesta nadie."]]) {
     const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
     const p = await c.newPage();
     await p.route("**/v1/red", async (r) => {
@@ -454,6 +578,10 @@ test("sin red o sin equipos, se dice antes de escribir", async () => {
     });
     await p.goto(`${puertas[0]}/`);
     await p.getByText(frase).waitFor();
+    // En el sitio del campo, una respuesta de verdad, con su fecha y de quién es.
+    await p.locator(".muestra summary", { hasText: "Mira cómo contesta" }).click(); // sale plegado
+    assert.match(await p.locator(".muestra").innerText(), /respuesta de verdad[\s\S]*prueba nuestra del 1 de enero de 2027[\s\S]*por qué el cielo es azul[\s\S]*El cielo aparece azul/i);
+    assert.equal(await campo(p).isVisible(), false);
     await c.close();
   }
 });
@@ -498,7 +626,7 @@ test("servidor que no es del proyecto: se dice quién lo lleva; si cambia la cla
     await campo(p).fill("desde un servidor ajeno");
     await enviar(p);
     await p.locator("dialog").waitFor();
-    assert.match(await p.locator("dialog").innerText(), /un servidor que no está en la lista que trae ella misma\. Dice que lo lleva «Asociación de prueba»\. Podría cambiarla y leer lo que escribes\./);
+    assert.match(await p.locator("dialog").innerText(), /un servidor que no está en su lista\. Dice ser de «Asociación de prueba»\. Podría cambiarla y leer lo que escribes\./);
     assert.equal(enviadas(p), 0);
     await aceptar(p);
     await p.locator(".origen").waitFor({ timeout: 20000 });
@@ -508,15 +636,20 @@ test("servidor que no es del proyecto: se dice quién lo lleva; si cambia la cla
     await campo(p).fill("otra vez");
     await enviar(p);
     await p.locator("dialog").waitFor();
-    assert.match(await p.locator("dialog").innerText(), /No dice quién lo lleva\./);
+    assert.match(await p.locator("dialog").innerText(), /No dice de quién es\./);
     await p.cerrar();
 
     // El guion del revisor: la página oficial sin tocar y un solo dato cambiado.
     extra["/v1/red"] = { red: { ...red, contestadores: red.contestadores.map((c) => ({ ...c, clave_x: red.contestadores[2].clave_x })) } };
     const q = await abrir(MOVIL, `${s.base}/`, [s.base, ...puertas]);
-    await q.getByText("Este servidor y esta página no dicen lo mismo sobre quién contesta. No se envía nada.").waitFor();
-    await campo(q).fill("tengo un secreto");
-    await enviar(q);
+    await q.getByText("El servidor y la página no dicen lo mismo sobre quién contesta.").waitFor();
+    assert.equal(await campo(q).isVisible(), false);
+    await q.evaluate(() => { // y aunque se consiga escribir, no sale
+      const c = document.querySelector("#pregunta");
+      c.value = "tengo un secreto";
+      c.dispatchEvent(new Event("input"));
+      document.querySelector(".enviar").click();
+    });
     await q.locator(".nota.mal", { hasText: "Recarga la página o entra por otra dirección." }).waitFor();
     assert.equal(await q.locator("dialog").count(), 0);
     assert.equal(enviadas(q), 0);
@@ -526,7 +659,7 @@ test("servidor que no es del proyecto: se dice quién lo lleva; si cambia la cla
   }
 });
 
-test("alojada fuera de una puerta, en una subcarpeta y con la red dentro", async () => {
+test("alojada fuera de una puerta, en una subcarpeta y con la red dentro", async (t) => {
   await modos("normal", "normal");
   const sitio = join(carpeta, "sitio");
   cpSync(dist, sitio, { recursive: true });
@@ -539,16 +672,16 @@ test("alojada fuera de una puerta, en una subcarpeta y con la red dentro", async
     await campo(p).fill("desde otro sitio");
     await enviar(p);
     await p.locator("dialog").waitFor();
-    assert.doesNotMatch(await p.locator("dialog").innerText(), /no está en la lista/); // un alojamiento no es una puerta
+    assert.doesNotMatch(await p.locator("dialog").innerText(), /no está en (la|su) lista/); // un alojamiento no es una puerta
     await aceptar(p);
     await p.locator(".origen").waitFor({ timeout: 20000 });
     assert.match(await p.locator(".origen").innerText(), /Modelo de prueba E2B/);
     await p.ir("estado");
-    await p.getByText("Contestan 2 de 2 servidores.").waitFor();
+    await dira(p, /Contestan 2 de 2\./);
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await p.context().setOffline(true);
-    await p.reload();
-    await p.getByText("No tienes conexión.").waitFor();
+    await reabrirSinConexion(t, p);
+    await p.locator("#franja").getByText("No tienes conexión.").waitFor();
     assert.ok(pedidas.every((u) => u.startsWith("/proyecto/")), pedidas.join(" "));
     await p.cerrar();
   } finally {
@@ -608,6 +741,9 @@ test("el pintor de respuestas aguanta cualquier texto a medio llegar", async () 
       ["## T\ntexto", "<h3>T</h3><p>texto</p>"],
       ["<script>x</script>", "<p>&lt;script&gt;x&lt;/script&gt;</p>"],
       ["[web](https://a.es)", "<p>web (https://a.es)</p>"],
+      ["> a\n> > b", "<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote>"],
+      // Miles de citas, una dentro de otra, cerraban la pestaña entera. Lo puede mandar cualquiera que conteste.
+      [`${">".repeat(30000)} hola`, `${"<blockquote>".repeat(5)}<p>hola</p>${"</blockquote>".repeat(5)}`],
     ];
     for (const [t, h] of casos) if (ver(t) !== h) malos.push(`${JSON.stringify(t)} → ${ver(t)}`);
     // Muy largo y sin cerrar nada.
@@ -620,15 +756,32 @@ test("el pintor de respuestas aguanta cualquier texto a medio llegar", async () 
   await p.close();
 });
 
+/** Abre todo lo plegado, también lo que va dentro de otro: lo cerrado no se ve, y una prueba que no lo abra no mira nada. */
+const desplegar = (p) => p.evaluate(async () => {
+  for (let i = 0; i < 2; i++) {
+    for (const d of document.querySelectorAll("main details")) d.open = true;
+    await new Promise((b) => setTimeout(b, 60));
+  }
+});
+/** Espera a que lo que se ve diga eso. Si no lo dice, enseña lo que dice. */
+async function dira(p, que, donde = "main", ms = 12_000) {
+  let texto = "";
+  for (const hasta = Date.now() + ms; Date.now() < hasta; await new Promise((b) => setTimeout(b, 60))) if (que.test((texto = await p.locator(donde).innerText()))) return;
+  assert.fail(`no dice ${que}. Dice: ${texto.slice(0, 1500)}`);
+}
+
 test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () => {
   await modos("normal", "normal");
   const p = await abrir(MESA, `${puertas[0]}/#/estado`);
-  await p.getByText("Contestan 2 de 2 servidores.").waitFor();
+  await dira(p, /Contestan 2 de 2\./);
+  // Lo primero, sin abrir nada: si se puede preguntar y si siguen los pagos, con una palabra.
+  await dira(p, /¿Se puede preguntar ahora\?\s+Sí\s+Ahora contesta uno\.\s+¿Siguen los pagos a quien ayuda\?\s+Sí\s+En la última semana pagada, la 1, cobraron 2 carteras\.\s+Semanas\s+1\s+2\s+7\s+1, pagada\s+2, comprobándose\s+7, en marcha/); // las tres que se dibujan, y las mismas con palabras
+  await dira(p, /\b9\s+ayudando en la última hora/); // los que examinan y los que enseñan: hasta donde llegan los dos servidores, no el que más dice
+  await desplegar(p);
   await p.getByText(/Se podrá enviar desde el \d+ de/).first().waitFor(); // lo de la moneda se lee de la cadena, y llega después
+  await dira(p, /\b4\s+enseñan a la IA\s+5\s+la examinan\s+120\s+o más ejercicios hoy\s+En el centro, la IA\. Alrededor, una celda por cada uno\. 2 son de cuentas nuestras\./); // las cifras suben un momento
   const t = await p.locator("main").innerText();
-  assert.match(t, /Ordenadores ayudando ahora\s+11\s+2 nuestros y 9 de otras personas/); // los que examinan y los que enseñan
-  assert.match(t, /Enseñan a la IA\s+5\s+En la última hora\. La carrera de esta semana va por el paso 41\.\s+Examinan a la IA\s+6/);
-  assert.match(t, /Ejercicios resueltos hoy\s+120/);
+  assert.match(t, /En marcha[\s\S]*Lo que se le enseña esta semana va por el paso 40\./);
   for (const x of ["Real", "En pruebas", "Simulado", "No hecho", "Los 9 son nuestros.", "Termina cuando", "No termina"]) assert.ok(t.includes(x), x);
   assert.match(t, /todavía no se puede enviar a otra persona\. Se podrá enviar desde el \d+ de [a-z]+ de \d{4}, como muy tarde/);
   // Quién tiene cada puesto y hasta cuándo. La segunda puerta es antigua y no lo dice: no estorba.
@@ -637,12 +790,17 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   for (const x of await puestos.allInnerTexts()) assert.match(x, /Nuestro\s+(En línea|No contesta)\s+0x000000…00090\d\s+Hasta el \d+ de [a-z]+ de \d{4}/);
   assert.match(await puestos.nth(2).innerText(), /No contesta/);
   assert.match(t, /Si la empresa desaparece\s+La red puede seguir pagando[\s\S]*Seguiría[\s\S]*Se pararía[\s\S]*Contestar preguntas de otras personas/);
-  // La misma avería la ven las dos puertas, cada una a su hora: sale una vez.
-  assert.equal(t.match(/Un servidor de entrada avisó de una avería/g).length, 1);
+  // La misma avería la ven las dos puertas, cada una a su hora: sale una vez en la lista, y arriba porque la cuentan dos.
+  const averias = await p.locator("#p-averias").innerText();
+  assert.equal(averias.match(/Varios servidores avisan de una avería/g).length, 1);
+  assert.match(await p.locator(".averia").innerText(), /^Avería abierta\. Varios servidores avisan de una avería\. Desde el/);
   // Lo que cuenta una puerta se dice con frases nuestras, nunca con las suyas.
-  assert.match(t, /Un servidor de entrada no podía hablar con el puesto 3\./);
-  assert.match(t, /Un servidor de entrada avisó de una avería\./);
-  assert.doesNotMatch(t, /806/);
+  assert.match(averias, /Varios servidores no podían hablar con el puesto 3\./);
+  assert.doesNotMatch(await p.locator("main").textContent(), /806/);
+  // «Ver las averías» abre el plegado y lleva hasta él.
+  await p.evaluate(() => (document.getElementById("p-averias").open = false));
+  await p.getByRole("button", { name: "Ver las averías" }).click();
+  assert.equal(await p.evaluate(() => document.activeElement.closest("details")?.id + document.getElementById("p-averias").open), "p-averiastrue");
   // Se dice que hay claves de firma solo si las hay (herramientas/versiones.json).
   const hayClaves = JSON.parse(readFileSync(join(dist, "hechos.json"), "utf8")).datos?.claves_version === 3;
   assert.match(t, hayClaves ? /Hay dos caminos: 2 de 3 firmas nuestras, o 6 de los 9 puestos con 7 días de aviso/ : /Todavía no hay claves para firmarlas/);
@@ -650,11 +808,13 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
   await p.cerrar();
   // Lo que depende de un dato se afirma cuando el dato está. Sin red, casi nada.
   for (const [conRed, claves, si, no, ajenos = 3] of [
-    [true, 3, [/Hay dos caminos: 2 de 3 firmas nuestras/, /3 de los 9 ya no son nuestros/, /Apagamos un servidor de prueba/, /De otra persona\s+En línea\s+0xffffff…ffffff\s+Lo pidió con su trabajo\. Hasta el \d+ de [a-z]+ de \d{4}/], /Todavía no hay claves|Los 9 son nuestros/],
-    [false, undefined, [/Todavía no hay claves para firmarlas/, /Los 9 puestos que aprueban las cuentas\s+Todavía no hay ninguna red abierta/], /son nuestr[ao]s\.|Solo nuestros|viajan cifradas/],
+    [true, 3, [/Hay dos caminos: 2 de 3 firmas nuestras/, /3 de los 9 ya no son nuestros/, /Los nuestros, en gris/, /Apagamos un servidor de prueba/, /De otra cuenta\s+En línea\s+0xffffff…ffffff\s+Lo pidió con su trabajo\. Hasta el \d+ de [a-z]+ de \d{4}/], /Todavía no hay claves|Los 9 son nuestros/],
+    // Sin red se cuenta cómo nacerá, no quién manda hoy: nadie. Y como algo que está previsto, no como algo que ha pasado.
+    [false, undefined, [/Quién controla cada parte\s+Todavía nadie: no hay red\. Así nacerá\.\s+Es lo que está previsto[^\n]*Todavía no ha pasado\.[\s\S]*Los 9 puestos que aprueban las cuentas\s+Serán de nueve personas que no son la empresa\. Salen de un sorteo público/, /Qué IA contesta a todos\s+La elegirá un examen\./, /La copia de las llaves de esos puestos\s+No habrá ninguna\./], /son nuestr[ao]s\.|Solo nuestros|viajan cifradas|ya no dependen|personas de fuera ocupen|Termina cuando/],
     // Una red que nace con los nueve puestos de otra gente, sin árbitros ni quien conteste puestos a dedo: nada dice que mandemos, ni que nadie más haya hecho algo.
-    [true, undefined, [/Ninguno de los 9 es nuestro\.\s+Ya no depende de nadie\./, /Lo aprendido se junta en mesas: las ponen los 9 puestos/, /La red puede seguir: ninguno de los 9 puestos es nuestro\.[\s\S]*Seguiría[\s\S]*Que entre gente nueva[\s\S]*Se pararía\s+Contestar preguntas/, /El fondo común\s+Lo deciden los mismos 9 puestos\.[^\n]*\s+Ya no depende de nadie/],
-      /[Ss]on nuestr[ao]s|es nuestra|ordenador nuestro|nadie más l[ao]|mandamos nosotros|señales nuestras|la mayoría de los puestos sea de fuera/, 9],
+    // Y lo que deciden los nueve puestos no es «de nadie»: seis de acuerdo mandan. De quien ya no depende es de la empresa.
+    [true, undefined, [/Ninguno de los 9 es nuestro\.\s+Ya no depende de la empresa\./, /Quién controla cada parte\s+11 de 14 ya no dependen de la empresa\./, /Qué IA contesta a todos\s+La que mejor hace el examen de cada semana\./, /Las versiones nuevas del programa\s+Todavía no hay claves para firmarlas/, /Lo aprendido se junta en mesas: las ponen los 9 puestos/, /La red puede seguir: ninguno de los 9 puestos es nuestro\.[\s\S]*Seguiría[\s\S]*Que entre gente nueva[\s\S]*Se pararía\s+Contestar preguntas/, /El fondo común\s+Lo deciden los mismos 9 puestos\.[^\n]*\s+Ya no depende de la empresa/],
+      /[Ss]on nuestr[ao]s|es nuestra|ordenador nuestro|nadie más l[ao]|mandamos nosotros|señales nuestras|la mayoría de los puestos sea de fuera|depende de nadie/, 9],
   ]) {
     const c = await nav.newContext({ ...MESA, serviceWorkers: "block" });
     const w = await c.newPage();
@@ -674,27 +834,177 @@ test("estado: enseña lo que hay y dice «sin datos» cuando no hay", async () =
       return r.fulfill({ json: { ...j, puestos: j.puestos.map((x, i) => (i >= 9 - ajenos ? { ...x, ...deFuera } : x)), control: { ...j.control, puestos_ajenos: ajenos } } });
     });
     await w.goto(`${puertas[0]}/#/estado`);
-    await w.getByText(conRed ? "Contestan 2 de 2 servidores." : "Todavía no hay ninguna red abierta.").first().waitFor();
+    await dira(w, conRed ? /Contestan 2 de 2\./ : /Todavía no hay ninguna red abierta\./);
     await w.getByRole("heading", { name: "Quién controla cada parte" }).waitFor();
+    await desplegar(w);
+    await dira(w, si[0]);
     const s = await w.locator("main").innerText();
     for (const x of si) assert.match(s, x);
     assert.doesNotMatch(s, no);
     await c.close();
   }
+  // Ningún servidor contesta: no se dice que no pasa nada, ni que no hay averías, ni quién manda. Se dice que no se sabe.
   await modos("sin_estado", "sin_estado");
   const q = await abrir(MOVIL, `${puertas[0]}/#/estado`);
-  await q.getByText("Ningún servidor contesta ahora mismo.").waitFor();
+  await q.getByText("Ningún servidor contesta ahora mismo.").first().waitFor();
+  await dira(q, /No se sabe\s+La última semana cerrada es la 1\. No se puede saber si cobró alguien\./);
+  for (const x of [/Ahora no se puede saber cuántos hay\./, /Nueve puestos aprueban los pagos[\s\d]+Ahora no se puede saber\./, /Quién controla cada parte\s+Ahora no se puede saber\./, /Si la empresa desaparece\s+Ahora no se puede saber\./, /Averías y simulacros\s+Ahora no se puede saber si hay averías\. 11 simulacros hechos\./]) await dira(q, x);
+  assert.doesNotMatch(await q.locator("main").innerText(), /Ninguna avería|ya no dependen|ayudando/);
+  assert.doesNotMatch(await q.locator(".red-viva").innerText(), /\d/);
+  await desplegar(q);
   assert.equal((await q.locator(".puestos").innerText()).match(/sin datos/g).length, 9);
-  const s = await q.locator(".cifras").innerText();
-  assert.equal(s.match(/sin datos/g).length, 7, s);
-  assert.doesNotMatch(s, /\d/);
   await q.foto("estado-sin-datos-movil", { fullPage: true });
   await q.cerrar();
   await modos("normal", "normal");
 });
 
+test("estado: mientras no se sabe, no se dice que no hay; y un servidor colgado no hace esperar a nadie", async () => {
+  await modos("normal", "normal");
+  const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+  const p = await c.newPage();
+  let suelta;
+  const despues = new Promise((b) => (suelta = b));
+  const colgado = "https://colgado.ejemplo.invalid";
+  await p.route("**/v1/red", async (r) => {
+    await despues;
+    const j = await (await r.fetch()).json();
+    return r.fulfill({ json: { ...j, red: { ...j.red, puertas: [...j.red.puertas, colgado] } } });
+  });
+  await p.route(`${colgado}/**`, () => {}); // acepta y no contesta nunca
+  await p.goto(`${puertas[0]}/#/estado`);
+  await p.waitForTimeout(900); // hechos.json ya ha llegado, y qué red hay todavía no se sabe
+  const antes = await p.locator("main").innerText();
+  assert.match(antes, /^Estado de la red\s+Cargando…$/);
+  suelta();
+  const t0 = Date.now();
+  await dira(p, /Contestan 2 de 2\. Falta un servidor por contestar\./, "main", 4000);
+  assert.ok(Date.now() - t0 < 4000);
+  await dira(p, /Leído a\slas\s\d+:\d+\. Falta un servidor por contestar\./, ".titular-estado"); // la hora no se separa de «a las»
+  await c.close();
+  // Entrar sin poder llegar al servidor no es lo mismo que no haber red.
+  const x = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+  const q = await x.newPage();
+  await q.route("**/v1/red", (r) => r.abort());
+  await q.goto(`${puertas[0]}/#/estado`);
+  await dira(q, /No llego al servidor de esta página\.\s+No se puede saber cómo está la red/);
+  assert.doesNotMatch(await q.locator("main").innerText(), /Todavía no hay ninguna red abierta\.\s+Cuando se abra|Quién controla cada parte|nacerá/);
+  // Ninguna otra pantalla lo afirma tampoco, ni dentro de lo plegado: que no conteste nadie no es que no haya red.
+  for (const pag of ["moneda", "ayudar", "ias", "mas", "empresas", "privacidad", "aviso"]) {
+    await q.evaluate((h) => (location.hash = `#/${h}`), pag);
+    await q.waitForTimeout(700);
+    await desplegar(q);
+    assert.doesNotMatch(await q.locator("main").innerText(), /ninguna red abierta|sin abrir|después de abrir la red|ninguna moneda creada|No existe ninguna|sin crear|Hoy no hay ningún ordenador/, pag);
+  }
+  await x.close();
+});
+
+test("estado: lo que no cambia no se rehace, y abrir un plegado no congela la página", async () => {
+  await modos("normal", "normal");
+  const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+  const p = await c.newPage();
+  await p.clock.install();
+  let mas = {}; // lo que cambia en lo que cuentan los servidores
+  await p.route("**/v1/estado", async (r) => {
+    const j = await (await r.fetch()).json();
+    return r.fulfill({ json: { ...j, ...mas } });
+  });
+  await p.goto(`${puertas[0]}/#/estado`);
+  await dira(p, /cobraron 2 carteras/);
+  await dira(p, /\b9\s+ayudando/);
+  const otraVez = async () => {
+    const antes = p.waitForResponse((r) => r.url().endsWith("/v1/estado"));
+    await p.clock.runFor(16_000);
+    await antes;
+    await p.waitForTimeout(400);
+  };
+  // Si se puede preguntar es lo último que llega, y la avería también lo dice: hasta entonces no está entera. Con el reloj parado no llega solo.
+  for (let i = 0; i < 4 && !/¿Se puede preguntar ahora\?\s+(Sí|No|Ahora no)\b/.test(await p.locator("main").innerText()); i++) await otraVez();
+  const piezas = [".dos-frases > div", ".red-viva svg", ".red-viva .viva", ".puestos-dibujo", ".averia p", "#p-modelo dl", "#p-real .clases", "#p-control table"];
+  await p.evaluate((l) => l.forEach((q) => (document.querySelector(q).marca = true)), piezas);
+  await otraVez(); // los mismos datos, con otra hora en cada puesto
+  assert.deepEqual(await p.evaluate((l) => l.filter((q) => !document.querySelector(q)?.marca), piezas), [], "se rehace lo que no ha cambiado");
+  // Con un plegado abierto y el foco en él, lo demás se sigue poniendo al día.
+  await p.locator("#p-semanas > summary").click();
+  assert.equal(await p.evaluate(() => document.activeElement.tagName), "SUMMARY");
+  mas = { ordenadores: { nuestros: 2, otros: 5 }, epocas: [{ epoca: 7, estado: "abierta" }, { epoca: 1, estado: "sin_informe", cuentas: 0, tareas: 9, ms: Date.now() }] };
+  await otraVez();
+  await dira(p, /¿Siguen los pagos a quien ayuda\?\s+La última semana, no\s+La 1 se cerró sin pagar a nadie\. Pasa si ayudan menos de 3 carteras\.\s+Semanas\s+1\s+7\s+1, sin pagar\s+7, en marcha/);
+  await dira(p, /\b11\s+ayudando/);
+  assert.match(await p.locator("#p-semanas").innerText(), /Sin pago: faltaban ordenadores/, "lo del propio plegado también");
+  assert.equal(await p.evaluate(() => document.querySelector(".red-viva svg").marca), true, "el panal no se rehace: se encienden las celdas nuevas");
+  assert.equal(await p.locator(".red-viva .viva").count(), 11);
+  // Quien está dentro, o ha seleccionado algo, no lo pierde: esa caja espera, y las demás no.
+  await p.evaluate(() => getSelection().selectAllChildren(document.querySelector("#p-semanas tbody th")));
+  mas = { ...mas, ordenadores: { nuestros: 2, otros: 6 }, epocas: [{ epoca: 7, estado: "abierta" }, { epoca: 1, estado: "pagada", cuentas: 4, tareas: 9, ms: Date.now() }] };
+  await otraVez();
+  await dira(p, /\b12\s+ayudando/);
+  assert.equal(await p.evaluate(() => getSelection().toString()), "7");
+  assert.match(await p.locator("#p-semanas").innerText(), /Sin pago/);
+  await p.evaluate(() => getSelection().removeAllRanges());
+  await otraVez();
+  await dira(p, /1\s+Pagado/, "#p-semanas");
+  await c.close();
+});
+
+test("estado: lo que cuenta un solo servidor no sale arriba; y se ve en un navegador de 2021", async () => {
+  await modos("normal", "normal");
+  const puesto = (n, mas) => ({ ms: Date.now() - 42 * 60e3, fin_ms: null, texto: `El puesto ${n} de los que aprueban los pagos no contesta a esta entrada.`, ...mas });
+  const mentira = [puesto(7, { ms: Date.now() + 400 * 86400e3 }), puesto(5)];
+  for (const [cuentan, arriba, abajo] of [
+    [[[...mentira], [puesto(3)]], /^$/, /2 averías que solo ve un servidor\./], // cada una la ve uno: la del futuro, ni eso
+    [[[...mentira, puesto(3)], [puesto(3, { ms: Date.now() - 41 * 60e3 })]], /^Avería abierta\. Varios servidores no pueden hablar con el puesto 3\. Desde el \d+ de [a-z]+(?:,|,? a las) [\d:]+\. Se puede preguntar igual\. Ver las averías$/, /1 avería abierta\./],
+  ]) {
+    const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+    await c.addInitScript(() => {
+      delete Array.prototype.at;
+      delete Object.hasOwn;
+      delete Element.prototype.replaceChildren;
+      delete window.IntersectionObserver;
+    });
+    const p = await c.newPage();
+    const fallos = [];
+    p.on("pageerror", (e) => fallos.push(e.message));
+    await p.route("**/v1/estado", async (r) => {
+      const j = await (await r.fetch()).json();
+      return r.fulfill({ json: { ...j, incidencias: cuentan[puertas.indexOf(new URL(r.request().url()).origin)], ...(puertas[0] === new URL(r.request().url()).origin ? { ordenadores: { nuestros: 0, otros: 9e9 } } : {}) } });
+    });
+    await p.goto(`${puertas[0]}/#/estado`);
+    await dira(p, abajo, "#p-averias");
+    await dira(p, /cobraron 2 carteras/);
+    await dira(p, /Sí\s+Ahora contesta uno/);
+    await dira(p, /\b10\s+ayudando/); // 6 que dicen los dos y 4 que enseñan: no nueve mil millones
+    assert.match((await p.locator(".averia").allInnerTexts()).join("").trim(), arriba);
+    assert.doesNotMatch(await p.locator("main").textContent(), /puesto 7/);
+    // Ningún color depende de algo que aquel navegador no supiera: se quedarían apagadas las celdas de quienes enseñan.
+    assert.deepEqual(await p.evaluate(() => [...document.styleSheets].flatMap((s) => [...s.cssRules]).map((r) => r.cssText).filter((x) => /revert-layer|color-mix\(/.test(x))), []);
+    assert.match(await p.locator(".red-viva .viva:not(.suave)").first().evaluate((e) => getComputedStyle(e).fill), /^url\(/);
+    assert.deepEqual(fallos, []);
+    await c.close();
+  }
+});
+
 test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
   const p = await abrir(MESA, `${puertas[0]}/#/moneda`);
+  // Sin abrir nada: el aviso, qué se puede hacer hoy, cuántas hay, cuándo llega el pago y lo que no se pliega nunca.
+  await dira(p, /Puede que nunca valga nada\.[\s\S]*es un engaño[\s\S]*Hoy puedes[\s\S]*Hoy no puedes[\s\S]*Cuándo cambia[\s\S]*Existen ahora\s+19\.990[\s\S]*Llegan el [^.]+, como pronto\. Faltan \d+ días\.[\s\S]*Esta web nunca te pide tus 12 palabras[\s\S]*Nadie de fuera ha revisado sus contratos[\s\S]*5 direcciones\. La que más tiene, el 60\s%\./);
+  // Los plazos van a escala: 7, 30 y 3 días no miden igual, y lo que dura cada uno está justo bajo su trozo. Y la marca está donde dice su frase.
+  const linea = p.getByRole("img", { name: /^Han pasado \d+ días de 40 días\.$/ });
+  const van = Number((await linea.getAttribute("aria-label")).match(/\d+/)[0]);
+  const medir = (e, q) => e.evaluate((x, q) => { const l = x.querySelector(q) ?? x, px = (y, que) => parseFloat(getComputedStyle(y)[que]); return [px(l, "width") - 2 * px(l, "columnGap"), ...[...l.children].map((y) => px(y, "width"))]; }, q); // la línea sin sus dos huecos, y cada trozo; aunque aún se esté dibujando
+  const [total, ...mide] = await medir(linea, ".tramos");
+  [7, 30, 3].forEach((d, i) => assert.ok(Math.abs(mide[i] - (total * d) / 40) < 1, `${d} días miden ${mide[i]} de ${total}`));
+  assert.deepEqual(await p.locator(".a-escala").evaluate((e) => [...e.querySelectorAll("li")].map((li, i) => [li.innerText.replace(/\s+/g, " "), ...["left", "right"].map((k) => Math.round(li.getBoundingClientRect()[k] - e.querySelectorAll(".tramos > span")[i].getBoundingClientRect()[k]))])),
+    [["Trabajo 7 días", 0, 0], ["Comprobar 30 días", 0, 0], ["Frenar errores 3 días", 0, 0]]);
+  // Lo mismo con el reparto: 85, 10 y 5 a escala, y cada cifra del color de su trozo.
+  const reparto = p.getByRole("img", { name: "Para quienes ayudan: 85 %. Para la empresa: 10 %. Para el fondo común: 5 %" });
+  const [entera, ...partes] = await medir(reparto, ":scope");
+  [85, 10, 5].forEach((d, i) => assert.ok(Math.abs(partes[i] - (entera * d) / 100) < 1, `${d} de cada 100 miden ${partes[i]} de ${entera}`));
+  assert.deepEqual(await p.locator(".reparto li").evaluateAll((l) => l.map((e) => e.innerText.split("\n")[0])), ["85", "10", "5"]);
+  const colores = (de) => p.locator(de).evaluateAll((l) => l.map((e) => getComputedStyle(e)[e.tagName === "I" ? "backgroundColor" : "color"]));
+  assert.deepEqual(await colores(".reparto li strong"), await colores(".linea-reparto i"));
+  const marca = await linea.evaluate((e) => (e.querySelector(".hoy").getBoundingClientRect().left - e.getBoundingClientRect().left) / e.getBoundingClientRect().width);
+  assert.ok(Math.abs(marca - van / 40) < 0.03, `${marca} no es ${van} de 40`);
+  await desplegar(p);
   await p.getByText("La lista suma todas las monedas que existen.").waitFor();
   const t = await p.locator("main").innerText();
   assert.match(t, /Puede que nunca valga nada\.[\s\S]*es un engaño[\s\S]*Nadie de fuera ha revisado sus contratos/);
@@ -720,16 +1030,21 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
     return r.fulfill({ json: j.map((x) => (x.id === 0 ? { ...x, result: "0xa4b1" } : x)) });
   });
   await q.goto(`${puertas[0]}/#/moneda`);
+  await dira(q, /5 direcciones\. La que más tiene/);
+  await desplegar(q);
   await q.getByText("La lista suma todas las monedas que existen.").waitFor();
   const enlace = q.getByRole("link", { name: /Ver en el explorador público/ });
   assert.match(await enlace.getAttribute("href"), /^https:\/\/arbiscan\.io\/token\/0x[0-9a-f]{40}$/);
   assert.equal(await enlace.getAttribute("rel"), "noopener noreferrer");
   falla = true;
   await q.reload();
-  await q.getByText("No puedo leer la red pública ahora mismo. Prueba dentro de un rato.").waitFor();
-  assert.equal(await q.locator("dl").count(), 0);
+  await q.locator(".existencias").getByText("No puedo leer la red pública ahora mismo. Prueba dentro de un rato.").waitFor();
+  await dira(q, /Quién las tiene\s+sin datos/);
+  assert.equal(await q.locator(".existencias dl, .de-cada-parte, .tenedores").count(), 0); // ni una cifra, tampoco dentro de lo plegado
   falla = false;
   await q.getByRole("button", { name: "Reintentar" }).click();
+  await dira(q, /5 direcciones\. La que más tiene/);
+  await desplegar(q);
   await q.getByText("La lista suma todas las monedas que existen.").waitFor();
   await c.close();
   // Sin red, la página lo dice y sigue contando lo demás.
@@ -738,7 +1053,9 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
   await s.route("**/v1/red", (r) => r.fulfill({ status: 404, json: { error: "sin_red" } }));
   await s.goto(`${puertas[0]}/#/moneda`);
   await s.getByText("Todavía no hay ninguna moneda creada.").waitFor();
-  assert.match(await s.locator("main").innerText(), /Puede que nunca valga nada[\s\S]*85 · Para quienes ayudan[\s\S]*Todavía nadie tiene monedas/);
+  const sinNinguna = await s.locator("main").innerText();
+  assert.match(sinNinguna, /Puede que nunca valga nada[\s\S]*No existe ninguna, tampoco nuestra[\s\S]*85\s+Para quienes ayudan/);
+  assert.doesNotMatch(sinNinguna, /Existen ahora|Creadas|próximo pago|primeras monedas\b|Quién las tiene|Contratos\n/); // no hay nada que contar: no se enseñan huecos ni ceros
   await n.close();
   // Con las cifras más largas que puede haber y en el móvil más estrecho, ninguna se parte y nada se sale.
   const e = await nav.newContext({ ...MOVIL, viewport: { width: 320, height: 700 }, serviceWorkers: "block" });
@@ -750,9 +1067,11 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
     return r.fulfill({ json: j.map((x, i) => (/^0x(8b107ac1|18160ddd|70a08231)/.test(pide[i].params[0]?.data) ? { ...x, result: largo } : x)) });
   });
   await m.goto(`${puertas[0]}/#/moneda`);
+  await dira(m, /direcciones\. La que más tiene/);
+  await desplegar(m);
   await m.getByText("La lista suma todas las monedas que existen.").waitFor();
   const { partidas, cifras, ancho } = await m.evaluate(() => {
-    const l = [...document.querySelectorAll("dd:not(.detalle), td")].filter((x) => x.getClientRects().length);
+    const l = [...document.querySelectorAll("dd:not(.detalle), td")].filter((x) => x.getClientRects().length && /^[<\d]/.test(x.textContent)); // las cifras: lo que empieza por un número
     const lineas = (x) => {
       const r = document.createRange();
       r.selectNode(x.firstChild);
@@ -764,11 +1083,19 @@ test("moneda: cartel, cuentas que cuadran y lista completa", async () => {
   assert.deepEqual(partidas, []);
   assert.ok(ancho <= 320, `se sale a lo ancho: ${ancho}`);
   if (FOTOS) await m.screenshot({ path: join(FOTOS, "moneda-cifras-largas-movil.png"), fullPage: true });
+  // Y en mesa, donde esa tarjeta es estrecha, la cifra grande tampoco se pasa de su margen.
+  await m.setViewportSize({ width: 960, height: 700 });
+  const sobra = await m.locator(".existen dd").evaluate((e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    return e.closest(".panel").getBoundingClientRect().right - r.getBoundingClientRect().right;
+  });
+  assert.ok(sobra >= 20, `a la cifra grande le quedan ${sobra} px hasta el borde de su tarjeta`);
   await e.close();
 });
 
 test("moneda: en cada momento dice qué se puede hacer, y una de prueba no se confunde con la de verdad", async () => {
-  const cierta = /Prueba sin valor/i; // el cartel de arriba, solo en las que no son la definitiva
+  const cierta = /(Simulación|Red de prueba):/; // el cartel de arriba, solo en las que no son la definitiva
   const casos = {
     cerrada: [/Moneda cerrada/i, /Hoy no puedes\s+Enviarla a otra persona\.[\s\S]*como muy tarde\. La empresa puede adelantarlo una sola vez, avisando 7 días antes\. Nadie puede retrasarlo\.[\s\S]*se destruye entero/],
     anunciada: [/Apertura anunciada/i, /Hoy no puedes\s+Enviarla a otra persona\.[\s\S]*ya lo ha anunciado y nadie puede cambiar esa fecha\.[\s\S]*se destruye entero/],
@@ -776,9 +1103,9 @@ test("moneda: en cada momento dice qué se puede hacer, y una de prueba no se co
     sin_pagos: [/Moneda cerrada/i, /Todavía nadie tiene monedas/],
     sin_crear: [/Todavía no hay ninguna moneda creada\./],
     sin_leer: [/No puedo leer la red pública ahora mismo/],
-    simulacion: [cierta, /Es una simulación en una sola máquina/],
-    prueba: [cierta, /Esta red es una prueba nuestra\. Sus monedas no son las definitivas y no valen nada\./],
-    caduca: [cierta, /Dejarán de funcionar el \d+ de [a-z]+ de \d{4}\./],
+    simulacion: [cierta, /Simulación: todo esto pasa en una sola máquina\./],
+    prueba: [cierta, /Red de prueba: sus monedas no valen nada\./],
+    caduca: [cierta, /Red de prueba: sus monedas no valen nada\./, /dejará de funcionar el \d+ de [a-z]+ de \d{4}/i],
   };
   try {
     for (const [caso, frases] of Object.entries(casos)) {
@@ -788,6 +1115,7 @@ test("moneda: en cada momento dice qué se puede hacer, y una de prueba no se co
       const t = await p.locator("body").innerText();
       for (const f of frases) assert.match(t, f, caso);
       if (!frases.includes(cierta)) assert.doesNotMatch(t, cierta, `${caso}: es la de verdad`);
+      if (caso !== "sin_crear") assert[frases.includes(cierta) ? "match" : "doesNotMatch"](t, /Aquí una semana de la red dura \d/, `${caso}: cuánto dura aquí una semana`);
       assert.deepEqual(prohibidas(t, "es"), [], caso);
       assert.ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390, `${caso}: se sale a lo ancho`);
       await p.foto(`moneda-${caso}-movil`, { fullPage: true });
@@ -798,14 +1126,82 @@ test("moneda: en cada momento dice qué se puede hacer, y una de prueba no se co
   }
 });
 
-test("descargas: vacío lo dice; con archivos enseña código y pasos", async () => {
+test("ayudar: dices qué tiene tu ordenador y se enciende lo que puede hacer", async () => {
+  const p = await abrir({ ...MESA, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36" }, `${puertas[0]}/#/ayudar`);
+  const marca = (nombre, cual) => p.getByRole("radiogroup", { name: nombre }).getByRole("radio", { name: cual, exact: true }).check();
+  const puede = async () => (await p.locator(".lo-que-puede li").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  const encendidas = () => p.locator(".lo-que-puede li").evaluateAll((l) => l.map((x) => x.className === "si"));
+  // Antes de decir nada no se da nada por bueno ni por malo, salvo lo que no depende de lo que falta por decir.
+  await dira(p, /¿Qué puede hacer tu ordenador\?\s+Di qué tiene y se enciende lo que puede hacer\.\s+Sistema\s+Parece Linux/);
+  // Lo que pide cada cosa depende de la IA que conteste: se espera a que lo digan los servidores.
+  await hasta(async () => (await puede()).join("|") === "Una IA solo para ti 8 GB de memoria|Examinar a la de todos 8 GB de memoria|Enseñarle Linux y una tarjeta de NVIDIA de 16 GB", "no dice lo que pide la IA de esta red");
+  assert.equal(await p.locator(".veredicto-tuyo").innerText(), "");
+  assert.deepEqual(await encendidas(), [false, false, false]);
+  await marca("Memoria", "4 GB"); // con tan poca memoria no puede nada: se dice, y no se deja a nadie fuera
+  await dira(p, /Con menos de 8\sGB, no\s+Pero puedes preguntarle desde aquí\.\s+(Todavía no publicado|Descargar)/); // y no se le explica, además, qué haría falta para enseñar
+  assert.deepEqual((await puede()).map((x) => / (Falta memoria|Falta tarjeta|Solo en Linux) /.exec(x)?.[1]), ["Falta memoria", "Falta memoria", "Falta memoria"]); // que no, y qué le falta
+  assert.equal(await p.locator(".contigo").count(), 0, "a quien no puede ayudar no se le dice que sería uno más");
+  await marca("Memoria", "16 GB");
+  await marca("Tarjeta de NVIDIA", "16 GB");
+  await dira(p, /Puede enseñar a la IA\s+Tú lo enciendes y tú lo pausas\. Mientras enseña no sirve para jugar\.\s+En la última hora han ayudado 9 ordenadores\. Con el\stuyo,\s10\./); // los mismos 9 que cuenta «Estado»
+  await dira(p, /Qué pasa al encenderlo\s+1\s*Practica[\s\S]*2\s*Se junta[\s\S]*3\s*Se examina[\s\S]*Lo que te cuesta\s+unos 21\s€\s+De luz al mes/);
+  assert.deepEqual(await puede(), ["Una IA solo para ti Puede 8 GB de memoria", "Examinar a la de todos Puede 8 GB de memoria", "Enseñarle Puede Linux y una tarjeta de NVIDIA de 16 GB"]);
+  assert.deepEqual(await encendidas(), [true, true, true]);
+  await marca("Sistema", "Mac");
+  await dira(p, /Puede examinar a la IA\s+Trabaja cuando no lo usas\. Se para si lo tocas o si va con batería\./);
+  await dira(p, /1\s*Espera a que lo dejes[\s\S]*2\s*Resuelve y repasa[\s\S]*3\s*Queda apuntado[\s\S]*2 a 9\s€\s+De luz al mes/);
+  assert.equal((await puede())[2], "Enseñarle Solo en Linux Linux y una tarjeta de NVIDIA de 16 GB"); // no solo con el color: también con palabras
+  assert.deepEqual(await encendidas(), [true, true, false]);
+  await marca("Sistema", "Windows"); // con esa tarjeta, examinar gasta lo mismo que enseñar
+  await dira(p, /Lo que te cuesta\s+hasta 21\s€\s+De luz al mes en España, si examina/);
+  await marca("Sistema", "Linux");
+  await marca("Tarjeta de NVIDIA", "Otra, o no sé");
+  assert.equal((await puede())[2], "Enseñarle Falta tarjeta Linux y una tarjeta de NVIDIA de 16 GB"); // qué le falta, y de cuánto, en su fila
+  // Lo dicho se recuerda al ir y volver, y no sale de la página.
+  await p.goto(`${puertas[0]}/#/estado`);
+  await dira(p, /¿Se puede preguntar ahora\?/);
+  await p.goto(`${puertas[0]}/#/ayudar`);
+  await dira(p, /Puede examinar a la IA/);
+  assert.deepEqual(await p.evaluate(() => [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })].filter((x) => /tarjeta|memoria|"linux"/i.test(x))), []);
+  await p.cerrar();
+});
+
+test("ayudar: en la red pública de prueba se cuenta el sorteo de los nueve puestos, y solo mientras se llega a tiempo", async () => {
+  try {
+    await pon("caduca");
+    for (const [dias, sale] of [[2, true], [7, false]]) {
+      const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+      const p = await c.newPage();
+      const genesis = Math.floor(Date.now() / 1000) - dias * 86_400;
+      await p.route("**/v1/red", async (r) => {
+        const j = await (await r.fetch()).json();
+        return r.fulfill({ json: { ...j, red: { ...j.red, contratos: { ...j.red.contratos, genesis } } } });
+      });
+      await p.goto(`${puertas[0]}/#/ayudar`);
+      await desplegar(p);
+      await dira(p, /Aquí una semana de la red dura \d/); // así se sabe que la red ya ha llegado
+      const t = await p.locator("main").innerText();
+      const dice = /Nueve puestos, por sorteo\s+Aprobarán los pagos\. Uno puede ser tuyo\.\s+Si esta red de prueba va bien, de ella saldrán por sorteo nueve personas[\s\S]*Enseña a la IA siete días distintos\.[\s\S]*encendido antes del sexto día\.[\s\S]*Hay que empezar antes del \d+ de [a-z]+/;
+      if (sale) assert.match(t, dice);
+      else assert.doesNotMatch(t, /sorteo:|Nueve puestos, por sorteo/);
+      await c.close();
+    }
+  } finally {
+    await pon("cerrada");
+  }
+});
+
+test("descargas: vacío lo dice; con archivos enseña código y pasos", async (esta) => {
   const p = await abrir(MESA, `${puertas[0]}/#/ayudar`);
-  await p.getByText("Todavía no publicado").waitFor();
+  await p.locator(".sin-instalador").getByText("Todavía no publicado").waitFor();
+  await dira(p, /2 a 9\s€\s+De luz al mes[\s\S]*Lo que recibes\s+0\s€\s+Y monedas que puede que nunca valgan nada[\s\S]*Lo que quedará a la vista[\s\S]*públicas para siempre/); // sin abrir nada
+  await desplegar(p);
   await p.getByText(/unos 2,6\sGB\./).waitFor(); // mientras no contesta la red enseña lo que ocupa la de verdad
   const sin = await p.locator("main").innerText();
   assert.match(sin, /No apagues nunca el antivirus/);
-  assert.match(sin, /unos 2,6\sGB\.[\s\S]*8\sGB de memoria y 4\sGB libres/);
-  assert.match(sin, /0\s€\s+en dinero[\s\S]*No prometemos cambiarlas por dinero[\s\S]*todavía no se puede enviar a otra persona[\s\S]*esa semana puede quedarse sin pagar/);
+  assert.doesNotMatch(sin, /La red todavía no está abierta/); // la hay: lo que falta es el instalador
+  assert.match(sin, /8\sGB de memoria y 4\sGB libres[\s\S]*unos 2,6\sGB\./);
+  assert.match(sin, /Lo que recibes\s+0\s€[\s\S]*No prometemos cambiarlas por dinero[\s\S]*todavía no se puede enviar a otra persona[\s\S]*esa semana puede quedarse sin pagar/);
   await p.cerrar();
   const c = await nav.newContext({ ...MESA, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36", serviceWorkers: "block" });
   const q = await c.newPage();
@@ -826,6 +1222,10 @@ test("descargas: vacío lo dice; con archivos enseña código y pasos", async ()
   await q.goto(`${puertas[0]}/#/ayudar`);
   const boton = q.getByRole("link", { name: "Descargar para Windows" });
   assert.match(await boton.getAttribute("href"), /\/baja\/red-0\.1\.0\.exe$/);
+  await dira(q, /Examinar a la de todos\s+16\sGB de memoria/); // también lo que pide cada cosa
+  assert.match(await q.locator(".tu-descarga").innerText(), /puede fallar\. No apagues nunca el antivirus/); // al lado del botón, sin abrir nada
+  await q.getByRole("button", { name: "Cómo abrirlo en Windows" }).click();
+  for (const id of ["que-pide", "que-gasta"]) await q.locator(`#p-${id} > summary`).click();
   await q.getByText(/unos 9\sGB/).waitFor();
   const t = await q.locator("main").innerText();
   assert.match(t, /16\sGB de memoria y 11\sGB libres/);
@@ -835,10 +1235,12 @@ test("descargas: vacío lo dice; con archivos enseña código y pasos", async ()
   assert.match(t, /No quites la protección/);
   assert.match(t, /No apagues nunca el antivirus/);
   assert.match(await q.locator(".descarga").first().innerText(), /Windows\s*Parece tu sistema/);
-  // Lo de los demás sistemas está recogido, y se abre desde la portada.
+  // Lo de los demás sistemas está recogido, y se abre al elegir el sistema arriba.
   assert.doesNotMatch(t, /Abrir igualmente/);
-  await q.getByRole("button", { name: "Mac", exact: true }).click();
-  assert.match(await q.locator("#descargar").innerText(), /Privacidad y seguridad y pulsa «Abrir igualmente»/);
+  await q.getByRole("radio", { name: "Mac", exact: true }).check();
+  assert.match(await q.getByRole("link", { name: "Descargar para Mac" }).getAttribute("href"), /\/baja\/red-0\.1\.0-mac\.zip$/);
+  await q.getByRole("button", { name: "Cómo abrirlo en Mac" }).click();
+  await dira(q, /Pulsa el botón gris\. El azul lo tira a la papelera\.[\s\S]*Privacidad y seguridad y baja hasta «Abrir igualmente»\. Púlsalo\.[\s\S]*Escribe la contraseña de tu Mac/, "#descargar");
   const todo = await q.locator("#descargar").textContent();
   assert.doesNotMatch(todo, /malo\.zip|sin-codigo/);
   assert.equal(todo.split("ab".repeat(32)).length, 4, "falta el código SHA-256 de alguno");
@@ -846,14 +1248,27 @@ test("descargas: vacío lo dice; con archivos enseña código y pasos", async ()
   await q.evaluate(() => scrollTo(0, 0));
   if (FOTOS) await q.screenshot({ path: join(FOTOS, "descargas-mesa.png"), fullPage: true });
   await c.close();
-  // En el móvil no se ofrece ninguno como suyo: se dice que es para ordenadores.
+  // En el móvil no se ofrece ninguno como suyo: se dice que es para ordenadores, y se lo manda a uno.
   const w = await nav.newContext({ ...MOVIL, userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36", serviceWorkers: "block" });
   const z = await w.newPage();
+  await z.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
   await z.route("**/descargas.json", (r) => r.fulfill({ json: { v: 1, version: "0.1.0", fecha: "2026-12-29", archivos: [uno("windows", "instalador", "red-0.1.0.exe")] } }));
   await z.goto(`${puertas[0]}/#/ayudar`);
-  await z.getByText("Es para ordenadores. Abre esta página en el tuyo para instalarlo.").waitFor();
+  await dejaLeerLoCopiado(esta, z);
+  await z.getByText("Es para ordenadores, no para móviles.").waitFor();
+  assert.match(await z.locator(".tu-descarga").innerText(), /No apagues nunca el antivirus/); // también en el móvil, sin abrir nada
   assert.equal(await z.getByRole("link", { name: /^Descargar para/ }).count(), 0);
+  assert.doesNotMatch(await z.locator("main").innerText(), /Parece /); // de un móvil no se saca qué ordenador hay en casa
+  await z.getByRole("button", { name: "Mándatelo al ordenador" }).click();
+  await z.getByRole("button", { name: "Enlace copiado" }).waitFor();
+  assert.equal(await z.evaluate(() => navigator.clipboard.readText()), `${puertas[0]}/#/ayudar`);
+  await z.evaluate(() => Object.defineProperty(navigator, "share", { configurable: true, value: async (x) => void (window.mandado = x) })); // con lo que tenga el móvil para compartir
+  await z.getByRole("button", { name: "Mándatelo al ordenador" }).click();
+  await z.waitForFunction((url) => window.mandado?.url === url, `${puertas[0]}/#/ayudar`);
   if (FOTOS) await z.screenshot({ path: join(FOTOS, "descargas-movil.png"), fullPage: true });
+  await z.unroute("**/descargas.json"); // y si todavía no hay ninguno, en el móvil también se dice, antes del botón
+  await z.reload();
+  await dira(z, /Todavía no publicado\s+Aparecerá aquí, con su código SHA-256\.\s+Mándate el enlace\s+Es para ordenadores, no para móviles\. No apagues nunca el antivirus/);
   await w.close();
   // La lista que hace una puerta con lo que aprueban los puestos: los ficheros los da ella misma, por su código.
   const k = await nav.newContext({ ...MESA, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36", serviceWorkers: "block" });
@@ -863,18 +1278,93 @@ test("descargas: vacío lo dice; con archivos enseña código y pasos", async ()
   const suyo = s.getByRole("link", { name: "Descargar para Linux" });
   await suyo.waitFor();
   assert.deepEqual([new URL(await suyo.getAttribute("href")).href, await suyo.getAttribute("download")], [`${puertas[0]}/v1/ficheros/${"ab".repeat(32)}`, "red-0.2.0-linux-x64.tar.gz"]);
-  assert.match(await s.locator("#descargar").innerText(), /Versión 0\.2\.0, del 5 de enero de 2027 · aprobada por los nueve puestos de la red/);
+  await s.getByRole("button", { name: "Cómo abrirlo en Linux" }).click();
+  await dira(s, /Versión 0\.2\.0, del 5 de enero de 2027 · aprobada por los nueve puestos de la red/, "#descargar");
+  await s.getByRole("radio", { name: "Windows", exact: true }).check(); // de ese no hay: se dice, y no se ofrece otro
+  await dira(s, /Todavía no hay instalador para Windows\./);
+  assert.equal(await s.getByRole("link", { name: /^Descargar para/ }).count(), 0);
   await k.close();
 });
 
-test("lectura: el código de Empresas vale tal como se copia, el índice lleva a cada apartado y el dibujo se explica", async () => {
-  const p = await abrir({ ...MESA, permissions: ["clipboard-read", "clipboard-write"] }, `${puertas[0]}/#/empresas`);
+test("más: cabe entero en un móvil, dice lo de hoy, y el idioma y los colores se cambian desde ahí", async () => {
+  await anuncia("");
+  const p = await abrir({ ...MOVIL, viewport: { width: 390, height: 664 } }, `${puertas[0]}/#/mas`);
+  await dira(p, /Las IA\s+Contesta \S.+\.\s+Moneda\s+Ahora: moneda cerrada\.\s+Empresas[\s\S]*Comprobar un texto[\s\S]*Privacidad\s+Aviso legal\s+Condiciones[\s\S]*Primera versión\. Nadie de fuera la ha revisado\./);
+  assert.ok((await p.evaluate(() => document.documentElement.scrollHeight)) <= 664, "hay que bajar para verlo todo");
+  // Los dos botones de colores, el de arriba y este, dicen siempre lo mismo.
+  const arriba = p.locator(".a-la-derecha .solo-icono");
+  const abajo = p.locator(".a-medias .boton").nth(1);
+  for (const [dice, tema, otro] of [["Colores oscuros", "oscuro", "Usar colores claros"], ["Colores claros", "claro", "Usar colores oscuros"]]) {
+    assert.equal(await abajo.innerText(), dice);
+    await abajo.click();
+    assert.deepEqual([await p.evaluate(() => document.documentElement.dataset.tema), await arriba.getAttribute("title")], [tema, otro]);
+  }
+  await arriba.click();
+  assert.equal(await abajo.innerText(), "Colores claros");
+  await p.getByRole("main").getByRole("button", { name: "English" }).click();
+  await p.getByRole("heading", { name: "More" }).waitFor();
+  await p.cerrar();
+  // Sin red todavía: las frases de siempre, y ningún dato inventado.
+  const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+  const q = await c.newPage();
+  await q.route("**/v1/red", (r) => r.fulfill({ status: 404, json: { error: "sin_red" } }));
+  await q.goto(`${puertas[0]}/#/mas`);
+  await dira(q, /Las IA\s+Cuál contesta y cuáles aspiran a su sitio\.\s+Moneda\s+Para qué sirve y cómo se reparte\./);
+  await c.close();
+});
+
+test("la línea de abajo dice lo mismo que «Estado», y en rojo solo lo que falla", async () => {
+  const linea = (p) => p.evaluate(() => [document.querySelector("#linea .vivo")?.className, document.querySelector("#linea").innerText.replace(/\s+/g, " ").trim()]);
+  const mira = async (p, clase, dice, estado) => {
+    await p.waitForFunction((x) => new RegExp(x).test(document.querySelector("#linea").innerText.replace(/\s+/g, " ")), dice.source, { timeout: 15_000 });
+    assert.equal((await linea(p))[0], clase);
+    await dira(p, estado);
+  };
+  try {
+    // Nadie contesta: no es una avería.
+    await anuncia("ninguno");
+    await pon("nacida");
+    const p = await abrir(MESA, `${puertas[0]}/#/estado`);
+    await mira(p, "vivo bien", /Conectado 2 de 2 servidores Ahora no contesta nadie/, /¿Se puede preguntar ahora\?\s+No\s+Ahora no contesta nadie/);
+    await p.cerrar();
+    await anuncia("dos");
+    const q = await abrir(MESA, `${puertas[0]}/#/estado`);
+    await mira(q, "vivo bien", /Conectado 2 de 2 servidores Contestan 2/, /¿Se puede preguntar ahora\?\s+Sí\s+Puedes elegir entre 2 que contestan/);
+    await q.cerrar();
+    // Sin red todavía: ni rojo ni verde. Sin llegar a ningún servidor: rojo.
+    for (const [clase, dice, estado, prepara] of [
+      ["vivo", /Red todavía sin abrir/, /todavía/i, (r) => r.route("**/v1/red", (x) => x.fulfill({ status: 404, json: { error: "sin_red" } }))],
+      ["vivo mal", /La red no contesta/, /No llego a los servidores de la red/, (r) => r.route(/\/v1\/(?!red$)/, (x) => x.abort())],
+    ]) {
+      const c = await nav.newContext({ ...MESA, serviceWorkers: "block" });
+      const r = await c.newPage();
+      await prepara(r);
+      await r.goto(`${puertas[0]}/#/estado`);
+      await mira(r, clase, dice, estado);
+      await c.close();
+    }
+  } finally {
+    await anuncia("");
+    await pon("cerrada");
+  }
+});
+
+test("lectura: el código de Empresas vale tal como se copia, el índice lleva a cada apartado y el dibujo se explica", async (esta) => {
+  const p = await abrir(MESA, `${puertas[0]}/#/empresas`);
+  await dejaLeerLoCopiado(esta, p);
+  // Sin abrir nada: las tres líneas con su modelo, el aviso, los tres pasos y los dos caminos de una pregunta.
+  await dira(p, /base_url = "http:\/\/127\.0\.0\.1:7789\/v1"\s+api_key  = "LA-CLAVE-QUE-TE-DA-EL-PUENTE"\s+model    = "modelo-de-prueba-e2b"[\s\S]*Sin garantía ni contrato\. No mandes datos de tus clientes\. Y di a tus usuarios que hablan con una IA: la ley lo pide\.[\s\S]*Pide 8\sGB de memoria y baja la IA: 2,6\sGB\.\s+red puente --local[\s\S]*Con «--local»\s+La IA de tu servidor\s+No sale nada de él\.\s+Sin «--local»\s+El ordenador que elijas\s+La pregunta sale, y su dueño puede leerla\./);
+  await p.locator("#p-curl > summary").click();
   await p.getByText('"model": "modelo-de-prueba-e2b"').waitFor(); // sin él, el puente contesta 400
-  await p.getByRole("button", { name: "Copiar" }).nth(2).click();
+  await p.locator("#p-curl").getByRole("button", { name: "Copiar" }).click();
   await p.getByText("Copiado", { exact: true }).waitFor();
   const orden = await p.evaluate(() => navigator.clipboard.readText());
   assert.match(orden, /^curl http:\/\/127\.0\.0\.1:7789\/v1\/chat\/completions/);
   assert.deepEqual(JSON.parse(/-d '([^']+)'$/.exec(orden)[1]), { model: "modelo-de-prueba-e2b", messages: [{ role: "user", content: "Hola, ¿qué sabes hacer?" }], stream: true });
+  await p.locator(".tres-lineas").getByRole("button", { name: "Copiar" }).click(); // y las tres líneas, que es lo que pega quien programa
+  await p.waitForFunction(async () => /^base_url = "http:\/\/127\.0\.0\.1:7789\/v1"\napi_key  = ".+"\nmodel    = "modelo-de-prueba-e2b"$/.test(await navigator.clipboard.readText()));
+  await desplegar(p);
+  await dira(p, /Herramientas, JSON obligatorio, imágenes[\s\S]*503\s+No hay ordenadores libres[\s\S]*sudo \.\/red servicio poner servidor --responsable "TU-NOMBRE"[\s\S]*red comprobar --epoca 0/);
   // El índice baja hasta el apartado, le da el foco y lo marca. La dirección no cambia.
   await p.ir("privacidad");
   const indice = p.getByRole("navigation", { name: "En esta página" });
@@ -883,6 +1373,19 @@ test("lectura: el código de Empresas vale tal como se copia, el índice lleva a
   await p.waitForFunction(() => document.activeElement?.textContent === "5. Cuánto tiempo los guardamos" && document.querySelector(".en-pagina [aria-current]")?.textContent === document.activeElement.textContent);
   assert.equal(await p.evaluate(() => location.hash), "#/privacidad");
   assert.ok(await p.getByRole("heading", { name: "5. Cuánto tiempo los guardamos" }).evaluate((e) => e.getBoundingClientRect().top >= 48), "queda debajo de la cabecera");
+  // En el móvil el índice no cabe a un lado: va arriba, plegado, y lleva a los mismos sitios.
+  await p.setViewportSize({ width: 390, height: 664 });
+  assert.equal(await indice.isVisible(), false);
+  await p.locator(".indice-plegado > summary").click();
+  await p.locator(".indice-plegado").getByRole("link", { name: "5. Cuánto tiempo los guardamos" }).click();
+  await p.waitForFunction(() => document.activeElement?.tagName === "H2" && document.activeElement.textContent === "5. Cuánto tiempo los guardamos");
+  assert.equal(await p.evaluate(() => location.hash), "#/privacidad");
+  await p.setViewportSize(MESA.viewport);
+  // «Comprobar un texto»: cómo se hace, qué puede contestar y, plegado, la orden y por qué no se puede aquí.
+  await p.ir("comprobar");
+  await dira(p, /Cómo se comprueba\s+Abre el programa en tu ordenador[\s\S]*Ver el programa[\s\S]*Lleva la marca de esta red\.\s+Es muy probable[\s\S]*No lo sabemos\.[\s\S]*No prueba quién escribió el texto\.\s+La marca se puede copiar o quitar\.\s+Con menos de unas 150 palabras no se puede saber\./);
+  await desplegar(p);
+  await dira(p, /Guarda el texto en un archivo y escribe:\s+En tu ordenador\s+red detectar texto\.txt[\s\S]*Para buscar la marca hay que partir el texto igual que lo hace la IA\./);
   // En el dibujo cada letrero cabe en su caja y no pisa ningún trazo, en los dos idiomas.
   for (const x of ["en", "es"]) {
     await p.locator(".idioma").click();
@@ -895,6 +1398,7 @@ test("lectura: el código de Empresas vale tal como se copia, el índice lleva a
     })), [], x);
   }
   assert.match(await p.locator(".dibujo svg").getAttribute("aria-label"), /sorteo público[\s\S]*Un ordenador los resuelve y otro los repasa[\s\S]*Nueve puestos/);
+  await despliega(p);
   await p.getByText("Que alguien de fuera revise los contratos y el programa.").waitFor();
   await p.cerrar();
 });
@@ -907,7 +1411,7 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   Object.assign(prog.estado, { modelo: { ...modelo, listo: false }, equipo: { ...equipo, fichas_s_mil: null }, monedas: null });
   const p = await abrir(MESA, `${prog.url}/`, [prog.url, ...puertas]);
   // Se dice qué va a pasar, en tres pasos, y nada que parezca un fallo.
-  await dice(p, /^Parado\s+Tu ordenador puede ayudar\.[\s\S]*Leer el aviso[\s\S]*Bajar la IA\s+2,6 GB[\s\S]*Probarla\s+Unos 2 minutos\s+Empezar[\s\S]*Recupérala antes$/);
+  await dice(p, /^Parado\s+Tu ordenador puede ayudar\.[\s\S]*Empezar[\s\S]*Recupérala antes\s+Tu celda está apagada\.\s+Leer el aviso[\s\S]*Bajar la IA\s+2,6 GB[\s\S]*Probarla\s+Unos 2 minutos$/);
   await p.waitForTimeout(200);
   assert.doesNotMatch(await p.locator("main").innerText(), /sin datos|Sin conexión/);
   await p.foto("programa-primera-mesa", { fullPage: true });
@@ -921,25 +1425,26 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   await p.getByRole("button", { name: "Entendido, empezar" }).click();
   await p.getByText("¿Empiezo solo al encender el ordenador?").waitFor();
   await p.getByRole("button", { name: "Sí", exact: true }).click();
-  await dice(p, /^Trabajando\s+Examino a la IA con ejercicios públicos\.\s+Parar\s+Mantengo el ordenador despierto/);
+  await dice(p, /^Trabajando\s+Examino a la IA con ejercicios públicos\.\s+Mantengo el ordenador despierto[\s\S]*Parar\s+Tu celda está encendida\./);
   for (let i = 0; i < 50 && !prog.ajustes.arranque; i++) await p.waitForTimeout(50); // la página se lo dice al programa por su cuenta
   assert.equal(prog.ajustes.arranque, true);
   assert.equal(prog.ajustes.aviso_aceptado, "2026-12-29");
-  assert.match(await p.locator("main").innerText(), /Pendientes de comprobar\s+3,2\s+En tu cartera\s+0[\s\S]*Llegan el \d+ de [a-z]+ de \d{4}, como pronto/);
-  // Mientras trabaja hay algo vivo; a quien pide menos movimiento no se le mueve nada.
-  const seMueve = () => p.locator(".mando-escena path").first().evaluate((e) => e.getAnimations().some((a) => a.playState === "running"));
-  assert.equal(await seMueve(), true);
-  await p.emulateMedia({ reducedMotion: "reduce" });
-  await p.waitForTimeout(100);
-  assert.equal(await seMueve(), false);
-  await p.emulateMedia({ reducedMotion: "no-preference" });
+  assert.match(await p.locator("main").innerText(), /Ejercicios hoy\s+12\s+140 en total\s+Repasos hoy\s+3\s+22 en total\s+Tiempo hoy\s+1\sh\s30\smin\s+17 horas en total[\s\S]*Llevas 162 trabajos entregados\.\s+La siguiente celda se enciende con 1\.000\.[\s\S]*Pendientes de comprobar\s+3,2\s+En tu cartera\s+0[\s\S]*Llegan el \d+ de [a-z]+ de \d{4}, como pronto/);
+  assert.deepEqual(await p.locator(".metas li").evaluateAll((l) => l.map((e) => e.className)), ["hecha", "hecha", "hecha", "toca", "", ""]);
+  // Un programa de antes no manda lo de siempre: sale solo lo de hoy.
+  const deSiempre = prog.estado.siempre;
+  delete prog.estado.siempre;
+  await p.locator(".metas").waitFor({ state: "detached" });
+  assert.doesNotMatch(await p.locator(".de-hoy").innerText(), /en total|Llevas/);
+  prog.estado.siempre = deSiempre;
+  // Que el planeta se mueva mientras trabaja, y que no se le mueva a quien pide menos movimiento, se mira en portada.mjs.
 
   for (const [fase, motivo, extra, frase] of [
-    ["pausa", "en_uso", { sigue_en_s: null }, /^En pausa\s+Estás usando el ordenador\.\s+Sigo cuando lo dejes 3 minutos\.\s+Parar\s+Seguir ahora, más despacio/],
+    ["pausa", "en_uso", { sigue_en_s: null }, /^En pausa\s+Estás usando el ordenador\.\s+Sigo cuando lo dejes 3 minutos\.[\s\S]*Parar\s+Seguir ahora, más despacio\s+Tu celda está apagada\./],
     ["pausa", "sin_enchufe", {}, /^En pausa\s+El ordenador no está enchufado\./],
     ["preparando", "bajando", { progreso: { hechos: 1.2e9, total: 2.62e9, quedan_s: 360 } }, /^Preparando\s+Bajando la IA\.\s+1,2 GB de 2,6 GB\. Faltan unos 6 minutos\./],
     ["error", "disco", { progreso: null, detalle: "Hacen falta 3 GB más." }, /^Problema\s+Falta sitio en el disco\.\s+Hacen falta 3 GB más\.[\s\S]*Probar otra vez\s+Parar/],
-    ["error", "motor", { detalle: "La IA no arranca en este ordenador: el motor se ha cerrado." }, /^Problema\s+La IA no arranca en este ordenador\.\s+El motor se ha cerrado\.\s+Lo vuelvo a intentar solo\./],
+    ["error", "motor", { detalle: "La IA no arranca en este ordenador: el motor se ha cerrado." }, /^Problema\s+La IA no arranca en este ordenador\.\s+El motor se ha cerrado\.\s+Lo vuelvo a intentar solo\.[\s\S]*Tu celda está apagada\./],
     ["pausa", "motivo_nuevo", { detalle: "En pausa por otra razón." }, /^En pausa\s+En pausa por otra razón\./],
   ]) {
     Object.assign(prog.estado, { fase, motivo, detalle: null, sigue_en_s: null, progreso: null, ...extra });
@@ -962,6 +1467,14 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
 
   // Las 12 palabras: solo al pedirlas y confirmar, y se pueden esconder.
   assert.doesNotMatch(await p.locator("main").innerText(), /luna/);
+  // Mientras no estén apuntadas se pide arriba del todo, sin abrir nada; y el plegado dice lo mismo.
+  const urge = p.locator(".apuntar");
+  assert.match(await urge.innerText(), /^Aún no has apuntado tus 12 palabras\.\s+Si se rompe este ordenador, sin ellas pierdes tus monedas\.\s+Verlas y apuntarlas$/);
+  assert.match(await p.locator("details#p-palabras > summary").innerText(), /Tus 12 palabras\s+Aún no has apuntado tus 12 palabras\./);
+  await urge.getByRole("button", { name: "Verlas y apuntarlas" }).click();
+  await p.getByRole("button", { name: "Estoy a solas, enséñalas" }).waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator("details#p-palabras > summary").click();
   await p.getByRole("button", { name: "Enseñar mis 12 palabras" }).click();
   assert.ok(!prog.pedidos.some(([, r]) => r === "/local/cartera/palabras"));
   await p.getByRole("button", { name: "Estoy a solas, enséñalas" }).click();
@@ -970,20 +1483,27 @@ test("programa: empezar, parar, razón de la pausa, 12 palabras, ajustes y chat 
   assert.equal(await p.locator(".palabras").getAttribute("translate"), "no", "un traductor las cambiaría por otras");
   if (FOTOS) await p.foto("programa-palabras-mesa");
   await p.getByRole("button", { name: "Ya las he apuntado" }).click();
-  await p.getByText("Dijiste que ya las tienes apuntadas.").waitFor();
+  await p.locator("details#p-palabras > summary").getByText("Dijiste que ya las tienes apuntadas.").waitFor();
   assert.equal(await p.getByText("luna").count(), 0);
+  assert.equal(await urge.count(), 0, "sigue pidiendo que las apunte");
+
+  // Lo que no hace falta ver siempre está plegado, con su conclusión a la vista.
+  assert.match(await p.locator("details#p-ajustes > summary").innerText(), /Ajustes\s+Se para cuando usas el ordenador\. Solo enchufado\./);
+  assert.equal(await p.getByLabel("Tareas a la vez").isVisible(), false);
+  await despliega(p);
 
   await p.getByLabel("Tareas a la vez").selectOption("4");
   await hasta(() => prog.ajustes.huecos === 4, "no guarda las tareas a la vez");
   await p.getByLabel("Trabajar solo si está enchufado").click();
   await hasta(() => prog.ajustes.solo_enchufado === false, "no guarda el interruptor");
+  await p.locator("details#p-ajustes > summary").getByText("También con batería.").waitFor();
   await p.getByLabel("Usar en mis preguntas la IA mejorada").click();
   await hasta(() => prog.ajustes.mejora === true, "no guarda que quiere la IA mejorada");
   await p.getByRole("button", { name: "Repetir las cuentas" }).click();
   await p.getByText("Correcto. He repetido las cuentas y coinciden.").waitFor();
   await p.foto("programa-mesa", { fullPage: true });
   await p.getByRole("button", { name: "Parar" }).click();
-  await dice(p, /^Parado\s+Pulsa «Empezar» cuando quieras\.\s+Trabajo cuando no usas el ordenador\. Puedes parar cuando quieras\.\s+Empezar$/);
+  await dice(p, /^Parado\s+Pulsa «Empezar» cuando quieras\.\s+Trabajo cuando no usas el ordenador\. Puedes parar cuando quieras\.\s+Empezar\s+Tu celda está apagada\.\s+Ejercicios hoy\s+12\s+140 en total\s+Repasos hoy\s+3\s+22 en total\s+Tiempo hoy\s+1\sh\s30\smin\s+17 horas en total$/);
   // Un doble clic empieza y no para, y con el teclado el foco sigue en el botón.
   const paradas = () => prog.pedidos.filter(([, r]) => r === "/local/parar").length;
   const van = paradas();
@@ -1067,14 +1587,16 @@ test("programa: enseñar a la IA, con su aviso, su avance, la pausa y el borrado
     await di(/Bajo lo que hace falta\.\s+12 GB de 26,7 GB\. Faltan unos 12 minutos\.[\s\S]*Pausar\s+Parar[\s\S]*La tarjeta no se comparte/);
     assert.deepEqual(prog.pedidos.find(([, r]) => r === "/local/ensenar/empezar")[2], { acepta: "2026-12-30" });
     // La pieza que manda dice lo mismo y no ofrece ayudar a la vez.
-    await dice(p, /^Enseñando\s+Este ordenador enseña a la IA\.\s+Mientras tanto no hace nada más\./);
+    await dice(p, /^Enseñando\s+Este ordenador enseña a la IA\.\s+Mientras tanto no hace nada más\. Aquí debajo ves cómo va\.[\s\S]*Tu celda está encendida\./);
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector(".mando-fase"), "::after").backgroundColor), "rgb(38, 201, 155)", "el punto no está en verde");
     assert.equal(await p.getByRole("button", { name: "Empezar" }).count(), 0);
     await p.foto(`ensenar-bajando-${n}`, { fullPage: true });
     Object.assign(en, { fase: "aprendiendo", progreso: null, bajado: 31.4e9, carrera: { id: "a", paso: 41, aportes: 12, dentro: 11, repasos: 3, fichas: 90210 }, total: { carreras: 2, dentro: 54, repasos: 9, fichas: 1290210 } });
     await di(/Aprende de lo que le ha salido bien\.[\s\S]*Aportes que ya cuentan\s+54\s+Entregados, por contar\s+1\s+Repasos a otros\s+9\s+Trozos de palabra aprendidos\s+1\.290\.210$/);
     await p.waitForTimeout(100);
     // La ficha de la IA: lo bajado para enseñar es lo mismo con lo que se contesta. Y mientras se enseña no habla de contestar.
-    const ficha = p.locator("section", { hasText: "La IA de este ordenador" }).last();
+    await despliega(p);
+    const ficha = p.locator("details#p-la-ia");
     const enFicha = (que, no) => hasta(async () => que.test(await ficha.innerText()) && !no?.test(await ficha.innerText()), `la ficha no dice ${que}, o dice ${no}`);
     Object.assign(prog.estado.modelo, { bytes: 38e6, listo: false, en_disco: 22.4e9 });
     prog.estado.red.conectado = false;
@@ -1087,6 +1609,8 @@ test("programa: enseñar a la IA, con su aviso, su avance, la pausa y el borrado
     await p.foto(`ensenar-aprendiendo-${n}`, { fullPage: true });
     const ingles = await abrir(o, `${prog.url}/`, [prog.url, ...puertas]);
     await ingles.locator("[lang=en]").first().click();
+    await ingles.locator("details#p-la-ia").waitFor();
+    await despliega(ingles);
     await hasta(async () => /On the disk\s+22\.4 GB[\s\S]*Network\s+Connected/.test(await ingles.locator("main").innerText()), "la ficha en inglés");
     await ingles.foto(`ensenar-aprendiendo-en-${n}`, { fullPage: true });
     assert.equal(await ingles.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "en inglés la página se sale por un lado");
@@ -1132,31 +1656,80 @@ test("las IA: cuál contesta, cuáles aspiran, quién les enseña, qué nota sac
   for (const [n, o] of [["movil", MOVIL], ["mesa", MESA]]) {
     const p = await abrir(o, `${puertas[0]}/#/ias`);
     await p.locator(".ia").first().waitFor();
+    // Sin abrir nada: quién contesta, cuánto ha mejorado, en qué semana y cuántos le enseñan; y por dónde va cada una. La meta, una sola.
+    await dira(p, /La que contesta ahora\s+Pequeña de prueba\s+Ha mejorado\s+\+2,4\s+aciertos de\scada\s100, como\spoco\s+Último examen\s+Semana 3\s+Le enseñan ahora\s+4\s+ordenadores\s+Enséñale tú/i);
+    await dira(p, /La carrera por su sitio[\s\S]*Aciertos más que ella, de cada 100\. Como poco\.\s+Para ganar: 5\s+Grande de prueba\s+al menos 5,3\s+«De fuera»\s+sin examen/);
+    assert.equal(await p.getByText(/Para ganar:/).filter({ visible: true }).count(), 1);
+    /** Si la corredora ha pasado la raya. */
+    const pasa = (nombre) => p.locator(".corredora", { hasText: nombre }).evaluate((e) => {
+      const raya = e.querySelector(".pista").getBoundingClientRect().left + parseFloat(getComputedStyle(e.querySelector(".pista"), "::after").left);
+      const r = e.querySelector(".pista b").getBoundingClientRect();
+      return r.left + r.width / 2 > raya;
+    });
+    await p.locator(".corredora").last().scrollIntoViewIfNeeded(); // en el móvil la carrera va debajo, y echa a correr al llegar a ella
+    await p.waitForTimeout(1700); // llegan a su sitio y se quedan quietas
+    assert.deepEqual([await pasa("Grande de prueba"), await pasa("De fuera")], [true, false]);
+    await desplegar(p);
     const texto = await p.locator("main").innerText();
-    for (const x of [/La que contesta ahora\s+Pequeña de prueba\s+La creó Creador de prueba, con licencia Apache-2\.0\./, /Le enseñan 4 ordenadores\. Van por el paso 41\./, /En el examen de la semana 3 contestó mejor que antes\. De cada 100 preguntas acertó al menos 2,4 más\./,
+    for (const x of [/La creó Creador de prueba, con licencia Apache-2\.0\./, /Le enseñan 4 ordenadores\. Van por el paso 41\./, /En el examen de la semana 3 contestó mejor que antes\. De cada 100 preguntas acertó al menos 2,4 más\./,
       /una tarjeta de NVIDIA de 16\sGB y 16\sGB de memoria/, /Grande de prueba[\s\S]*Quien reparte el trabajo dice que le enseña 1 ordenador, y que va por el paso 12\. Sin comprobar\.\s+En el examen de la semana 3 superó a la que contestaba\. De cada 100 preguntas acertó al menos 5,3 más\./,
-      /Ahora no le enseña nadie\.\s+Todavía no tiene la nota de ningún examen\./, /solo da monedas las semanas en que supera a la que contesta\./, /La presentó la cartera 0x[0-9a-f]{6}…[0-9a-f]{6} el/]) assert.match(texto, x);
+      /Ahora no le enseña nadie\.\s+Todavía no tiene la nota de ningún examen\./, /solo da monedas las semanas en que supera a la que contesta\./, /La presentó la cartera 0x[0-9a-f]{6}…[0-9a-f]{6} el/,
+      // Las condiciones, que antes no se decían: quien enseña esperaba un cambio que no llegaba.
+      /Por 5 puntos\. Si es otro modelo, dos veces\.[\s\S]*dos semanas seguidas[\s\S]*seis de los nueve puestos[\s\S]*se anuncia \d+ \S+ antes[\s\S]*pasan unos \d+ \S+\./]) assert.match(texto, x);
     // Lo que escribe quien presenta una es texto, y solo texto.
     assert.equal(await p.locator(".ia h3 b").count(), 0);
-    assert.match(texto, /De fuera <b>gratis<\/b>/);
+    assert.match(texto, /«De fuera»/);
     const grande = p.locator(".ia", { hasText: "Grande de prueba" });
-    await grande.getByText("Qué practica").click();
-    assert.match(await grande.innerText(), /Cuentas con decimales\s+Leer una tabla en espiral/);
+    assert.match(await grande.innerText(), /Qué practica\s+Cuentas con decimales\s+Leer una tabla en espiral/);
     // En internet no se le puede enseñar: se dice la orden. A la que contesta, desde la página de ayudar.
-    await grande.getByText("Enseñarle", { exact: true }).click();
-    assert.match(await grande.innerText(), /red ensena --a bbbbbbbbbbbb/);
-    assert.match(await p.locator("main").innerText(), /red aspirante presentar asp\.json/);
+    assert.match(await grande.innerText(), /Enseñarle\s+Con el programa instalado[\s\S]*red ensena --a bbbbbbbbbbbb[\s\S]*\.deb[^\n]*«colmena»/);
+    assert.equal(await p.getByRole("link", { name: "Enséñale tú" }).getAttribute("href"), "#/ayudar");
+    assert.match(texto, /red aspirante presentar asp\.json/);
     assert.equal(await p.locator("input[type=file]").count(), 0);
     await p.foto(`ias-${n}`, { fullPage: true });
     await p.cerrar();
   }
-  // Si ninguna puerta lo sabe, se dice.
+  // La raya la manda la puerta. Y lo que ya estaba pintado no se rehace: lo abierto sigue abierto.
+  const c = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+  const w = await c.newPage();
+  await w.clock.install();
+  let minimo = 8000;
+  await w.route("**/v1/ias", async (r) => {
+    const j = await (await r.fetch()).json();
+    return r.fulfill({ json: { ...j, ias: j.ias.map((x) => (x.contesta ? x : { ...x, minimo })) } });
+  });
+  await w.goto(`${puertas[0]}/#/ias`);
+  await dira(w, /Para ganar: 8/);
+  const fila = w.locator(".corredora", { hasText: "Grande de prueba" });
+  assert.equal(await fila.locator(".cifra-pista.gana").count(), 0, "con 5,3 no llega a 8");
+  await fila.locator("summary").first().click();
+  await fila.evaluate((e) => (e.marca = true));
+  minimo = 5000;
+  const otra = w.waitForResponse((r) => r.url().endsWith("/v1/ias"));
+  await w.clock.runFor(31_000);
+  await otra;
+  await dira(w, /Para ganar: 5/);
+  assert.deepEqual([await fila.evaluate((e) => [e.marca, e.open]), await fila.locator(".cifra-pista.gana").count()], [[true, true], 1]);
+  await c.close();
+  // Si ninguna puerta lo sabe, se dice. Sin red, que todavía no está abierta: no es una avería. En los dos casos, cómo fue la que ya pasó, dicho como prueba nuestra.
+  const ejemplo = /Para ganar: 5\s+Semana 9\s+al menos 21,5\s+Semana 10\s+al menos 26,7\s+Fue en una red cerrada nuestra[\s\S]*ordenadores que alquilamos/;
   await modos("sin_estado", "sin_estado");
   const p = await abrir(MESA, `${puertas[0]}/#/ias`);
   await p.getByText("Ahora no contesta ningún servidor que lo sepa.").waitFor();
   assert.equal(await p.locator(".ia").count(), 0);
+  await dira(p, ejemplo);
   await p.cerrar();
   await modos("normal", "normal");
+  const x = await nav.newContext({ ...MOVIL, serviceWorkers: "block" });
+  const s = await x.newPage();
+  await s.route("**/v1/red", (r) => r.fulfill({ status: 404, json: { error: "sin_red" } }));
+  await s.goto(`${puertas[0]}/#/ias`);
+  await dira(s, /Todavía no hay ninguna red abierta\./);
+  await dira(s, ejemplo);
+  assert.doesNotMatch(await s.locator("main").innerText(), /no contesta ningún servidor/);
+  await s.goto(`${puertas[0]}/#/ayudar`);
+  await dira(s, /Todavía no publicado\s+Aparecerá aquí, con su código SHA-256\. La red todavía no está abierta\./);
+  await x.close();
 });
 
 test("programa: elegir a qué IA se enseña, con lo que pide cada una, y presentar otra desde su fichero", async () => {
@@ -1165,7 +1738,7 @@ test("programa: elegir a qué IA se enseña, con lo que pide cada una, y present
   prog.ajustes.aviso_aceptado = "2026-12-29";
   const en = prog.estado.ensenar;
   const no = "Tu tarjeta (RTX 4060 Ti) tiene 16 GB y para enseñar hace falta una de 24.";
-  en.cuales = [["", "Pequeña de prueba", 2.7e9, 16, 15, true], ["b".repeat(64), "Grande de prueba", 22.4e9, 24, 31, false]].map(([id, nombre, bytes, tarjeta_gb, memoria_gb, puede]) => ({ id, nombre, bytes, pide: { tarjeta_gb, memoria_gb }, puede, motivo: puede ? "Puede." : no }));
+  en.cuales = [["", "Pequeña de prueba", 2.7e9, 16, 15, true], ["b".repeat(64), "Grande de prueba", 22.4e9, 24, 31, false]].map(([id, nombre, bytes, tarjeta_gb, memoria_gb, puede]) => ({ id, nombre, bytes, pide: { tarjeta_gb, memoria_gb }, puede, motivo: puede ? "Puede." : no, ajena: false }));
   const p = await abrir(MESA, `${prog.url}/`, [prog.url, ...puertas]);
   const caja = p.locator("#ensenar");
   const lista = caja.getByLabel("A qué IA enseñas");
@@ -1174,13 +1747,15 @@ test("programa: elegir a qué IA se enseña, con lo que pide cada una, y present
   assert.match(await caja.innerText(), /una tarjeta de NVIDIA de 16\sGB y 16\sGB de memoria\. Baja 2,7 GB\./);
   assert.doesNotMatch(await caja.innerText(), /solo da monedas/);
   await p.foto("elegir-ia", { fullPage: true });
-  // La grande no cabe en esta tarjeta: se dice por qué, y se puede volver a la otra.
+  // La grande no cabe en esta tarjeta: se dice por qué, y a cuál sí puede enseñar. Con un botón se vuelve a esa.
   await lista.selectOption({ label: "Grande de prueba" });
-  await hasta(async () => /Este ordenador no puede enseñar\.[\s\S]*hace falta una de 24\.\s+Si tiene memoria[\s\S]*24\sGB y 32\sGB de memoria\. Baja 22,4 GB\. Enseñar a una que aspira solo da monedas/.test(await caja.innerText()), "no dice qué pide la grande");
+  await hasta(async () => /Este ordenador no puede enseñar a la elegida\. A «Pequeña de prueba», sí\.\s+Tu tarjeta[\s\S]*hace falta una de 24\.[\s\S]*24\sGB y 32\sGB de memoria\. Baja 22,4 GB\. Enseñar a una que aspira solo da monedas/.test(await caja.innerText()), "no dice qué pide la grande");
   assert.deepEqual(prog.pedidos.findLast(([, r]) => r === "/local/ensenar/elegir")[2], { a: "b".repeat(64) });
   assert.equal(await caja.getByRole("button", { name: "Enseñar", exact: true }).isVisible(), false);
   await p.foto("elegir-ia-no-cabe", { fullPage: true });
-  await lista.selectOption({ index: 0 });
+  await caja.getByRole("button", { name: "Elegir la que sí puede" }).click();
+  await hasta(async () => (await lista.inputValue()) === "", "no ha vuelto a la que sí puede");
+  assert.deepEqual(prog.pedidos.findLast(([, r]) => r === "/local/ensenar/elegir")[2], { a: "" });
   await caja.getByRole("button", { name: "Enseñar", exact: true }).click();
   await p.getByRole("button", { name: "Entendido, enseñar" }).click();
   await hasta(async () => lista.isDisabled(), "se puede cambiar de IA mientras se enseña");
@@ -1188,10 +1763,26 @@ test("programa: elegir a qué IA se enseña, con lo que pide cada una, y present
   // Desde la página de las IA se elige con un botón.
   en.cuales[1].puede = true;
   await caja.getByRole("link", { name: "Ver las IA que hay" }).click();
-  await p.locator(".ia", { hasText: "Grande de prueba" }).getByRole("button", { name: "Enseñarle" }).click();
+  const suya = p.locator(".ia", { hasText: "Grande de prueba" });
+  await suya.locator("summary").first().click();
+  const ensenarle = suya.getByRole("button", { name: "Enseñarle" });
+  // Buscar su fichero puede tardar: se dice, y dos toques son una sola petición. Si falla, la razón sale junto al botón, y se puede volver a probar.
+  const veces = () => prog.pedidos.filter(([, r]) => r === "/local/ensenar/elegir").length;
+  const antes = veces();
+  prog.tardaElegir = 900;
+  const cuales = en.cuales.splice(1, 1);
+  await ensenarle.click();
+  await suya.getByText("Busco su fichero. Puede tardar un minuto.").waitFor();
+  assert.equal(await ensenarle.isDisabled(), true);
+  await ensenarle.click({ force: true }).catch(() => {});
+  await suya.getByText("No encuentro ninguna aspirante que empiece por ahí.").waitFor();
+  assert.deepEqual([veces() - antes, await ensenarle.isDisabled(), await p.getByText("Busco su fichero").count()], [1, false, 0]);
+  en.cuales.push(...cuales);
+  await ensenarle.click();
   await hasta(async () => (await lista.inputValue().catch(() => "")) === "b".repeat(64), "no ha elegido la que se ha pulsado");
   // Y se presenta otra desde su fichero.
   await p.ir("ias");
+  await p.locator("#p-presentar > summary").click();
   await p.locator("input[type=file]").setInputFiles({ name: "asp.json", mimeType: "application/json", buffer: Buffer.from('{"nombre":"La mía"}') });
   await p.getByText("Presentada: La mía.").waitFor();
   assert.match(await p.locator("main").innerText(), /red mesa --abrir --aspirante dddddddddddd/);
@@ -1230,7 +1821,7 @@ test("programa: solo dice lo que es verdad cuando no se puede ayudar, y qué hac
     ["sin-red", null, { funciones: [...sinTrabajar, "cartera"], monedas: null }, /^Parado\s+Este programa aún no trae ninguna red\.[\s\S]*Preguntar a la IA$/, /Empezar/],
     ["cartera-rota", red, { funciones: sinTrabajar, monedas: null, avisos: [roto] }, /^Problema\s+Hay que recuperar tu cartera\.\s+No puedo abrir tu cartera: el fichero de la cartera está estropeado\.\s+Recuperar con mis 12 palabras$/, /Empezar|ninguna red/],
     ["version-vieja", red, { encendido: true, fase: "error", motivo: "version", detalle: "Esta versión es antigua y la red ya no la admite.",
-      actualizacion: { version: "0.2.0", bytes: 31e6, notas: "Arreglos.", estado: "disponible" } }, /^Problema\s+Hay que actualizar el programa\.\s+Esta versión es antigua y la red ya no la admite\.\s+Actualizar ahora\s+Parar/, /Empezar|ninguna red/],
+      actualizacion: { version: "0.2.0", bytes: 31e6, notas: "Arreglos.", estado: "disponible" } }, /^Problema\s+Hay que actualizar el programa\.\s+Esta versión es antigua y la red ya no la admite\.[\s\S]*Actualizar ahora\s+Parar\s+Tu celda está apagada\./, /Empezar|ninguna red/],
   ]) {
     const prog = await nuevoPrograma(dist, laRed);
     Object.assign(prog.estado, cambio);
@@ -1249,10 +1840,10 @@ test("programa: solo dice lo que es verdad cuando no se puede ayudar, y qué hac
         await hasta(() => prog.pedidos.some(([, r]) => r === "/local/actualizar"), "no pide actualizar");
         // Al reiniciarse deja de contestar: eso no es una avería, y nada de lo de antes sigue en la pantalla.
         prog.estado.actualizacion.estado = "lista";
-        await p.getByText("Lista. El programa se va a reiniciar.").waitFor();
+        await p.getByText("Lista. El programa se reinicia solo. Si enseñas, antes entrega lo hecho.").waitFor();
         prog.cerrar();
-        await dice(p, /^Sin contacto\s+El programa se está actualizando\.\s+La versión nueva abre otra ventana\./);
-        assert.doesNotMatch(await p.locator("main").innerText(), /Monedas|Ajustes/);
+        await dice(p, /^Sin contacto\s+El programa se está actualizando\.\s+La versión nueva se abre sola en otra ventana\. Si enseñabas, antes entrego lo hecho: puede tardar minuto y medio\./);
+        assert.doesNotMatch(await p.locator("main").innerText(), /monedas|Ajustes/i);
         await p.cerrar();
         break;
       }
@@ -1268,7 +1859,7 @@ test("programa: de cada versión nueva dice quién responde, y se instala justo 
   const una = (version, aprueban, sha) => ({ version, bytes: 31e6, notas: `Notas de la ${version}.`, estado: "disponible", aprueban, sha256: sha.repeat(64) });
   const p = await abrir(MESA, `${prog.url}/`, [prog.url, ...puertas]);
   const paneles = p.locator(".novedad");
-  const PUESTOS = /La han aprobado los nueve puestos de la red: seis firmas o más y 7 días de aviso público\./;
+  const PUESTOS = /La han aprobado los nueve puestos de la red: seis firmas o más y un plazo de aviso público\./;
   const CLAVES = /La firma quien hizo este programa\. Los nueve puestos de la red no la han aprobado\./;
   // Los dos responden de la misma: una sola.
   prog.estado.actualizacion = { ...una("0.3.0", ["puestos", "claves"], "a"), de_casa: 9 };
@@ -1302,12 +1893,8 @@ test("programa: recuperar la cartera con las 12 palabras, con teclado, pegando y
     const pedidos = () => prog.pedidos.filter(([, r]) => r === "/local/cartera/recuperar").map((x) => x[2]);
     const p = await abrir(o, `${prog.url}/`, [prog.url, ...puertas]);
     const casilla = (i) => p.getByLabel(`Palabra ${i}`, { exact: true });
-    const pegar = (i, texto) => casilla(i).evaluate((e, x) => {
-      const d = new DataTransfer();
-      d.setData("text", x);
-      e.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
-    }, texto);
     const enCasillas = () => p.locator(".casillas input").evaluateAll((l) => l.map((e) => e.value));
+    await p.locator("details#p-palabras > summary").click();
     await p.getByRole("link", { name: "Tengo otras 12 palabras" }).click();
     await p.getByRole("heading", { name: "Recuperar mi cartera" }).waitFor();
     // Ni corrector, ni traductor, ni sugerencias, ni lo que recuerde el navegador.
@@ -1321,6 +1908,7 @@ test("programa: recuperar la cartera con las 12 palabras, con teclado, pegando y
     await p.locator('input[aria-invalid="true"]').waitFor();
     assert.deepEqual((await enCasillas()).slice(0, 4), ["voz", "gata", "tren", ""]);
     await p.getByText("La palabra 2 no existe. Mira cómo la apuntaste.").waitFor();
+    assert.equal(await p.locator(".doce-celdas i").evaluateAll((l) => l.map((e) => e.className || "no").join(" ")), `si mal si${" no".repeat(9)}`); // una celda por palabra: cuántas van, nunca cuáles son
     await p.keyboard.press("Enter");
     await p.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Palabra 2"); // la que hay que arreglar
     await p.foto(`programa-recuperar-mala-${n}`, { fullPage: true });
@@ -1334,9 +1922,9 @@ test("programa: recuperar la cartera con las 12 palabras, con teclado, pegando y
     await p.keyboard.press("Enter");
     await p.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Palabra 5" && document.querySelector("#mal-palabras").hidden);
     // Pegadas, en columna y con números, valen desde cualquier casilla. En otro orden existen, pero no abren nada.
-    await pegar(6, [...buenas.slice(1), buenas[0]].map((w, i) => `${i + 1}. ${w}`).join("\n"));
+    await pegar(casilla(6), [...buenas.slice(1), buenas[0]].map((w, i) => `${i + 1}. ${w}`).join("\n"));
     await p.getByText("Todas existen, pero juntas no son de ninguna cartera.").waitFor();
-    await pegar(6, buenas.map((w, i) => `${i + 1}. ${w}`).join("\n"));
+    await pegar(casilla(6), buenas.map((w, i) => `${i + 1}. ${w}`).join("\n"));
     assert.deepEqual(await enCasillas(), buenas);
     // Se enseña cuál es y qué pasa con la que hay. Sin confirmar no se cambia nada.
     await p.getByRole("button", { name: "Seguir" }).click();
@@ -1360,14 +1948,14 @@ test("programa: recuperar la cartera con las 12 palabras, con teclado, pegando y
     assert.deepEqual(pedidos().at(-1), { palabras: buenas, confirmo: true });
     await p.foto(`programa-recuperar-hecho-${n}`, { fullPage: true });
     // De las palabras no queda nada: ni en la página, ni guardado, ni en una dirección, ni fuera del programa.
-    assert.equal(await p.evaluate((w) => new RegExp(w.join("|"), "i").test(document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + location.href), buenas.filter((w) => w.length > 3)), false);
+    assert.equal(await p.evaluate((w) => new RegExp(w.join("|"), "i").test(document.title + document.body.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + location.href), buenas.filter((w) => w.length > 3)), false); // la cabecera no: lleva siempre el título de la portada, que dice «tu casa»
     for (const r of p.peticiones) if (/gato/.test(decodeURIComponent(r.url()) + (r.postData() ?? ""))) assert.equal(r.url(), `${prog.url}/local/cartera/recuperar`);
     await p.getByRole("button", { name: "Volver a Mi ordenador" }).click();
     await p.getByText("Dijiste que ya las tienes apuntadas.").waitFor();
     // Las de la cartera que ya hay no cambian nada. Y al salir se olvidan.
     await p.ir("recuperar");
     assert.deepEqual(await enCasillas(), Array(12).fill(""));
-    await pegar(1, buenas.join(" "));
+    await pegar(casilla(1), buenas.join(" "));
     const antes = pedidos().length;
     await p.getByRole("button", { name: "Seguir" }).click();
     await p.getByText("Es la cartera que ya usa este ordenador.").waitFor();
@@ -1377,6 +1965,12 @@ test("programa: recuperar la cartera con las 12 palabras, con teclado, pegando y
   // En internet esta pantalla no existe.
   const w = await abrir(MESA, `${puertas[0]}/#/recuperar`);
   await w.getByRole("heading", { name: "Esta página no existe" }).waitFor();
+  for (const p of ["constructor", "toString", "__proto__"]) { // las tiene cualquier objeto: dejaban la pantalla en blanco hasta recargar
+    await w.goto(`${puertas[0]}/#/${p}`);
+    await w.waitForFunction(() => document.querySelector("main h1")?.textContent === "Esta página no existe", null, { timeout: 5000 });
+    await w.goto(`${puertas[0]}/#/estado`);
+    await w.waitForFunction(() => document.querySelector("main h1")?.textContent !== "Esta página no existe", null, { timeout: 5000 });
+  }
   assert.equal(await w.locator("input").count(), 0);
   await w.cerrar();
 });
@@ -1387,12 +1981,9 @@ test("programa: comprobar que las 12 palabras abren la copia de las llaves, sin 
     const prog = await nuevoPrograma(dist, red);
     const p = await abrir(o, `${prog.url}/`, [prog.url, ...puertas]);
     const elegir = (nombre, texto) => p.locator("#fichero-copia").setInputFiles({ name: nombre, mimeType: "application/json", buffer: Buffer.from(texto) });
-    const pegar = (l) => p.getByLabel("Palabra 1", { exact: true }).evaluate((e, x) => {
-      const d = new DataTransfer();
-      d.setData("text", x);
-      e.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
-    }, l.join(" "));
+    const pegadas = (l) => pegar(p.getByLabel("Palabra 1", { exact: true }), l.join(" "));
     // Está recogido: a casi nadie le hace falta. El código se puede copiar entero.
+    await p.locator("details#p-palabras > summary").click();
     await p.getByText("Llevo los servidores del proyecto").click();
     assert.match(await p.locator("main").innerText(), /Antes de darlo, apunta tus 12 palabras en papel\.[\s\S]*BBFK-HH91-[\s\S]*-CY89/);
     await p.foto(`programa-copia-codigo-${n}`, { fullPage: true });
@@ -1407,10 +1998,10 @@ test("programa: comprobar que las 12 palabras abren la copia de las llaves, sin 
     await p.foto(`programa-copia-palabras-${n}`, { fullPage: true });
     await p.getByRole("button", { name: "Comprobar", exact: true }).click();
     await p.getByText("Faltan 12 palabras.").waitFor();
-    await pegar(prog.otra.palabras);
+    await pegadas(prog.otra.palabras);
     await p.getByRole("button", { name: "Comprobar", exact: true }).click();
     await p.getByText("Esas palabras son de otra cartera. Esta copia no se abre con ellas.").waitFor();
-    await pegar(prog.palabras);
+    await pegadas(prog.palabras);
     await p.getByRole("button", { name: "Comprobar", exact: true }).click();
     await p.getByRole("heading", { name: "Tus palabras abren las llaves de los nueve puestos" }).waitFor();
     const t = await p.locator("main").innerText();
@@ -1418,6 +2009,7 @@ test("programa: comprobar que las 12 palabras abren la copia de las llaves, sin 
     assert.doesNotMatch(t, /luna|gato/, "las palabras siguen a la vista");
     assert.equal(await p.locator(".casillas").count(), 0);
     assert.deepEqual(prohibidas(t, "es"), []);
+    await p.mouse.move(2, 2); // el botón que sale queda justo debajo del ratón: se mide como está sin nadie encima
     assert.deepEqual(await p.evaluate(revisar), []);
     assert.ok((await p.evaluate(() => document.documentElement.scrollWidth)) <= o.viewport.width);
     await p.foto(`programa-copia-bien-${n}`, { fullPage: true });
@@ -1436,7 +2028,9 @@ test("programa: gastar monedas para pasar antes, solo si se enciende; en interne
   const w = await abrir(MESA);
   await campo(w).waitFor();
   assert.equal(await w.getByRole("switch").count(), 0);
-  assert.doesNotMatch(await w.locator("main").innerText(), /moneda|recargar/i);
+  assert.equal(await w.locator(".gastar").count(), 0);
+  await despliega(w);
+  assert.doesNotMatch(await w.locator("main").innerText(), /recargar|usar mis monedas|crédito/i);
   await w.cerrar();
   for (const [nombre, opciones] of [["mesa", MESA], ["movil", MOVIL]]) {
     const prog = await nuevoPrograma(dist, red);
@@ -1542,6 +2136,7 @@ test("palabras prohibidas, móvil estrecho y los dos idiomas en todas las págin
       for (const x of PAGINAS) {
         await p.ir(x);
         await p.waitForTimeout(x === "moneda" || x === "estado" ? 500 : 60);
+        await desplegar(p); // lo plegado también se lee: no puede decir lo que no debe ni salirse
         const { texto, ancho: w, lang, h1 } = await p.evaluate(() => ({
           texto: document.body.innerText + document.title + [...document.querySelectorAll("[title],[aria-label],[placeholder]")].map((e) => ["title", "aria-label", "placeholder"].map((a) => e.getAttribute(a) ?? "").join(" ")).join(" "),
           ancho: document.documentElement.scrollWidth, lang: document.documentElement.lang, h1: document.querySelectorAll("h1").length,
@@ -1567,6 +2162,7 @@ test("palabras prohibidas, móvil estrecho y los dos idiomas en todas las págin
         await l.ir("mas");
         await l.ir(x);
         await l.waitForTimeout(400);
+        await desplegar(l);
         const { texto, ancho: w } = await l.evaluate(() => ({ texto: document.querySelector("main").innerText, ancho: document.documentElement.scrollWidth }));
         assert.ok(w <= ancho, `${x} en ${idioma} se sale a lo ancho: ${w} > ${ancho}`);
         assert.deepEqual(prohibidas(texto, idioma), [], `${x} (${idioma})`);

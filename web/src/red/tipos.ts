@@ -56,6 +56,8 @@ export interface Modelo {
   /** Lo que ocupa el fichero que baja cada ordenador y la memoria que usa en marcha. */
   bytes?: number;
   memoria?: number;
+  /** Está hecho de especialistas: con una tarjeta en la que quepa, la memoria del ordenador casi no hace falta. */
+  especialistas?: boolean;
 }
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -173,5 +175,6 @@ export function leerModelo(v: unknown): Modelo {
     t_mil: numero(objeto(objeto(v).muestreo).t_mil) || undefined,
     bytes: numero(m.bytes) || undefined,
     memoria: numero(m.memoria) || undefined,
+    especialistas: numero(m.especialistas) > 0 || undefined,
   };
 }

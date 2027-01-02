@@ -707,15 +707,16 @@ class CualCobra(unittest.TestCase):
         s.assertIn(f"la aspirante {s.ELLA[:12]}… tenía una nota aprobada", t)
 
     def test_quien_ya_ensenaba(s):
-        """La media de las ocho últimas en las que alguien cobró por enseñar. El ejemplo es el mismo, contado a mano, que en interno/libro/historia_ensenar_test.go."""
-        A, B, C = dirn(0xA), dirn(0xB), dirn(0xC)
+        """La media de las ocho últimas con nota en las que alguien cobró por enseñar. El ejemplo es el mismo, contado a mano, que en interno/libro/historia_ensenar_test.go."""
+        A, B, C, D = dirn(0xA), dirn(0xB), dirn(0xC), dirn(0xD)
 
-        def cuentas(k, por_la_red, u, por_ella=None):
+        def cuentas(k, por_la_red, u, por_ella=None, nota="d" * 64):
             l = lambda letra, x: "".join(f"{letra} {c} {n}\n" for c, n in sorted(x.items()))
             a = f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} 1 {sum(por_ella.values())} 0 1 {sum(por_ella.values())} 5\n" + l("x", por_ella) if por_ella else ""
-            return f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} - 0 {sum(por_la_red.values())} {u}\n" + l("e", por_la_red) + a + f"p {A} 0 85 0\n"
+            return f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} {nota} 0 {sum(por_la_red.values())} {u}\n" + l("e", por_la_red) + a + f"p {A} 0 85 0\n"
         pag = {k: cuentas(k, *x) for k, x in {0: ({A: 80, B: 7}, 1), 2: ({A: 9000}, 0), 4: ({A: 40}, 1, {B: 100}), 5: ({B: 9000}, 0, {A: 30, B: 50}), 6: ({A: 60, C: 8}, 1, {A: 50}), 7: ({A: 80}, 1, {A: 81}),
-                                              8: ({C: 800}, 1), 9: ({C: 800}, 1), 10: ({C: 800}, 1), 11: ({C: 800}, 1)}.items()}  # la 1 no se pagó
+                                              8: ({C: 800}, 1), 9: ({C: 800}, 1), 10: ({C: 800}, 1), 11: ({C: 800}, 1),
+                                              12: ({D: 1 << 50}, 1, None, "-"), 13: ({A: 1 << 50}, 1, {B: 30}, "-")}.items()}  # la 1 no se pagó; la 12 y la 13, sin nota
         pag[3] = f"rv1/resumen e=3 red={LIQ} u=5 uso=0 meta=9 ref=-\np {A} 0 85 0\n"  # en esa red no había parte de enseñar
         raices = {k: c2.raiz_de(t) for k, t in pag.items()}
 
@@ -727,7 +728,7 @@ class CualCobra(unittest.TestCase):
         with unittest.mock.patch.object(c2, "bajar", bajar), contextlib.redirect_stdout(io.StringIO()):
             de = lambda e: c2.historia_de_ensenar(cad, "http://puesto", e)
             for e, sale in ((6, (None, 0, {})), (7, (0, 1, {A: 80, B: 7})), (10, (0, 1, {A: 80, B: 7})), (11, (4, 2, {A: 60, B: 53})), (12, (5, 3, {A: 50, B: 52})), (13, (6, 4, {A: 52, B: 39, C: 2})),
-                            (14, (7, 5, {A: 58, B: 31, C: 1})), (15, (8, 6, {A: 48, B: 26, C: 134})), (17, (10, 8, {A: 36, B: 19, C: 301})), (18, (11, 8, {A: 26, B: 18, C: 401})), (30, (11, 8, {A: 26, B: 18, C: 401}))):
+                            (14, (7, 5, {A: 58, B: 31, C: 1})), (15, (8, 6, {A: 48, B: 26, C: 134})), (17, (10, 8, {A: 36, B: 19, C: 301})), (18, (11, 8, {A: 26, B: 18, C: 401})), (19, (11, 8, {A: 26, B: 18, C: 401})), (20, (11, 8, {A: 26, B: 18, C: 401})), (30, (11, 8, {A: 26, B: 18, C: 401}))):
                 s.assertEqual(de(e), sale, e)
             del pag[0]  # se pagó y nadie tiene sus cuentas: mientras haga falta, no se sabe
             with s.assertRaises(SystemExit) as x:
@@ -738,7 +739,7 @@ class CualCobra(unittest.TestCase):
     @contextlib.contextmanager
     def pagadas(s, semanas, perdidas=()):
         """Una cadena con esas semanas pagadas, {semana: (milésimas de la IA de la red, las de una aspirante)}, y un puesto que enseña sus cuentas menos las `perdidas`."""
-        pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} - {n} 7 5\ne {dirn(7)} 7\n" + (f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} {a} 9 0 1 8 5\n" if a else "") + f"p {dirn(7)} 0 85 0\n"
+        pag = {k: f"rv1/resumen e={k} red={LIQ} u=5 uso=0 meta=9 ref=-\nn {'b' * 64} {'c' * 64} {'d' * 64} {n} 7 5\ne {dirn(7)} 7\n" + (f"a {s.ELLA} {'c' * 64} {'c' * 64} {'c' * 64} {a} 9 0 1 8 5\n" if a else "") + f"p {dirn(7)} 0 85 0\n"
                for k, (n, a) in semanas.items()}
         raices = {k: c2.raiz_de(t) for k, t in pag.items()} | {k: "0x" + "9" * 64 for k in perdidas}
 

@@ -92,6 +92,7 @@ type Estado struct {
 	Modelo        *EstadoModelo  `json:"modelo"`
 	Equipo        EstadoEquipo   `json:"equipo"`
 	Hoy           EstadoHoy      `json:"hoy"`
+	Siempre       EstadoHoy      `json:"siempre"` // lo mismo, desde el primer día en este ordenador
 	Monedas       *EstadoMonedas `json:"monedas"`
 	Red           *EstadoRed     `json:"red"`
 	Actualizacion *EstadoVersion `json:"actualizacion"`

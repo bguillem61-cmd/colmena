@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"colmena/interno/app"
 )
@@ -22,9 +21,7 @@ func correrCerrar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	ctx, fin := context.WithTimeout(ctx, 20*time.Second)
-	defer fin()
-	habia, err := app.CerrarAbierto(ctx, dir)
+	habia, err := app.CerrarAbierto(ctx, dir, func(s string) { fmt.Println(s) })
 	if err != nil {
 		return err
 	}

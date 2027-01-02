@@ -615,7 +615,8 @@ func (g *gestorSillas) escribirNota(s examenes.Semana, entran []*examenes.Recibi
 	return laAccion(n, base, caduca), nil
 }
 
-// siNoSeParecen avisa, una vez por paquete, si dos exámenes de una nota contestan cosas distintas. No cambia lo que se firma: quien lo lea tiene los días de aviso para mirarlo, y los puestos, para pararla.
+// siNoSeParecen apunta, una vez por paquete, si dos exámenes de una nota contestan cosas distintas. Con tarjetas de distinto modelo pasa casi siempre: por eso no es un aviso, dice cuándo conviene mirarlo, y no señala a nadie, que si dos se
+// ponen de acuerdo el que sale distinto es el honrado. No cambia lo que se firma: quien lo lea tiene los días de aviso para mirarlo, y los puestos, para pararla.
 func (g *gestorSillas) siNoSeParecen(sha string, p examenes.Paquete) {
 	if g.deNotas.mirados == nil || len(g.deNotas.mirados) > 100 {
 		g.deNotas.mirados = map[string]bool{}
@@ -626,7 +627,7 @@ func (g *gestorSillas) siNoSeParecen(sha string, p examenes.Paquete) {
 	g.deNotas.mirados[sha] = true
 	for _, x := range p.Parecidos() {
 		if x.Iguales < examenes.PocoParecidos {
-			g.s.reg.Warn("dos exámenes de una nota no se parecen: puede que sus tarjetas sean distintas, o que alguien se haya inventado el suyo. Quien tenga una tarjeta como esas puede repetirlos",
+			g.s.reg.Info("dos exámenes de una nota no se parecen. Con tarjetas de distinto modelo es lo normal, y no quiere decir que nadie haga trampas. Con dos del mismo modelo salen iguales: entonces conviene que quien tenga una los repita, y se ve cuál no sale",
 				"semana", p.Encargo.Semana, "cuentas", x.A+" "+x.B, "preguntas_iguales_de_cada_100", x.Iguales, "paquete", sha)
 		}
 	}

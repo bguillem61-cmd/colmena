@@ -17,7 +17,7 @@ go build -o "$RED" ./cmd/red
 (cd web && npm ci) && (cd contratos && npm ci --ignore-scripts)     # lo que hace falta para la página y para publicar el código de los contratos
 ```
 
-## 1. Lo que solo puede dar la dueña
+## 1. Lo que hace falta antes
 
 - [ ] Quién responde: nombre legal, NIF, domicilio y correos. Van en `web/src/textos/legal.ts` (todos los huecos entre corchetes) y, los
   dos primeros datos que ve quien pregunta, en `responsable` y `contacto` de `despliegue/servidores.json`. Sin esto no se puede crear
@@ -28,7 +28,6 @@ go build -o "$RED" ./cmd/red
 - [ ] En los ajustes del repositorio en GitHub: en «Pages», publicar con «GitHub Actions»; en «Environments», `github-pages`, permitir también
   las etiquetas `v*`. Si solo admite la rama principal, la página no se pone al día al publicar una versión.
 - [ ] Una cartera nueva que pague, en `$RED_SECRETOS/desplegador`, con ETH en Arbitrum One. Cuánto: los pasos 6 y 8 lo dicen antes de gastar.
-- [ ] Tres sitios distintos donde guardar claves (por ejemplo dos memorias USB en dos casas y este ordenador).
 - [ ] Una cuenta en cada empresa de `servidores.json`, ya activa y **sin topes que estorben, una semana antes**. Las nuevas los traen y no avisan: Akamai revisa la cuenta y puede tardar días; DigitalOcean deja un
   solo equipo; Vultr no deja pasar de cierta cantidad al mes entre todas las máquinas encendidas («You have reached the maximum monthly fee limit for this account»). Se comprueba creando de verdad una máquina de
   cada tamaño y borrándola: cuesta céntimos. Si no deja, se pide la ampliación en la página de la empresa («request a limit increase»), que puede tardar dos días o más.
@@ -40,11 +39,11 @@ go build -o "$RED" ./cmd/red
     crear, apagar o borrar un servidor se vuelve a abrir. Los servidores ya creados no la necesitan.
   - **Akamai:** su nombre → «API Tokens» → «Create a Personal Access Token», solo con «Linodes: Read/Write» y que caduque pronto.
   - Cada clave se guarda en `$RED_SECRETOS/clave-vultr` y `$RED_SECRETOS/clave-linode`, o la pone el programa desde el que se dan las órdenes. Nunca en el repositorio ni en una conversación.
-- [ ] Su código de copia, en `codigo_copia` de `despliegue/servidores.json`. Con él cierra cada servidor la copia de las llaves de sus puestos, y
+- [ ] El código de quien guarda la copia de las llaves, en `codigo_copia` de `despliegue/servidores.json`. Con él cierra cada servidor la copia de las llaves de sus puestos, y
   solo la abren sus 12 palabras. No es secreto, pero tiene que estar antes de crear la primera máquina (paso 4): sin él no se crean, y no
   se puede añadir ni cambiar después. Cómo sacarlo, en su ordenador y con el programa de la candidata (paso 3):
   1. Mejor una cartera solo para esto, con contraseña, que no tenga monedas ni se use para nada más: `red cartera crear --datos copia`.
-  2. Apuntar en papel las 12 palabras: `red cartera exportar --datos copia`. Dos papeles, en dos sitios.
+  2. Apuntar en papel las 12 palabras: `red cartera exportar --datos copia`.
   3. El código: `red cartera codigo-copia --datos copia`. Se manda tal cual.
   4. Cuando la copia esté probada (paso 5), borrar la carpeta `copia`: las palabras quedan solo en papel.
 - [ ] Si hay dominio propio, ver «Dominio propio» al final. No hace falta para empezar.
@@ -77,8 +76,7 @@ Los ficheros `.hex` son las partes privadas: nunca entran en el repositorio.
 
 ### Una caja con las claves, para que no se pierdan
 
-Las claves viven en un solo ordenador, y puede perderse. Con el código de la dueña se cierran en una caja que solo abren sus 12 palabras. Se le manda y se guarda además
-en otro sitio. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red. Las claves de reserva se llaman todas igual (`claves.json`), y en la caja no caben dos con el mismo nombre:
+Con ese mismo código se cierran todas en una caja que solo abren sus 12 palabras. Se repite cada vez que cambie algo de `RED_SECRETOS`, y siempre justo después de crear la red. Las claves de reserva se llaman todas igual (`claves.json`), y en la caja no caben dos con el mismo nombre:
 se copian antes con otro.
 
 ```bash
@@ -117,11 +115,11 @@ las claves de la borrada. Una vez creados los contratos ya no se hace así: ver 
 **Con un servidor de OVH** (`"empresa": "ovh"`) antes hay tres pasos a mano, porque sus servidores no se crean con una orden:
 
 1. `python3 despliegue/nube.py crear a` escribe una línea larga. Lleva un código de un solo uso: no se publica.
-2. La dueña compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, entra con `ssh ubuntu@DIRECCIÓN` y la contraseña que le llega por correo, pega la línea y espera a leer «HECHO». Si lee «NO HA SALIDO BIEN», manda lo que diga la orden que sale ahí al lado.
+2. Se compra el servidor (Kimsufi KS-5 con 64 GB, que hoy solo queda en Fráncfort: la página trae marcados 32) con Ubuntu 24.04, se entra con `ssh ubuntu@DIRECCIÓN`, se pega la línea y se espera a leer «HECHO». Si sale «NO HA SALIDO BIEN», la orden que hay al lado dice por qué.
    Después ya no se puede entrar: la máquina cierra la entrada remota, como las demás.
 3. `python3 despliegue/nube.py ip a DIRECCIÓN`. Y se sigue con `ensayo.py encender`, que crea las otras dos.
 
-Para reiniciarlo, `ensayo.py reiniciar` escribe «Pulsa ahora «Reiniciar»…» y espera hasta media hora a que ella lo pulse en la página de OVH; después mira desde fuera que se apaga y vuelve.
+Para reiniciarlo, `ensayo.py reiniciar` escribe «Pulsa ahora «Reiniciar»…» y espera hasta media hora a que se pulse en la página de OVH; después mira desde fuera que se apaga y vuelve.
 
 ## 5. Reiniciar cada uno y mirar desde fuera
 
@@ -141,9 +139,9 @@ quedarían tres llaves de las seis que hacen falta y no se pagaría nunca.
 python3 despliegue/ensayo.py copia-llaves
 ```
 
-Junta en un fichero, `copia-llaves-FECHA.json`, las llaves de los nueve puestos cerradas para el código de la dueña. No lo guarda si falta un
+Junta en un fichero, `copia-llaves-FECHA.json`, las llaves de los nueve puestos cerradas para el código de copia. No lo guarda si falta un
 puesto, si alguno se repite, si no son las direcciones que enseñan los servidores o si es para otro código. No es para publicar: quien
-tuviera las 12 palabras solo necesitaría ese fichero. Se le manda a la dueña y ella, en su ordenador:
+tuviera las 12 palabras solo necesitaría ese fichero. Quien las tiene la prueba en su ordenador:
 
 ```bash
 red silla copia ver copia-llaves-FECHA.json       # los nueve puestos y su propio código
@@ -151,9 +149,8 @@ red silla copia probar copia-llaves-FECHA.json    # pide las 12 palabras del pap
 ```
 
 - [ ] `probar` dice que sus palabras abren las nueve llaves. **Sin esto no se crean los contratos**: que la copia se abre de verdad solo lo puede
-  saber ella. Los guiones solo comprueban que existe y que es la de los nueve puestos.
-- [ ] La huella que ve ella (dieciséis letras y números) es la misma que escribe `ensayo.py contratos` antes de crear nada.
-- [ ] El fichero está guardado en dos sitios distintos, y las palabras, en papel, en otro.
+  saber quien tiene las palabras. Los guiones solo comprueban que existe y que es la de los nueve puestos.
+- [ ] La huella que ve (dieciséis letras y números) es la misma que escribe `ensayo.py contratos` antes de crear nada.
 
 Si después se vuelve a hacer una máquina antes de crear los contratos, esa copia ya no sirve: se repite esto. `contratos` se niega con una vieja.
 
@@ -221,7 +218,7 @@ python3 despliegue/ensayo.py orden --firman K2,K3
 ```
 
 - [ ] Los servidores la han aplicado: K2 y K3 mandan sin K1.
-- [ ] `k2.hex` y `k3.hex` se guardan cada una en un sitio distinto y se borran de `RED_SECRETOS`. Lo mismo con `v2.hex` y `v3.hex`.
+- [ ] `k2.hex` y `k3.hex` salen de `RED_SECRETOS`, cada una por su lado. Lo mismo `v2.hex` y `v3.hex`.
 
 Para dar una orden pasados los tres días se trae una de las dos, se da la orden y se vuelve a guardar.
 
@@ -327,7 +324,7 @@ Ese es el que hay que rehacer primero.
 En el ejemplo se ha perdido `b`, que lleva los puestos 2, 5 y 8 (`a`: 1, 4 y 7; `c`: 3, 6 y 9). Si son dos, el paso 4 se hace para cada uno y los
 demás, una vez.
 
-Hacen falta dos personas. **Quien ayuda** maneja los guiones. **La dueña** tiene el fichero de la copia y las 12 palabras, y las escribe solo en su
+Hacen falta dos personas. **Quien ayuda** maneja los guiones. **Quien guarda la copia** tiene ese fichero y las 12 palabras, y las escribe solo en su
 ordenador: ni en un chat, ni en un servidor, ni en el ordenador de quien ayuda. Quien las pida para «ayudar» quiere robarlas.
 
 1. **Quien ayuda** comprueba que está perdido de verdad: `ensayo.py mirar` y la página de la empresa que lo alquila. Si solo está apagado, `nube.py
@@ -335,10 +332,10 @@ ordenador: ni en un chat, ni en un servidor, ni en el ordenador de quien ayuda. 
 2. **Quien ayuda** borra lo que quede de él: `nube.py borrar b`. Dos servidores con la misma llave a la vez se estorban y pueden firmar cosas
    distintas: el viejo no puede volver. Entre que dejó de contestar y el paso 5 tiene que pasar una hora: el nuevo no recuerda lo último que firmó
    el viejo, y en ese tiempo caduca.
-3. **Quien ayuda** crea el nuevo, sin llaves: `ensayo.py encender --recuperar`. Al final escribe un código para `b`. Se lo da a la dueña de un modo en
+3. **Quien ayuda** crea el nuevo, sin llaves: `ensayo.py encender --recuperar`. Al final escribe un código para `b`. Se lo da a quien guarda la copia de un modo en
    el que se reconozcan, por ejemplo hablando: quien consiguiera poner ahí su código se quedaría con las tres llaves. Si es `a`, tarda unos minutos
    más en contestar: primero intenta entrar en la red como el de antes, no puede y vuelve solo a la espera.
-4. **La dueña**, en su ordenador, con el programa instalado:
+4. **Quien guarda la copia**, en su ordenador, con el programa instalado:
 
    ```bash
    red silla recuperar --copia copia-llaves-FECHA.json --puestos 2,5,8 --para CÓDIGO-DE-B
@@ -357,14 +354,14 @@ ordenador: ni en un chat, ni en un servidor, ni en el ordenador de quien ayuda. 
    ```
 
 - [ ] `mirar` dice «todo bien»: los puestos 2, 5 y 8 contestan en el servidor nuevo.
-- [ ] La copia de siempre sigue valiendo: las llaves son las mismas. Se vuelve a guardar en sus dos sitios.
+- [ ] La copia de siempre sigue valiendo: las llaves son las mismas.
 
 Lo demás de ese servidor no está en la copia y nace nuevo: su cartera de comisiones (lo que quedara dentro se pierde, es poco), su puerta, el equipo que
 contesta y el árbitro. Si era `a`, el paso 5 pone los nuevos en la red, pero los programas ya instalados no los conocen hasta la versión siguiente: hay que
 publicar una.
 
 Si el servidor nuevo es un ordenador que se tiene delante, en lugar de `--para` se pone `--datos CARPETA`, la carpeta de datos de ese servidor, y se
-vuelve a arrancar. Las palabras se escriben entonces en él: solo si es de la dueña y nadie más lo usa.
+vuelve a arrancar. Las palabras se escriben entonces en él: solo si es suyo y nadie más lo usa.
 
 **Si se pierde el fichero**, los servidores siguen funcionando igual. Se vuelve a hacer con `ensayo.py copia-llaves` mientras estén los tres.
 
@@ -393,7 +390,7 @@ servidores no podría cambiar nada mientras el tercero funcione.
    `--campana C1,C2 --banco B1,B2 --factor 1000,500`. Con ese `--factor`, los puntos del segundo valen la mitad. Lo aprobado no se puede borrar ni corregir: se arregla con otra vigencia.
    Para una versión, los paquetes y su ficha tienen que estar ya publicados: antes de firmar, cada servidor los baja y los comprueba, unos 240 MB. Su número tiene que ser más alto que el que tiene la gente, o su programa
    no la ofrecerá.
-2. **La dueña lee la explicación y dice que sí.**
+2. **Quien responde de esos servidores lee la explicación y dice que sí.**
 3. `ensayo.py orden --permitir puesto-9.json` (se puede repetir la opción). Sus puestos la comprueban y la firman en unos minutos.
 4. `red silla accion ver puesto-9.json --red RED` dice quién ha firmado y, si alguno no, por qué.
 5. Con seis firmas, `red silla accion enviar puesto-9.json --red RED --paga "$RED_SECRETOS/desplegador"`. Desde ahí cuentan los siete días.
@@ -451,7 +448,7 @@ se firma hacia el día 37.
 1. En `servidores.json` se añaden `d` y `e`, cada uno en una empresa distinta, con sus puestos: `a` 1 y 7, `b` 2 y 5, `c` 3 y 6, `d` 4 y 8, `e` 9 (en el fichero se cuentan desde 0). Se
    sube `tope_mes`. Así cada servidor lleva uno solo de los puestos que caducan más tarde (del 5 al 9): quien quisiera frenar la red más allá del año tendría que robar tres
    servidores, y no dos.
-2. `ensayo.py encender`, `reiniciar`, `comisiones PERFIL --si` y `copia-llaves`. La dueña prueba la copia nueva: trae doce llaves, porque los puestos 4, 8 y 9 tienen la vieja y la nueva.
+2. `ensayo.py encender`, `reiniciar`, `comisiones PERFIL --si` y `copia-llaves`. Se prueba la copia nueva: trae doce llaves, porque los puestos 4, 8 y 9 tienen la vieja y la nueva.
 3. `ensayo.py contratos PERFIL`. No crea nada: escribe la red con las puertas nuevas y apunta las llaves nuevas como de la empresa. Sin esto, la página diría que esos puestos los ocupa otra gente.
 4. Una decisión `puesto` para el 4, otra para el 8 y otra para el 9, como arriba. La cuenta que entra es la que dice `nube.py alta d` en `puestos`. Se permiten las tres en la misma orden y
    se envían el mismo día: el servidor nuevo acepta sus puestos él solo.

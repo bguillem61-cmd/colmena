@@ -35,10 +35,12 @@ const (
 
 const (
 	diasSemana = 7
-	// diasLista son los DIA que hay entre el cierre y el sorteo: lo que tarda de sobra en llegar a todos el final de las carreras, y en publicarse la lista. Es lo que espera también el examen de cada semana.
+	// diasLista son los DIA que hay entre el cierre y el sorteo, si las reglas no dicen otra cosa («espera»): lo que tarda de sobra en llegar a todos el final de las carreras, y en publicarse la lista. Es lo que espera también el examen de cada semana.
 	diasLista = 1
 	// MinSemanas distintas con trabajo comprobado que se piden en una red pública: así llenar el sorteo a última hora con tarjetas alquiladas sale más caro.
 	MinSemanas = 3
+	// diasPago son los DIA de la red de prueba que pasan desde que acaba una semana hasta que se paga: 30 de espera, 3 para frenarla y uno de margen.
+	diasPago = 34
 )
 
 // Regla es lo que se publica antes de empezar. Con ella no queda nada que elegir después.
@@ -47,13 +49,20 @@ type Regla struct {
 	Perfil  string `json:"perfil"`           // el de la red que va a nacer
 	Desde   int64  `json:"desde"`            // segundos Unix: cuándo empieza la primera semana que cuenta
 	Corte   int64  `json:"corte"`            // hasta cuándo cuenta lo que se enseña y se admiten candidaturas
-	Dia     int64  `json:"dia"`              // segundos que dura un día: 86400, menos en las pruebas
+	Dia     int64  `json:"dia"`              // segundos que dura un día de las semanas que cuentan: 86400, o los de la red de prueba de «ensayo»
 	Semanas int    `json:"semanas"`          // en cuántas distintas hay que tener trabajo comprobado
 	Receta  string `json:"receta,omitempty"` // de las carreras que cuentan; vacía = vale cualquiera, solo en las pruebas
 	// Abren son las cuentas cuyas carreras cuentan. Quien abriera una solo con cuentas suyas se daría por bueno a sí mismo todo lo que dijera haber hecho. Vacía = cualquiera, solo en las pruebas.
 	Abren     []string `json:"abren"`
 	Excluidas []string `json:"excluidas"` // cuentas de la empresa: no pueden tener ninguno de los nueve
-	Azar      string   `json:"azar"`      // «drand»; en las pruebas de una sola máquina, «falso:<semilla>»
+	// Lista es la página pública donde se apunta cada uno con la dirección de su servidor. El sorteo mira los que hay en ella y, como la ve cualquiera, no se puede dejar a nadie fuera sin que se note.
+	Lista string `json:"lista,omitempty"`
+	// Ensayo es el contrato Liquidador de la red de prueba de la que sale el trabajo: de cada semana cuenta lo que cobró cada cuenta, que está en la cadena. Sus semanas son las de esa red. Vacío: se vuelven a comprobar los registros de
+	// las carreras que dicen Receta y Abren.
+	Ensayo string `json:"ensayo,omitempty"`
+	// Espera son los segundos entre el cierre y el azar; 0 = un DIA. Con Ensayo tiene que dar tiempo a que se pague la última semana y, en una red pública, a que la lista esté un día de verdad a la vista.
+	Espera int64  `json:"espera,omitempty"`
+	Azar   string `json:"azar"` // «drand»; en las pruebas de una sola máquina, «falso:<semilla>»
 }
 
 // LeerRegla entiende el fichero de las reglas de un sorteo.
@@ -72,6 +81,11 @@ func LeerRegla(b []byte) (r Regla, err error) {
 		slices.Sort(*l)
 		*l = append([]string{}, slices.Compact(*l)...)
 	}
+	if r.Ensayo != "" {
+		if r.Ensayo, err = cuentaBuena(r.Ensayo); err != nil {
+			return r, fmt.Errorf("las reglas del sorteo no valen: «ensayo» no es un contrato: %w", err)
+		}
+	}
 	return r, r.vale()
 }
 
@@ -85,10 +99,16 @@ func (r Regla) vale() error {
 		return mal("entre «desde» y «corte» no caben las semanas que piden")
 	case r.Receta != "" && !esSha(r.Receta):
 		return mal("la receta no es un sha256")
-	case p.Publico() && (r.Dia < p.Dia || r.Semanas < MinSemanas || r.Receta == "" || len(r.Abren) == 0):
-		return mal("en una red pública los días duran lo que dice su perfil, hacen falta tres semanas distintas o más y hay que decir qué carreras cuentan: su receta y quién las abre")
+	case p.Publico() && r.Ensayo == "" && (r.Dia < p.Dia || r.Semanas < MinSemanas || r.Receta == "" || len(r.Abren) == 0):
+		return mal("en una red pública los días duran lo que dice su perfil, hacen falta tres semanas distintas o más y hay que decir qué carreras cuentan: su receta y quién las abre. O, en vez de todo eso, de qué red de prueba salen («ensayo»)")
+	case p.Publico() && r.Ensayo != "" && (r.Dia < perfil.Perfiles["ensayo-publico"].Dia || r.Semanas < MinSemanas):
+		return mal("con «ensayo», cada semana tiene que durar lo que una del ensayo público, un día de verdad, y hacen falta tres distintas o más")
+	case r.Espera < 0 || r.Ensayo != "" && r.espera() < diasPago*r.Dia || p.Publico() && r.espera() < 86400 || p.Publico() && r.Ensayo != "" && r.espera() < diasPago*r.Dia+86400:
+		return mal(fmt.Sprintf("entre el cierre y el azar tiene que dar tiempo a que se pague la última semana, que son %d días de la red de prueba, y a que la lista esté a la vista un día de verdad: pon más «espera»", diasPago))
 	case r.Azar != "drand" && !r.Local():
 		return mal("el azar tiene que ser el de drand")
+	case r.Lista != "" && !strings.HasPrefix(r.Lista, "https://"):
+		return mal("la lista pública tiene que ser una dirección https://")
 	}
 	return nil
 }
@@ -101,6 +121,8 @@ func (r Regla) Local() bool { return r.Perfil == "local" }
 
 func (r Regla) semana() int64 { return diasSemana * r.Dia }
 
+func (r Regla) espera() int64 { return cmp.Or(r.Espera, diasLista*r.Dia) }
+
 // Tramos son las semanas enteras que cuentan, en segundos.
 func (r Regla) Tramos() (l [][2]int64) {
 	for t := r.Desde; t+r.semana() <= r.Corte; t += r.semana() {
@@ -110,7 +132,7 @@ func (r Regla) Tramos() (l [][2]int64) {
 }
 
 // Ronda es la de drand de la que sale el sorteo.
-func (r Regla) Ronda() uint64 { return azar.Ronda(r.Corte+diasLista*r.Dia) + 1 }
+func (r Regla) Ronda() uint64 { return azar.Ronda(r.Corte+r.espera()) + 1 }
 
 // Trabajo es lo que hizo cada cuenta. Lo saca cualquiera de los registros de las carreras y de las cuentas de la red de prueba.
 type Trabajo struct {
@@ -289,10 +311,16 @@ func NuevaLista(r Regla, unidades []byte, ss []tipos.Sobre, contesta func(Candid
 		}
 	}
 	slices.SortFunc(l.Candidatos, func(a, b Candidato) int { return cmp.Compare(a.Cuenta, b.Cuenta) })
+	l.DejarFuera()
+	return l, nil
+}
+
+// DejarFuera apunta a más gente que no entra, con su porqué: la que estaba en la lista pública y cuyo servidor no enseña nada. Sin esto desaparecería, y parecería que se la ha quitado alguien.
+func (l *Lista) DejarFuera(mas ...Descartado) {
+	l.Fuera = append(l.Fuera, mas...)
 	slices.SortFunc(l.Fuera, func(a, b Descartado) int {
 		return cmp.Or(cmp.Compare(a.Cuenta, b.Cuenta), cmp.Compare(a.URL, b.URL), cmp.Compare(a.Por, b.Por))
 	})
-	return l, nil
 }
 
 // noVale dice qué le falta a alguien para entrar en el sorteo, de lo que se puede mirar sin preguntar a nadie; vacío si nada.

@@ -95,7 +95,9 @@ func TestRepartirComisionPideSaberCuanto(t *testing.T) {
 		t.Error(fin, err)
 	}
 	// Las entregas a la gente y las recargas se acaban mucho antes que lo reservado para publicar: también eso es un aviso.
-	prev := cadena.Prever(perfil.Perfiles["ensayo-publico"], 1000+180*86400, 1000, 3, nil)
+	corto := perfil.Perfiles["ensayo-publico"]
+	corto.Dia = 1800 // muchas semanas, de tres horas y media, para que lo reservado pese
+	prev := cadena.Prever(corto, 1000+180*86400, 1000, 3, nil)
 	mas := func(cobros int64) *big.Int {
 		return new(big.Int).Add(prev.Reserva, new(big.Int).Mul(prev.Cobro, big.NewInt(cobros)))
 	}

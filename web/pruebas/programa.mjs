@@ -24,6 +24,7 @@ export function programa(dist, red = null) {
       modelo: { nombre: "Modelo de prueba E2B", origen: "Creador de prueba", licencia: "Apache 2.0", parche: null, bytes: 2620370912, listo: true },
       equipo: { clase: "cpu-x64", motor: "b13368", fichas_s_mil: 11200, memoria_bytes: 16e9, huecos: 2, huecos_max: 4 },
       hoy: { tareas: 12, repasos: 3, fichas: 40211, segundos: 5400 },
+      siempre: { tareas: 140, repasos: 22, fichas: 512000, segundos: 61200 },
       monedas: { simbolo: "", pendientes: "3200000000000000000", recibidas: "0", proximo_pago_ms: null },
       red: red && { perfil: red.perfil.nombre, aviso: "", conectado: true, puerta: red.puertas[0], turno: 5 },
       actualizacion: null, avisos: [],
@@ -92,6 +93,7 @@ export function programa(dist, red = null) {
       if (o === "POST ensenar/parar") return Object.assign(en, { encendido: false, pausado: false, fase: "parando", progreso: null }), da(202, { ok: true });
       if (o === "POST ensenar/borrar") return (en.bajado = 0), da(200, { libres: 31e9 });
       if (o === "POST ensenar/elegir") {
+        if (p.tardaElegir) await new Promise((b) => setTimeout(b, p.tardaElegir)); // buscar el fichero de una que no viene en el programa
         const x = en.cuales.find((c) => c.id === j.a);
         if (en.encendido) return da(409, { error: "ensenando", detalle: "Este ordenador está enseñando a la IA y su tarjeta no se comparte. Para primero" });
         if (!x) return da(500, { error: "fallo", detalle: "No encuentro ninguna aspirante que empiece por ahí." });

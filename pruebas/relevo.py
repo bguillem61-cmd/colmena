@@ -53,10 +53,10 @@ class Solos(Prueba):
 
 
 class Red(dos.Red):
-    def __init__(s, x, dia):
+    def __init__(s, x, dia, lista=None):
         # A los modelos diminutos, que leen byte a byte, lo de fuera les cuesta mucho, y no aciertan ninguna. El mínimo es el de la red definitiva: si la IA de la red cambiara por cualquier mejora suya, habría que
         # volver a comparar a la aspirante con lo nuevo, y el relevo llegaría unas tres semanas después.
-        super().__init__(x, dia, preguntas=120, fuera=20, minimo=5000)
+        super().__init__(x, dia, lista=lista, preguntas=120, fuera=20, minimo=5000)
         s.k = c2.Cadena(s.R)
         s.ella = dos.h(s.ia["aspirante"])
 

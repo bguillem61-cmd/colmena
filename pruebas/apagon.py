@@ -102,7 +102,7 @@ def main():
     r.espera("una semana pagada también por enseñar, y todos con algo cobrado", lambda: min(v.semanas()) >= 1 and any(por_ensenar(R["puestos"][0]["url"], e) for e in v.pagadas()), 100 * dia + 120, 1)
     antes, sillas0, senal = v.pagadas(), se.titulares(k), se.senales(k)
     for i, x in enumerate(carreras):  # solo para saber después qué había: nadie de la red lo usa
-        shutil.copytree(carpeta_de(x["datos"]), d / f"para-mirar/{i}", ignore=shutil.ignore_patterns("aportes", "*.npy", "copias"))
+        shutil.copytree(carpeta_de(x["datos"]), d / f"para-mirar/{i}", ignore=shutil.ignore_patterns("aportes", "*.npy", "copias", "*.parte"))
     tenian = {q: k.leer("moneda", "balanceOf(address)", q) for q in cuentas}
     muerte = apagon(d, nuestro)
     dicen = [ensenado_en(d / f"para-mirar/{i}", v) for i in range(len(carreras))]  # {semana: {cuenta: fichas}}, lo que dice la cadena de cada carrera hasta el apagón
@@ -174,9 +174,14 @@ def main():
     # --- 5. En la cadena, quién ha cobrado y cuánto ---
     debe = lambda: {q: sum(c2.columna(resumen(urls, e), "p", i).get(q, 0) for e in pendientes for i in (3, 4) if k.leer("caja", "cobrada(uint32,address)", e, q)) for q in cuentas}
     r.espera("lo cobran quienes enseñaron", lambda: all(k.leer("caja", "cobrada(uint32,address)", e, q) for e in deben for q in pagan[e]), 150)
-    fin = [e for e in v.pagadas() if e not in antes and e not in pendientes]
-    mas = {q: sum(c2.columna(resumen(urls, e), "p", i).get(q, 0) for e in fin for i in (3, 4) if k.leer("caja", "cobrada(uint32,address)", e, q)) for q in cuentas}
-    tiene, tocaba = {q: k.leer("moneda", "balanceOf(address)", q) - tenian[q] for q in cuentas}, debe()
+    # Alguien puede cobrar justo entre que se mira su cartera y se mira qué ha cobrado: si no cuadra, se mira otra vez. Un fallo de verdad no se arregla solo esperando.
+    for vez in range(8):
+        fin = [e for e in v.pagadas() if e not in antes and e not in pendientes]
+        mas = {q: sum(c2.columna(resumen(urls, e), "p", i).get(q, 0) for e in fin for i in (3, 4) if k.leer("caja", "cobrada(uint32,address)", e, q)) for q in cuentas}
+        tiene, tocaba = {q: k.leer("moneda", "balanceOf(address)", q) - tenian[q] for q in cuentas}, debe()
+        if all(tiene[q] == tocaba[q] + mas[q] for q in cuentas):
+            break
+        time.sleep(2)
     nota("cada cual tiene en su cartera justo lo que dicen esas cuentas", all(tiene[q] == tocaba[q] + mas[q] for q in cuentas) and all(tiene[q] > 0 for q in quien), "", {q: (tiene[q], tocaba[q] + mas[q]) for q in cuentas})
     for n, q in enumerate(cuentas, 1):
         print(f"        voluntario {n}: {tiene[q] / 1e18:12.2f} monedas de mentira desde el apagón; {sum(p.get(q, 0) for p in pagan.values())} fichas enseñando", flush=True)

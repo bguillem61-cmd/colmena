@@ -9,20 +9,22 @@ ABRIR
   La primera vez hay que bajar la IA. El programa te dice cuánto ocupa: la pequeña, 2,7 GB; la de la
   red, 22,4 GB.
 
-  Windows avisará de que no conoce el programa: aún no está firmado. No quites nunca la protección de
-  tu ordenador por nosotros. Si no te deja abrirlo, espera a la versión firmada y usa la página web.
+  Windows avisará de que no conoce el programa: aún no está firmado. En el aviso azul, pulsa «Más
+  información» y después «Ejecutar de todas formas». No quites nunca la protección de tu ordenador por
+  nosotros. Si no te deja abrirlo, espera a la versión firmada y usa la página web.
 
 QUÉ NECESITA
   Windows 10 u 11 de 64 bits.
   - Para usar la IA pequeña en privado: 8 GB de memoria y 4 GB libres en el disco.
-  - Para ayudar a examinar a la de la red: 32 GB de memoria y 24 GB libres en el disco.
+  - Para ayudar a examinar a la grande: 32 GB de memoria o una tarjeta gráfica de 24 GB, y 24 GB libres
+    en el disco.
   Enseñar a la IA todavía solo se puede desde Linux.
 
 CERRAR Y BORRAR
   Para cerrarlo del todo: icono junto al reloj > «Cerrar el programa».
   Si lo instalaste, bórralo en Configuración > Aplicaciones. Si es la versión en carpeta, borra la carpeta.
-  Tus datos están aparte, en %LocalAppData%\Red: la IA bajada, los ajustes y tu cartera. Antes de
-  borrarlos apunta tus 12 palabras: nadie puede recuperarlas.
+  Tus datos están aparte, en %LocalAppData%\Red: la IA bajada, los ajustes y tu cartera. Al desinstalar,
+  se te pregunta si los borras también. Antes apunta tus 12 palabras: nadie puede recuperarlas.
 
   red.exe es el mismo programa para usarlo desde una ventana de órdenes. Escribe: red ayuda
 

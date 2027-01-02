@@ -1,0 +1,25 @@
+{
+ "aviso": "Lo que hace falta para cada cosa, en GB y como lo pone en la caja. De aquí lo sacan la página, las guías y los papeles de los instaladores. cmd/red/requisitos_test.go mira que sea lo que pide el programa.",
+ "sistemas": {
+  "windows": "Windows 10 u 11 de 64 bits",
+  "mac": "un Mac con chip M1 o posterior y macOS 13.3 o posterior",
+  "linux": "un Linux de 64 bits de 2022 o posterior"
+ },
+ "ias": [
+  {
+   "manifiesto": "qwen3.5-4b.json",
+   "nombre": "Qwen3.5 de 4.000 millones",
+   "baja": 2.7,
+   "usar": {"memoria": 8, "disco": 4},
+   "ensenar": {"tarjeta": 16, "memoria": 16, "disco": 25}
+  },
+  {
+   "manifiesto": "qwen3.6-35b-a3b.json",
+   "nombre": "Qwen3.6 de 35.000 millones",
+   "baja": 22.4,
+   "usar": {"memoria": 32, "o_tarjeta": 24, "disco": 24},
+   "ensenar": {"tarjeta": 24, "memoria": 32, "disco": 45}
+  }
+ ],
+ "ensenar": {"sistema": "linux", "procesador": "Intel o AMD de 64 bits", "tarjeta": "NVIDIA", "controlador": 580}
+}

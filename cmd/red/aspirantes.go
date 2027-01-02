@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -14,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"colmena/interno/aprendido"
 	"colmena/interno/aspirantes"
 	"colmena/interno/ensenar"
 	"colmena/interno/perfil"
@@ -38,7 +40,7 @@ Después, para enseñarle: «red ensena --a NOMBRE». Y para abrir su carrera: �
 
 func correrAspirante(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Println(ayudaAspirante)
+		fmt.Println(conMiOrden(ayudaAspirante))
 		return nil
 	}
 	f, ok := map[string]func(context.Context, []string) error{"ver": aspiranteVer, "preparar": aspirantePreparar, "presentar": aspirantePresentar}[args[0]]
@@ -304,7 +306,7 @@ func aspiranteVer(ctx context.Context, args []string) error {
 			linea(x.ID, limpio(x.Nombre), fmt.Sprintf("la presentó %.10s… el %s", x.Cuenta, time.UnixMilli(x.Ms).UTC().Format("02-01-2006")))
 		}
 	}
-	fmt.Println("\nCuántos ordenadores enseñan a cada una lo dice quien lleva su mesa, sin comprobar. Todo lo que dice una: red aspirante ver NOMBRE. Para enseñarle: red ensena --a NOMBRE. El nombre se puede acortar a sus ocho primeras letras.")
+	fmt.Println(conMiOrden("\nCuántos ordenadores enseñan a cada una lo dice quien lleva su mesa, sin comprobar. Todo lo que dice una: red aspirante ver NOMBRE. Para enseñarle: red ensena --a NOMBRE. El nombre se puede acortar a sus ocho primeras letras."))
 	return nil
 }
 
@@ -354,7 +356,7 @@ func aspirantePresentar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	k, err := abrirCartera(dir)
+	k, err := carteraDeTerminal(dir)
 	if err != nil {
 		return err
 	}
@@ -380,6 +382,23 @@ func presentar(ctx context.Context, h *http.Client, red perfil.Red, puertas []st
 	return n, nil
 }
 
+// sabeEnsenarle mira si el modelo de esa ficha es de los que este programa sabe enseñar.
+func sabeEnsenarle(ficha string) error {
+	b, err := os.ReadFile(ficha)
+	if err != nil {
+		return err
+	}
+	var m tipos.Manifiesto
+	if json.Unmarshal(b, &m) != nil || m.Modelo.Origen == "" {
+		return fmt.Errorf("%s no es la ficha de un modelo: tiene que ser como las de spec/manifiestos, y decir en «origen» de qué página sale", ficha)
+	}
+	if _, err := aprendido.DeOrigen(m.Modelo.Origen); err != nil {
+		return fmt.Errorf("hoy este programa solo sabe enseñar a %s, y esa ficha es de otro modelo (%s). Para uno nuevo hace falta otra versión del programa, que aprueban los nueve puestos. Con esos dos sí puedes proponer otros ejercicios, o que partan de algo ya aprendido",
+			strings.Join(aprendido.Conocidos(), " y a "), m.Modelo.Origen)
+	}
+	return nil
+}
+
 func aspirantePreparar(ctx context.Context, args []string) error {
 	op := opciones("aspirante preparar")
 	datos := op.String("datos", "", "carpeta de datos: ahí se baja, la primera vez, el Python que hace las cuentas (120 MB)")
@@ -402,6 +421,9 @@ func aspirantePreparar(ctx context.Context, args []string) error {
 	}
 	if *manifiesto == "" || *config == "" || *tareas == "" {
 		return malUso("hacen falta --manifiesto, --config y --tareas")
+	}
+	if err := sabeEnsenarle(*manifiesto); err != nil { // lo primero: antes de bajar nada
+		return err
 	}
 	dir, err := carpetaDatos(*datos)
 	if err != nil {
@@ -443,6 +465,6 @@ func aspirantePreparar(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Escrita en %s: %s\n  %s\nPara presentarla: red aspirante presentar %s\n", *salida, a.Nombre, a.ID(), *salida)
+	decir("Escrita en %s: %s\n  %s\nPara presentarla: red aspirante presentar %s\n", *salida, a.Nombre, a.ID(), *salida)
 	return nil
 }

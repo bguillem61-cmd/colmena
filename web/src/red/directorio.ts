@@ -6,7 +6,7 @@
 import { guardar, leer } from "../guardar.ts";
 import { local } from "../local.ts";
 import { sha256Hex } from "./bytes.ts";
-import { json, leerCuerpo, limite } from "./pedir.ts";
+import { alFinal, callada, diceQueNo, json, laPrimera, leerCuerpo, limite, pronto } from "./pedir.ts";
 import { direccionBuena, leerModelo, leerRed, type Modelo, puertaBuena, type Red, variadas } from "./tipos.ts";
 
 export interface Directorio {
@@ -45,18 +45,31 @@ const conocidas = (): string[] => {
 
 const sinRepetir = (...l: string[]) => [...new Set(l)];
 
+let noLaHay = true; // la última vez que se buscó, todos dijeron que ahí no hay ninguna red
+
+/**
+ * Cuando directorio() no trae nada: si es que todavía no hay ninguna red abierta o, falso, que no se ha llegado a quien lo sabe. No es lo mismo: a
+ * quien tiene la conexión caída no se le puede decir que la red no existe.
+ */
+export const noHayRed = (): boolean => noLaHay;
+
 let promesa: Promise<Directorio | null> | null = null;
 let leido = 0;
 
 export function directorio(forzar = false): Promise<Directorio | null> {
-  if (!promesa || forzar || Date.now() - leido > 5 * 60_000) {
-    leido = Date.now();
-    promesa = buscar().then((d) => {
-      if (!d?.reciente) leido = 0; // no se ha podido leer: la próxima vez se vuelve a pedir
-      return d && conLaQueSirve(d);
-    });
-  }
-  return promesa;
+  const edad = Date.now() - leido;
+  if (promesa && !forzar && edad < 5 * 60_000) return promesa;
+  leido = Date.now();
+  const nueva = buscar().then((d) => {
+    if (!d?.reciente) leido = 0; // no se ha podido leer: la próxima vez se vuelve a pedir
+    return d && conLaQueSirve(d);
+  });
+  if (!promesa || edad > 3600_000) return (promesa = nueva);
+  const antes = promesa; // vale mientras se refresca por detrás: nadie espera a un servidor que tarda, salvo quien lo fuerza
+  void nueva.then((d) => {
+    if (d && promesa === antes) promesa = nueva;
+  });
+  return forzar ? nueva : antes.then((d) => d ?? nueva);
 }
 
 /** La red escrita dentro de la página (fijar-red.mjs), o null. Dentro del programa manda el red.json del programa. */
@@ -68,17 +81,11 @@ function redDentro(): Red | null {
 const redDe = (puerta: string, ms: number): Promise<Pick<Directorio, "red" | "modelo">> =>
   json(`${puerta}/v1/red`, ms).then((v) => {
     const red = leerRed(v?.red ?? v);
-    return { red, modelo: /^[0-9a-f]{64}$/.test(v?.modelo) ? v.modelo : red.manifiesto };
+    return { red, modelo: typeof v?.modelo === "string" && /^[0-9a-f]{64}$/.test(v.modelo) ? v.modelo : red.manifiesto };
   });
 
-/** Lo pregunta a un par de puertas, si la página no la da una. */
-async function modeloSegun(puertas: string[]): Promise<string | undefined> {
-  for (const p of puertas.slice(0, 2)) {
-    const v = await redDe(p, 3000).catch(() => null);
-    if (v) return v.modelo;
-  }
-  return undefined;
-}
+/** Lo pregunta a unas pocas puertas, si la página no la da una. */
+const modeloSegun = (puertas: string[]): Promise<string | null> => laPrimera(alFinal(puertas).slice(0, 3), async (p) => (await redDe(p, 3000)).modelo);
 
 /**
  * La puerta que enseña la página acaba de contestar. Si es de otra persona va la primera: las de red.json pueden no existir ya, y con ella sola
@@ -115,21 +122,25 @@ async function buscar(): Promise<Directorio | null> {
   }
   if (dentro) {
     const mia = dentro.puertas.includes(propia);
-    const dicha = await redDe(propia, 4000).catch(() => null); // null: no es una puerta, sino un alojamiento corriente
+    const dicha = await redDe(propia, callada(propia) ? 1500 : 4000).catch(() => null); // null: no es una puerta, sino un alojamiento corriente
     const puertas = sinRepetir(...(mia ? [propia] : []), ...barajar(dentro.puertas.filter((x) => x !== propia)), ...conocidas(), ...(dicha ? [propia] : []));
-    return {
+    const segun = dicha ? null : modeloSegun(puertas);
+    const d: Directorio = {
       red: dentro,
-      modelo: (dicha ? dicha.modelo : await modeloSegun(puertas)) ?? dentro.manifiesto,
+      modelo: (dicha ? dicha.modelo : await pronto(segun!, 1500)) ?? dentro.manifiesto,
       puertas,
       reciente: true,
       ajena: dicha && !mia ? await quienLleva(propia) : null,
       contradice: dicha !== null && noCasan(dentro, dicha.red),
     };
+    void segun?.then((m) => m && (d.modelo = m)); // si ha tardado, desde que se sepa
+    return d;
   }
   const config: any = await json("config.json", 5000).catch(() => null);
   const fijas: string[] = (Array.isArray(config?.puertas) ? config.puertas : [])
     .map(direccionBuena)
     .filter((x: string | null): x is string => x !== null);
+  let todosDicenQueNo = true;
   for (const p of [propia, ...fijas]) {
     try {
       const { red, modelo } = await redDe(p, 6000);
@@ -144,10 +155,12 @@ async function buscar(): Promise<Directorio | null> {
         ajena: p === propia && !mia && !local ? await quienLleva(propia) : null,
         contradice: false,
       };
-    } catch {
+    } catch (e) {
       // Esta no contesta o no trae una red: se prueba la siguiente.
+      todosDicenQueNo &&= diceQueNo(e);
     }
   }
+  noLaHay = todosDicenQueNo;
   const vieja = leer<unknown>("red");
   if (!vieja) return null;
   try {
@@ -175,21 +188,18 @@ export function modeloDe(sha: string, puertas: string[]): Promise<Modelo | null>
 async function pedirModelo(sha: string, puertas: string[]): Promise<Modelo | null> {
   const visto = leer<Modelo>(`modelo.${sha}`);
   if (visto && typeof visto.nombre === "string") return visto;
-  for (const u of new Set([base(), ...puertas])) {
+  return laPrimera([...new Set([base(), ...puertas])], async (u) => {
     const l = limite(10_000);
     try {
       const r = await fetch(`${u}/v1/ficheros/${sha}`, { credentials: "omit", signal: l.signal });
-      if (!r.ok) continue;
+      if (!r.ok) return null;
       const b = await leerCuerpo(r, 1024 * 1024);
-      if ((await sha256Hex(b)) !== sha) continue; // no es el manifiesto pedido
+      if ((await sha256Hex(b)) !== sha) return null; // no es el manifiesto pedido
       const m = leerModelo(JSON.parse(new TextDecoder().decode(b)));
       guardar(`modelo.${sha}`, m);
       return m;
-    } catch {
-      continue;
     } finally {
       l.soltar();
     }
-  }
-  return null;
+  });
 }

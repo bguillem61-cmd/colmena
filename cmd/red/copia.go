@@ -73,7 +73,7 @@ func (m *maquina) abrir(datos string, puestos []int, avisar func(string, error))
 	return k, b, err
 }
 
-// --- Órdenes para la dueña de las 12 palabras ---
+// --- Órdenes para quien tiene las 12 palabras ---
 
 func carteraCodigoCopia(_ context.Context, o opCartera, args []string) error {
 	if _, err := o.leer(args, 0, ""); err != nil {
@@ -106,7 +106,7 @@ const ayudaCopia = `Uso: red silla copia ver FICHERO       para qué puestos val
 
 func sillaCopia(_ context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Print(ayudaCopia)
+		fmt.Print(conMiOrden(ayudaCopia))
 		if len(args) == 0 {
 			return malUso("falta decir qué quieres hacer con la copia: ver o probar")
 		}
@@ -161,7 +161,7 @@ func sillaCopia(_ context.Context, args []string) error {
 		fmt.Println("Hay puestos con dos llaves: están pasando de un servidor a otro, y vale la de quien lo ocupe en cada momento.")
 	}
 	if bien == "" {
-		fmt.Println("Tiene los nueve puestos. Que se abra solo lo saben tus 12 palabras: red silla copia probar FICHERO")
+		fmt.Println(conMiOrden("Tiene los nueve puestos. Que se abra solo lo saben tus 12 palabras: red silla copia probar FICHERO"))
 	} else {
 		fmt.Println("Tus 12 palabras abren las llaves de los nueve puestos y cada una es la de su dirección. No se han enseñado ni guardado.")
 	}
@@ -240,10 +240,14 @@ func sillaRecuperar(ctx context.Context, args []string) error {
 		return err
 	}
 	if *datos != "" {
-		if err := claves.Anadir(*datos, llaves); err != nil {
+		dir, err := carpetaDatos(*datos) // lo que escriba aquí el administrador acaba a nombre de quien lleva el servidor
+		if err != nil {
 			return err
 		}
-		fmt.Printf("Las llaves de los puestos %s ya están en %s. Vuelve a arrancar ese servidor para que las use.\n", *puestos, *datos)
+		if err := claves.Anadir(dir, llaves); err != nil {
+			return err
+		}
+		fmt.Printf("Las llaves de los puestos %s ya están en %s. Vuelve a arrancar ese servidor para que las use.\n", *puestos, dir)
 	} else {
 		p, err := copia.Cerrar(*para, "", llaves)
 		if err != nil {

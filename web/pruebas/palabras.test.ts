@@ -55,7 +55,7 @@ test("la lista de palabras funciona", () => {
 
 test("frases cortas en español", () => {
   const largas = todas.es.flatMap(([r, x]) => {
-    if (r.startsWith("preguntar.ejemplos") || r.includes("problema.cuerpo")) return [];
+    if (r.startsWith("preguntar.ejemplos") || r.includes("problema.cuerpo") || r === "portada.muestra.respuesta") return []; // la última la escribió la IA
     const max = r.startsWith("legal") ? 26 : 22;
     return x.split(/(?<=[.:;?!])\s+/).filter((f) => f.split(/\s+/).length > max).map((f) => `${r} (${f.split(/\s+/).length}): ${f}`);
   });
@@ -70,7 +70,7 @@ test("la traducción tiene las mismas piezas", () => {
   const distintas = todas.es.flatMap(([r, x], i) => (cifras(x) === cifras(todas.en[i]![1]) ? [] : [`${r}: ${cifras(x)} / ${cifras(todas.en[i]![1])}`]));
   assert.deepEqual(distintas, []);
   // Nada en inglés que se haya quedado igual que en español, salvo nombres y símbolos.
-  const iguales = todas.es.filter(([r, x], i) => x === todas.en[i]![1] && x.split(" ").length > 2 && r !== "mio.horas").map(([r, x]) => `${r}: ${x}`);
+  const iguales = todas.es.filter(([r, x], i) => x === todas.en[i]![1] && x.split(" ").length > 2 && r !== "mio.horas" && !/^portada\.muestra\.(pregunta|respuesta)$/.test(r)).map(([r, x]) => `${r}: ${x}`);
   assert.deepEqual(iguales, []);
 });
 
@@ -94,7 +94,7 @@ test("no se promete lo que no es verdad", () => {
   no("es", /ensayo|monedero|se borrar[áa]\b|paga gastos/i);
   no("en", /\btrial\b|wallet|will be erased|it pays network/i);
   for (const [i, caduca] of [["es", /dejar[áa]n? de funcionar/i], ["en", /will stop working(?! until)/i]] as const) {
-    assert.deepEqual([...new Set(todas[i].filter(([, x]) => caduca.test(x)).map(([r]) => r))], ["porQuePrueba.caduca", "moneda.estados.caduca.cuando"]);
+    assert.deepEqual([...new Set(todas[i].filter(([, x]) => caduca.test(x)).map(([r]) => r))], ["moneda.estados.caduca.cuando"]);
   }
   // Lo que se puede hacer en cada estado no se mezcla: solo abierta se puede enviar, y solo cerrada puede la empresa cambiar la fecha.
   for (const [t, envia, adelanta] of [[es, /enviarla/i, /empresa puede/i], [en, /\bsend\b/i, /company can/i]] as const) {
@@ -110,7 +110,8 @@ test("no se promete lo que no es verdad", () => {
   for (const c of hechos.control) if (/firmas/.test(c.hoy.es)) assert.deepEqual([c.si, /^Todavía no/.test(c.no.es)], ["claves", true]);
   assert.equal(hechos.datos, undefined, "«datos» lo pone la construcción, no una persona");
   // Y se dice dónde de verdad importa: antes de la primera pregunta, en «Cómo funciona» y en los textos legales.
-  for (const x of [es.preguntar.aviso.sale("A", "B"), es.preguntar.aviso.ajena(""), es.como.preguntas.join(" "), JSON.stringify(legal.es.privacidad)]) assert.match(x, /(si la cambiara|podría cambiarla)/i);
+  for (const x of [es.preguntar.primera.lee, es.preguntar.primera.cifrada, es.preguntar.primera.ajena(""), es.portada.dudas.join(" "), es.como.preguntas.join(" "), JSON.stringify(legal.es.privacidad)]) assert.match(x, /(si la cambiara|podría cambiarla)/i);
+  for (const x of [en.preguntar.primera.lee, en.preguntar.primera.cifrada, en.preguntar.primera.ajena(""), en.portada.dudas.join(" "), en.como.preguntas.join(" ")]) assert.match(x, /(by changing it|could change (it|the page))/i);
   assert.match(es.moneda.ritmo, /empieza al 10\s% de su ritmo normal/);
   assert.match(es.moneda.pagos.alPrincipio, /primeras semanas.* sin pagar/i);
 });

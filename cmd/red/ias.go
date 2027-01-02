@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"colmena/interno/acciones"
 	"colmena/interno/aspirantes"
 	"colmena/interno/ensenar"
 	"colmena/interno/examenes"
@@ -36,6 +37,7 @@ type unaIA struct {
 	Ensenan  *quienEnsena     `json:"ensenan,omitempty"`
 	Nota     *notaDeIA        `json:"nota,omitempty"` // la última aprobada
 	Examen   *examenDeIA      `json:"examen,omitempty"`
+	Minimo   int64            `json:"minimo,omitempty"` // cuánto tiene que superar a la que contesta para ocupar su sitio, en milésimas de punto. La que contesta no lo lleva
 }
 
 // examenDeIA es el último examen de una aspirante, si le faltan examinadores: puede que los demás a los que les ha tocado no tengan sitio para abrirla.
@@ -91,11 +93,10 @@ func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
 		}
 	}
 	pon := func(id string, a aspirantes.Aspirante, contesta bool, x aspirantes.Presentada) {
-		m, err := a.Modelo()
+		y, err := deSuFichero(id, a, contesta, x)
 		if err != nil {
 			return
 		}
-		y := unaIA{ID: id, Nombre: a.Nombre, Contesta: contesta, Modelo: modeloDeIA{m.Modelo.Nombre, m.Modelo.Creador, m.Modelo.Licencia, m.Modelo.Origen}, Pide: a.Pide, Practica: a.Practica(), Cuenta: x.Cuenta, Ms: x.Ms}
 		if g := s.gestor.registros(); g != nil {
 			c := g.EnsenandoA(id, time.Now())
 			if c.Ms > 0 {
@@ -138,6 +139,19 @@ func (s *servidor) lasIA(ctx context.Context) (l []unaIA) {
 		faltanExaminadores(s.o.red, s.examenes, l, time.Now().Unix())
 	}
 	return l
+}
+
+// deSuFichero es lo que se cuenta de una IA sin preguntar a nadie: quién es, qué pide, qué practica y, si aspira, por cuánto tiene que ganar.
+func deSuFichero(id string, a aspirantes.Aspirante, contesta bool, x aspirantes.Presentada) (y unaIA, err error) {
+	m, err := a.Modelo()
+	if err != nil {
+		return y, err
+	}
+	y = unaIA{ID: id, Nombre: a.Nombre, Contesta: contesta, Modelo: modeloDeIA{m.Modelo.Nombre, m.Modelo.Creador, m.Modelo.Licencia, m.Modelo.Origen}, Pide: a.Pide, Practica: a.Practica(), Cuenta: x.Cuenta, Ms: x.Ms}
+	if !contesta {
+		y.Minimo = acciones.MinimoRelevo
+	}
+	return y, nil
 }
 
 // faltanExaminadores lo apunta en las aspirantes que han llegado a su último examen con menos de tres.

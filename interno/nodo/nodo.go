@@ -121,6 +121,7 @@ type Estado struct {
 	Alta         bool         `json:"alta"` // hay un alta que vale en el turno actual
 	Accion       *Accion      `json:"accion"`
 	Hoy          CuentaDelDia `json:"hoy"`
+	Siempre      CuentaDelDia `json:"siempre"`      // lo mismo desde el primer día en este ordenador, que es Dia
 	Pendientes   int          `json:"pendientes"`   // objetos firmados que aún no están guardados en 6 puestos
 	VelocidadMil int64        `json:"fichas_s_mil"` // milésimas de ficha por segundo; 0 = sin medir
 	UltimoError  string       `json:"ultimo_error"`
@@ -256,6 +257,7 @@ func Nuevo(c Config) (*Nodo, error) {
 		}
 	}
 	n.estado = Estado{Motivo: MPreparando, Detalle: "Me preparo para ayudar.", Nodo: n.yo, Cuenta: n.c.Cuenta, Hoy: n.disco.cuentaDelDia(n.dia())}
+	n.estado.Siempre = n.disco.cuentaDeSiempre(n.estado.Hoy)
 	return n, nil
 }
 
@@ -362,9 +364,10 @@ func (n *Nodo) contar(f func(*CuentaDelDia)) {
 		n.estado.Hoy = CuentaDelDia{Dia: d}
 	}
 	f(&n.estado.Hoy)
-	h := n.estado.Hoy
+	f(&n.estado.Siempre)
+	h, s := n.estado.Hoy, n.estado.Siempre
 	n.mu.Unlock()
-	n.disco.guardarCuenta(h)
+	n.disco.guardarCuenta(h, s)
 }
 
 // Estado no espera a nada: se puede pedir cada segundo.

@@ -4,18 +4,29 @@
 Trae una IA privada: lo que le preguntes no sale de tu ordenador. Si tu Mac es potente, además puede ayudar
 a la red: examina a la IA de todos cuando no lo usas. Es una versión de prueba y puede fallar.
 
-Se abre una página en tu navegador. En Mac no hay icono junto al reloj: para volver a ver la página,
-abre otra vez el programa. Para cerrarlo del todo, usa el botón de esa página.
+ABRIR POR PRIMERA VEZ
+  Tu Mac no te dejará a la primera, porque el programa aún no está firmado. Solo pasa esta vez.
+  1. Lleva @NOMBRE@ a la carpeta Aplicaciones y ábrelo con doble clic.
+  2. Sale un aviso. Pulsa el botón gris: el azul lo tira a la papelera.
+  3. Abre Ajustes del Sistema, entra en Privacidad y seguridad, baja y pulsa «Abrir igualmente».
+     Ese botón dura cerca de una hora. Si no está, repite el doble clic.
+  4. Escribe la contraseña de tu Mac.
+  Si prefieres esperar a la versión firmada, usa mientras la página web.
+
+DESPUÉS
+  Se abre una página en tu navegador. En Mac no hay icono junto al reloj: para volver a ver la página,
+  abre otra vez el programa. Para cerrarlo del todo, usa el botón de esa página.
 
 QUÉ NECESITA
-  Un Mac con chip M1 o posterior.
+  Un Mac con chip M1 o posterior y macOS 13.3 o posterior.
   - Para usar la IA pequeña en privado: 8 GB de memoria y 4 GB libres en el disco.
-  - Para ayudar a examinar a la de la red: 32 GB de memoria y 24 GB libres en el disco.
+  - Para ayudar a examinar a la grande: 32 GB de memoria o una tarjeta gráfica de 24 GB, y 24 GB libres
+    en el disco.
   La primera vez hay que bajar la IA: la pequeña ocupa 2,7 GB y la de la red, 22,4 GB.
   Enseñar a la IA todavía solo se puede desde Linux.
 
 TUS DATOS
-  Están en ~/Library/Application Support/Red: la IA bajada, los ajustes y tu cartera. Antes de borrarlos
-  apunta tus 12 palabras: nadie puede recuperarlas.
+  Están en ~/Library/Application Support/Red: la IA bajada, los ajustes y tu cartera. Si tiras el programa
+  a la papelera, se quedan ahí. Antes de borrarlos apunta tus 12 palabras: nadie puede recuperarlas.
 
 Licencia Apache 2.0. Las licencias de lo que lleva dentro están en LICENCIAS.txt.

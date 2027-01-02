@@ -85,6 +85,21 @@ func TestUnaPuertaPrestaSuDisco(t *testing.T) {
 	if s := dice.String(); strings.Count(s, "guardo lo más viejo") != 1 || strings.Contains(s, "SIN SITIO") {
 		t.Errorf("lo dice una vez, y no como si fuera una avería: %s", s)
 	}
+	// Si lo nuevo llega antes, lo viejo le quita el sitio. Tampoco cabe todo, y también se dice.
+	dice.Reset()
+	hay := []string{m2.URL}
+	otra := guarda(t, &comprobadorFalso{}, func(x *Config) {
+		x.Mesas, x.Prestado, x.Registro = func(context.Context) []string { return hay }, entera.ocupa-escritos/2, slog.New(slog.NewTextHandler(&dice, nil))
+	})
+	defer otra.Necesita(presta)()
+	otra.Paso(ctx)
+	hay = append(hay, m1.URL)
+	for range 3 {
+		otra.Paso(ctx)
+	}
+	if s := dice.String(); strings.Count(s, "guardo lo más viejo") != 1 {
+		t.Errorf("le ha quitado el sitio a lo nuevo y no lo dice una vez: %s", s)
+	}
 	v, n := g.tiene(vieja.ID), g.tiene(nueva.ID)
 	if len(v) < 4 || !slices.Equal(v, []int{0, 1, 2, 3, 4, 5}[:len(v)]) || len(n) > 0 && len(v) < 6 || len(v)+len(n) > 6 {
 		t.Errorf("de la vieja guarda los pasos %v, y de la nueva, %v: lo más viejo va primero", v, n)

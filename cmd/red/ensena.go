@@ -47,12 +47,40 @@ const manifiestoAprendido = "qwen3.6-35b-a3b-red-1.json"
 
 const avisoEnsena = `Vas a enseñar a la IA con este ordenador:
   - Tu tarjeta gráfica trabaja sin parar: gasta luz, hace ruido y da calor. Mientras tanto no sirve para jugar ni para usar aquí la IA.
-  - La primera vez baja unos 27 GB y ocupa unos 32 GB del disco. Se borra todo con «red ensena --borrar».
+  - La primera vez baja unos %d GB y ocupa unos %d GB del disco. Se borra con «red ensena --borrar». La IA se queda, porque también sirve para contestar.
   - Lo que haga tu ordenador es público y se queda publicado para siempre, con la dirección de tu cartera. Las mesas ven tu dirección de internet.
+  - Puedes trabajar bien toda la semana y no cobrar. Solo cuenta si otros ordenadores repasan una parte y la dan por buena. Y solo se paga si esa semana enseñan tres carteras o más.
   - El programa que aprende (Unsloth) y las piezas de NVIDIA se bajan de sus sitios oficiales y tienen sus propias licencias.
   - Alguna semana te puede tocar, por sorteo, ponerle nota a la IA de la red o a otra que quiera su sitio: tu tarjeta contesta unas preguntas y después sigue enseñando.
     Para eso baja y abre el modelo que haya elegido quien la presenta, que puede ser cualquiera. Con --sin-examen no lo hace.
   - Tienes que ser mayor de edad. Puedes parar cuando quieras.`
+
+// avisoDe dice lo que va a pasar al enseñar a una IA que ocupa eso. Lo demás, el motor, Python y el programa que aprende, son 4,6 GB que se bajan y 9,6 en el disco, sea cual sea (medido con la grande).
+func avisoDe(modelo int64) string {
+	gb := func(mas float64) int { return int(float64(modelo)/1e9 + mas + .5) }
+	return conMiOrden(fmt.Sprintf(avisoEnsena, gb(4.6), gb(9.6)))
+}
+
+// otraQueSi busca, entre las IA que trae el programa, una a la que ese ordenador sí puede enseñar cuando a la que se pedía, no. Vacío = ninguna.
+func otraQueSi(e ensenar.Equipo, no string) string {
+	for _, a := range aspirantes.Dentro() {
+		if a.ID() != no && e.Puede(a.Pide).Puede {
+			return conMiOrden(fmt.Sprintf("A «%s», que pide menos, sí puede: «red ensena --a %.8s». Mientras no sea la IA de la red, por ella solo se cobra las semanas en que la supera, y solo quien ya había cobrado antes.", a.Nombre, a.ID()))
+		}
+	}
+	return ""
+}
+
+// laQuePideMenos dice qué haría falta para la IA más pequeña de las que trae el programa, si no es la que se pedía: quien va a comprar una tarjeta tiene que saber que no hace falta la de 24 GB.
+func laQuePideMenos(no string) string {
+	l := slices.Clone(aspirantes.Dentro())
+	slices.SortFunc(l, func(a, b aspirantes.Aspirante) int { return a.Pide.Tarjeta - b.Pide.Tarjeta })
+	a := l[0]
+	if a.ID() == no {
+		return ""
+	}
+	return fmt.Sprintf("A «%s», que es más pequeña, se le enseña con menos: una tarjeta de %d GB y %d GB de memoria.", a.Nombre, a.Pide.Tarjeta, a.Pide.Memoria+a.Pide.Memoria%2)
+}
 
 // firmanteCartera firma los textos de enseñar con la cuenta de cobro. La clave no sale de aquí.
 type firmanteCartera struct{ k *cartera.Cartera }
@@ -264,25 +292,34 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 	}
 	h := enlace.NuevoHTTP(c.Red != nil && c.Red.Perfil.Nombre == "local")
 	bajadas := map[string]aspirantes.Aspirante{} // para no pedir cada vez los mismos ficheros. Solo lo usa Cuales, que se llama desde un solo sitio
+	sobraGrande := func() bool {                 // al borrar lo de enseñar, la IA grande se queda si es también con la que contesta este ordenador
+		_, grande, e1 := fichasDentro()
+		m, _, e2 := c.IA.Manifiesto(context.Background())
+		return e1 == nil && e2 == nil && m.Modelo.Sha256 != grande.Modelo.Sha256
+	}
 	return &app.Ensenanza{
 		Cuales: func() (l []app.Ensenable) {
 			equipo := ensenar.EsteEquipo(c.Dir)
-			pon := func(id, nombre string, x ensenar.Ensenada) {
-				l = append(l, app.Ensenable{ID: id, Nombre: limpio(nombre), Bytes: x.Modelo.Modelo.Bytes, Pide: x.Pide, Respuesta: equipo.Puede(x.Pide)})
+			dentro := map[string]bool{}
+			for _, a := range aspirantes.Dentro() {
+				dentro[a.ID()] = true
+			}
+			pon := func(id, nombre string, ajena bool, x ensenar.Ensenada) {
+				l = append(l, app.Ensenable{Ajena: ajena, ID: id, Nombre: limpio(nombre), Bytes: x.Modelo.Modelo.Bytes, Pide: x.Pide, Respuesta: equipo.Puede(x.Pide)})
 			}
 			suya, vistas := deLaRed().ensenada(), map[string]bool{}
 			vistas[suya.Aspirante] = true
 			if a, hay := deLaRed().ella(); hay {
-				pon("", a.Nombre, suya)
+				pon("", a.Nombre, !dentro[a.ID()], suya)
 			} else {
 				_, grande, _ := fichasDentro()
 				suya.Modelo = grande
-				pon("", grande.Modelo.Nombre, suya)
+				pon("", grande.Modelo.Nombre, false, suya)
 			}
 			otra := func(a aspirantes.Aspirante) {
 				if m, err := a.Modelo(); err == nil && !vistas[a.ID()] {
 					vistas[a.ID()] = true
-					pon(a.ID(), a.Nombre, ensenar.Ensenada{Modelo: m, Pide: a.Pide})
+					pon(a.ID(), a.Nombre, !dentro[a.ID()], ensenar.Ensenada{Modelo: m, Pide: a.Pide})
 				}
 			}
 			for _, a := range aspirantes.Dentro() {
@@ -344,7 +381,7 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			return a.ID(), limpio(a.Nombre), err
 		},
 		Puede:  func() ensenar.Respuesta { return ensenar.Puede(c.Dir, ia().ensenada().Pide) },
-		Bajado: func() int64 { return ensenar.Ocupa(c.Dir) },
+		Bajado: func() int64 { return ensenar.SeBorra(c.Dir, sobraGrande()) },
 		Nuevo: func(antes func(context.Context) error) (app.Ensenante, error) {
 			k := cual()
 			if k == nil {
@@ -355,7 +392,7 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 				return nil, err
 			}
 			if c.Red != nil {
-				b.Cobraron = conHistoria(c.Dir, *c.Red)
+				b.Conocidos = conocidosDe(c.Dir, *c.Red, sabe)
 			}
 			if c.Guia != nil {
 				puertas.Do(func() { go aprenderPuertas(context.Background(), c.Guia) })
@@ -372,13 +409,7 @@ func ensenanzaDe(c *app.Config, cual func() *cartera.Cartera) *app.Ensenanza {
 			}}, nil
 		},
 		Borrar: func() (int64, error) {
-			_, grande, err := fichasDentro()
-			if err != nil {
-				return 0, err
-			}
-			// El modelo grande se queda si es también con el que contesta este ordenador.
-			m, _, err := c.IA.Manifiesto(context.Background())
-			return ensenar.Borrar(c.Dir, err == nil && m.Modelo.Sha256 != grande.Modelo.Sha256)
+			return ensenar.Borrar(c.Dir, sobraGrande())
 		},
 	}
 }
@@ -397,7 +428,7 @@ func separadas(s string) (l []string) {
 func abrirRedOpcional(ruta string) (*perfil.Red, json.RawMessage, error) { return abrirRedCruda(ruta) }
 
 // conQueOrden va detrás de lo que se puede hacer sin una tarjeta de las grandes.
-const conQueOrden = "Para lo primero, «red nodo». Para lo segundo, «red mesa»."
+const conQueOrden = "Para examinarla, «red nodo»; para contestar, «red contesta»; para la mesa, «red mesa»."
 
 func correrEnsena(ctx context.Context, args []string) error {
 	op := opciones("ensena")
@@ -443,11 +474,18 @@ func correrEnsena(ctx context.Context, args []string) error {
 		}
 		r := ensenar.Puede(dir, ia.ensenada().Pide)
 		fmt.Println(r.Motivo)
-		if !r.Puede {
-			fmt.Println(r.Otra + " " + conQueOrden)
-			return errors.New("este ordenador no puede enseñar")
+		if r.Puede {
+			return nil
 		}
-		return nil
+		if x := otraQueSi(ensenar.EsteEquipo(dir), ia.ensenada().Aspirante); x != "" {
+			fmt.Println(x)
+			return nil
+		}
+		if x := laQuePideMenos(ia.ensenada().Aspirante); x != "" {
+			fmt.Println(x)
+		}
+		fmt.Println(r.Otra + " " + conMiOrden(conQueOrden))
+		return errors.New("este ordenador no puede enseñar")
 	}
 	if *probar {
 		var ultimo time.Time
@@ -471,7 +509,14 @@ func correrEnsena(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Borrado lo de enseñar: %s libres más. Tu cartera sigue en %s.\n", descarga.Tamano(n), dir)
+		if n == 0 {
+			fmt.Println("No había nada bajado para enseñar.")
+		} else {
+			fmt.Printf("Borrado lo de enseñar: %s libres más. Tu cartera sigue en %s.\n", descarga.Tamano(n), dir)
+		}
+		if queda := ensenar.Ocupa(dir); queda > 0 {
+			decir("La IA grande se queda, porque también sirve para contestar: ocupa %s. Para quitarla: red ensena --borrar --con-modelo\n", descarga.Tamano(queda))
+		}
 		return nil
 	}
 	red, cruda, err := abrirRedOpcional(*rutaRed)
@@ -495,7 +540,10 @@ func correrEnsena(ctx context.Context, args []string) error {
 			return err
 		}
 	} else if r := ensenar.Puede(dir, ia.ensenada().Pide); !r.Puede {
-		return errors.New(r.Motivo + " " + r.Otra + " " + conQueOrden)
+		if x := otraQueSi(ensenar.EsteEquipo(dir), ia.ensenada().Aspirante); x != "" {
+			return errors.New(r.Motivo + " " + x)
+		}
+		return errors.New(strings.Join(strings.Fields(r.Motivo+" "+laQuePideMenos(ia.ensenada().Aspirante)+" "+r.Otra+" "+conQueOrden), " "))
 	} else {
 		fmt.Println(r.Motivo)
 	}
@@ -503,12 +551,12 @@ func correrEnsena(ctx context.Context, args []string) error {
 		fmt.Printf("Vas a enseñar a «%s» (%.12s), que todavía no es la IA que contesta en la red. Solo se cobra las semanas en que supera a la que contesta, y solo quien ya había cobrado antes por enseñar: como mucho, por lo que solía enseñar, que es la media de ocho semanas contadas desde siete antes.\n", limpio(ia.fija.Nombre), ia.fija.ID())
 	}
 	if !*si {
-		fmt.Println(avisoEnsena)
+		fmt.Println(avisoDe(ia.ensenada().Modelo.Modelo.Bytes))
 		if !preguntaSi("¿Empezamos? Escribe «si» y pulsa Intro: ") {
 			return errors.New("no se ha empezado. Para aceptar el aviso sin que pregunte: --si")
 		}
 	}
-	k, err := abrirCartera(dir)
+	k, err := carteraDeTerminal(dir)
 	if err != nil {
 		return err
 	}
@@ -526,14 +574,14 @@ func correrEnsena(ctx context.Context, args []string) error {
 	}
 	if red != nil && ia.aspira() {
 		if si, sabe := haCobradoPorEnsenar(ctx, enlace.NuevoHTTP(red.Perfil.Nombre == "local"), algunas(guia), sobre.Dir(k.Cuenta())); sabe && !si {
-			fmt.Println("OJO: con esta cartera no se ha cobrado nunca por enseñar a la IA de la red. Por esta no cobrarás nada hasta que ocupe su sitio. Para poder cobrar antes, enseña primero a la de la red: red ensena, sin --a.")
+			fmt.Println(conMiOrden("OJO: con esta cartera no se ha cobrado nunca por enseñar a la IA de la red. Por esta no cobrarás nada hasta que ocupe su sitio. Para poder cobrar antes, enseña primero a la de la red: red ensena, sin --a."))
 		}
 	}
 	if cfg.Buscador, cfg.Modelo, err = buscadorDe(red, cruda, fijas, guia, ia); err != nil {
 		return err
 	}
 	if red != nil {
-		cfg.Buscador.Cobraron = conHistoria(dir, *red)
+		cfg.Buscador.Conocidos = conocidosDe(dir, *red, func() []string { return algunas(guia) })
 	}
 	if cfg.Prueba != nil {
 		cfg.Buscador.Local = true

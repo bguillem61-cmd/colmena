@@ -5,7 +5,7 @@ import { h, vaciar } from "../dom.ts";
 import { dibujo3d, icono } from "../iconos.ts";
 import { t } from "../idioma.ts";
 import { type AjustesLocal, type CarteraLocal, type EstadoLocal, recuperarLocal, type RecuperacionLocal, verLocal } from "../local.ts";
-import { corta, orden } from "../piezas.ts";
+import { corta, frases, orden } from "../piezas.ts";
 import { Fallo } from "../red/pedir.ts";
 import { ir } from "../ruta.ts";
 import { frase } from "./ordenador.ts";
@@ -41,11 +41,12 @@ export function paginaRecuperar(raiz: HTMLElement): () => void {
   function paso(foco: HTMLElement | null, ...c: Parameters<typeof vaciar>[1][]) {
     di();
     vaciar(cuerpo, c);
+    casillas.celdas.hidden = !cuerpo.contains(casillas.casillas); // solo mientras se escribe
     foco?.focus();
   }
 
   function escribir(foco = true) {
-    paso(null, h("p", null, r.entrada),
+    paso(null, h("p", null, frases(r.entrada)),
       h("form", {
         clase: "separado", autocomplete: "off",
         onsubmit: (e: Event) => {
@@ -103,8 +104,8 @@ export function paginaRecuperar(raiz: HTMLElement): () => void {
     }
   }
 
-  raiz.append(h("section", { clase: "panel esq recuperar" },
-    h("header", null, dibujo3d("candado"), h("h1", { tabindex: "-1" }, t.paginas.recuperar)), cuerpo));
+  raiz.append(h("section", { clase: "panel recuperar" },
+    h("header", { clase: "cosmos esq" }, h("div", null, h("h1", { tabindex: "-1" }, t.paginas.recuperar), casillas.celdas), dibujo3d("candado")), cuerpo));
   escribir(false);
   // El navegador puede guardar la página entera al ir a otra: las palabras no van dentro.
   const fuera = () => {

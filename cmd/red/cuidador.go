@@ -137,7 +137,11 @@ func correrClaves(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	k, err := claves.AbrirOCrear(*datos, ns)
+	dir, err := carpetaDatos(*datos)
+	if err != nil {
+		return err
+	}
+	k, err := claves.AbrirOCrear(dir, ns)
 	if err != nil {
 		return err
 	}

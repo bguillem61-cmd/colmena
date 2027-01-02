@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -195,6 +196,8 @@ func TestVariosNodosMuchosTurnos(t *testing.T) {
 	veces := 5.0
 	if conDetector { // cada operación es unas diez veces más lenta: los turnos no pueden ir tan deprisa
 		veces = 1
+	} else if runtime.GOOS == "windows" { // en los de GitHub no daba tiempo a las dos tareas de cada turno
+		veces = 2
 	}
 	c := nuevoCampo(t, veces, 2, 2, 60, 3) // con menos de 48 fichas no hay nada que repasar
 	var vs []*voluntario

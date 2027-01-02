@@ -161,7 +161,7 @@ def main():
     r.espera("la carrera acaba", acabada, 60 * MINUTOS + 240)
     acaba = time.time()
     registros = d / "registros"  # una copia, solo para mirar después qué dice la cadena: las cuentas no la usan
-    shutil.copytree(x.d / "oficial", registros, ignore=shutil.ignore_patterns("aportes", "*.npy", "copias"))
+    shutil.copytree(x.d / "oficial", registros, ignore=shutil.ignore_patterns("aportes", "*.npy", "copias", "*.parte"))
     _, es = ps.cadena(registros, ps.eslabon((registros / "apuntes.jsonl").read_bytes().strip().split(b"\n")[-1])["id"])
     con = sorted({epoca(e["ms"] / 1000) for e in es if e["paso"]})
     hora(f"la carrera acaba: {len(es)} apuntes, en las épocas {con}; la cadena echa a {sorted(quien[q] for e in es for q in e['fuera'])}")
@@ -237,9 +237,40 @@ def main():
     for q, m in sorted(todos.items(), key=lambda z: -debe[z[0]]):
         por = sum(ensenan[e].get(q, 0) for e in ensenan)
         print(f"        {m:12s} {debe[q] / 1e18:12.2f} monedas de mentira; {por} fichas enseñando")
+    sorteo_de_otra(d, red, fred, R, textos, ensenan, n, nota)
     if a.oficial and nota:
         oficial(d, red, fred, R, k, x, serv, a.puertos, quien)
     r.fin(d, a.conservar, t0, ["cadena local", "azar de prueba", "IA de los voluntarios, de mentira", "modelo que se enseña, minúsculo y al azar", f"un DIA de {a.dia} segundos"])
+
+
+def sorteo_de_otra(d, red, fred, R, textos, ensenan, n, nota):
+    """Con esta como red de prueba, el sorteo de los nueve puestos de otra: lo que enseñó y repasó cada cuenta sale de estas semanas ya pagadas, sin volver a comprobar ninguna carrera. Enseñar, solo lo de las que tuvieron nota."""
+    dia, gen, s = R["perfil"]["dia"], R["contratos"]["genesis"], d / "sorteo"
+    regla = {"v": 1, "perfil": "local", "desde": gen, "corte": gen + 7 * dia * len(textos), "dia": dia, "semanas": 1, "abren": [], "excluidas": [], "azar": "falso:otra", "ensayo": R["contratos"]["liquidador"].lower(), "espera": 34 * dia}
+    for nombre, v in (("regla", regla), ("regla-mala", regla | {"desde": gen + dia})):
+        (d / f"{nombre}.json").write_text(json.dumps(v))
+    (d / "nadie").mkdir()
+    time.sleep(2 * dia)  # a que salga el azar
+    orden = lambda cual, *mas: r.corre([red, "silla", "sorteo", "--regla", d / f"{cual}.json", "--candidaturas", d / "nadie", "--salida", s, *mas], mal=True)
+    x = orden("regla-mala", "--ensayo", fred)
+    r.paso("si las semanas de las reglas no son las de la red de prueba, el sorteo no se hace, y dice cuáles son", x.returncode == 1 and str(gen) in x.stderr and not (s / "unidades.json").exists(), "que se niegue", x.stderr)
+    x = orden("regla", "--carreras", d)
+    r.paso("con esas reglas hace falta decir cuál es la red de prueba", x.returncode == 2 and "--ensayo" in x.stderr, "que lo pida", x.stderr)
+    x = orden("regla", "--ensayo", fred)
+    repasos = {}
+    for l in (l.split() for t in textos.values() for l in t.splitlines()):
+        if l[0] == "d" and l[5] != "0":
+            repasos[l[3]] = repasos.get(l[3], 0) + 1
+    quiero = {"v": 1, "semanas": [ensenan[e] if n[e][6] != "0" and n[e][3] != "-" else {} for e in sorted(textos)], "repasos": repasos}
+    sale = json.loads((s / "unidades.json").read_text()) if (s / "unidades.json").exists() else {}
+    r.paso("para el sorteo de otra red, lo que enseñó y repasó cada cuenta se lee de estas semanas pagadas", sale == quiero and any(quiero["semanas"]) == bool(nota), quiero, f"{sale} {x.stdout[-300:]}{x.stderr[-500:]}")
+    otro = lambda: r.corre([sys.executable, "-B", RAIZ / "pruebas/sorteo2.py", s, "--ensayo", fred], mal=True)
+    y = otro()
+    r.paso("y el otro programa saca lo mismo, de los textos que se quedan con el sorteo y de la cadena", y.returncode == 0, "lo mismo", y.stdout + y.stderr)
+    f = s / "semanas" / f"{next(e for e in sorted(textos) if ensenan[e])}.txt"
+    f.write_text(f.read_text().replace("\ne 0x", "\ne 0y", 1))
+    y = otro()
+    r.paso("si alguien toca uno de esos textos, se nota", y.returncode and "no son las que se pagaron" in y.stderr, "que no cuadre", y.stdout + y.stderr)
 
 
 def poner_nota(d, red, fred, R, k, x, conf, serv, puertos):

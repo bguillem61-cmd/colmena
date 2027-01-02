@@ -19,16 +19,15 @@ from __future__ import annotations
 import json
 import math
 import os
-import shutil
 import signal
 import sys
-import tempfile
 import threading
 import time
 from collections import Counter
 from pathlib import Path
 from urllib.parse import parse_qsl
 
+from comun import de_paso
 from entrenar import formatos as fo
 
 from . import cadena as ca
@@ -46,6 +45,7 @@ PRISA, LIMITE = 60, 85  # segundos que se dan, cuando piden parar, para acabar l
 RECADOS, PLAZO_RECADO = 3, 60.0  # lo que me bajo cada vez para probar si la que manda no admite algo bueno, y los segundos que tiene cada cosa para llegar entera
 POR_CLASE = 3  # quejas que guardo de cada cuenta que pinta algo aquí, y de todas las demás que enseñe una misma mesa
 FRENADO = 60.0  # segundos que cuenta que la que manda me haya dicho que pido demasiado
+SIN_TRABAJO = 5.0  # segundos sin que la mesa conteste al pedirle trabajo, o sin que dé el que tiene, para decirlo: un corte suelto no es noticia
 VOTACIONES = 50  # mandatos distintos que se van votando por turnos; después se vuelve a empezar, porque las mesas no admiten uno demasiado lejano
 
 
@@ -83,6 +83,7 @@ class Guia:
         self.votado, self.sin_azar = None, 0.0  # lo último que voté
         self.quejas: dict[str, tuple] = {}  # contra la que manda: (quién, qué, en qué mesa la he leído, de qué clase es)
         self.trayendo, self.traidos = False, []  # los recados que me bajo para probarlos yo: si hay uno en camino, y los que ya están aquí
+        self.fallidos: dict[str, float] = {}  # de los que no han llegado, desde cuándo se puede volver a pedir cada uno
         self.probados, self.veces = ((-1, -1), []), Counter()  # de este mandato y estos pasos, si cada uno era de alguien con trabajo; y cuántos he probado ya de cada cual
         self.oidas: dict[str, str] = {}  # las quejas que ya he leído, por su firma; y si solo se atienden en la mesa de quien se queja, la cuenta de esa
         self.leidas, self.miradas = {}, set()  # cuántas llevaba cada mesa cuando se las pedí; las que ya no hay que mirar más
@@ -329,7 +330,8 @@ class Guia:
     def _probar_recados(self) -> None:
         """Otra mesa dice que la que manda no le admite algo que vale: me lo bajo para llevárselo yo. Por detrás y de uno en uno, que quien lo da puede tardar lo que quiera, y este hilo es el que
         vota. Y pocos en cada mandato, o cada `ventana` pasos si dura mucho: tres de cuentas con trabajo aquí y, aparte, tres de las demás. Primero, de quien menos he probado: quien se queja por
-        quejarse se queda detrás de quien aún no lo ha hecho."""
+        quejarse se queda detrás de quien aún no lo ha hecho. Una queja está mirada cuando ha llegado lo suyo, no al pedirlo: si se corta se pide otra vez al cabo de un rato. Pero el intento cuenta, que una
+        mesa que no lo da nunca tendría esto ocupado."""
         cad = self.cad
         while self.traidos:
             try:
@@ -342,23 +344,25 @@ class Guia:
             self.probados = (rato, [])
         pesos, ya = cad.pesos(), self.probados[1]
         trabaja = lambda q: q in pesos or q in self.fio
-        hay = [(not trabaja(q), self.veces[q if trabaja(q) else url], -pesos.get(q, 0), i, q if trabaja(q) else url) for i, (q, c, url, _) in self.quejas.items() if "niega" in c and i not in self.miradas]
+        hay = [(not trabaja(q), self.veces[q if trabaja(q) else url], -pesos.get(q, 0), i, q if trabaja(q) else url) for i, (q, c, url, _) in self.quejas.items()
+               if "niega" in c and i not in self.miradas and time.monotonic() >= self.fallidos.get(i, 0.0)]
         for ajena, _, _, i, de in sorted(hay):
             if ya.count(ajena) < RECADOS:
-                self.miradas.add(i)
                 self.veces[de] += 1
                 ya.append(ajena)
                 self.trayendo = True
-                return threading.Thread(target=self._recado, args=(self.quejas[i][1]["niega"], self.quejas[i][2]), daemon=True).start()
+                return threading.Thread(target=self._recado, args=(i, self.quejas[i][1]["niega"], self.quejas[i][2]), daemon=True).start()
 
-    def _recado(self, ident: str, url: str) -> None:
+    def _recado(self, queja: str, ident: str, url: str) -> None:
         try:
             h, b = pq.abrir_sobre(me.hablar(url, "GET", f"/recado?id={ident}&c={self.conf['id']}", espera=5.0, desde=self.desde, tope=rl.cabe(self.conf) + 4096, plazo=PLAZO_RECADO))
             if cu.sha(b) == ident and h["ruta"] in ("/aporte", "/repaso"):
                 self.traidos.append((h["ruta"], h["f"], b))
+                self.miradas.add(queja)
         except me.FALLOS:
             pass
         finally:
+            self.fallidos[queja] = time.monotonic() + self.a["segundos"] / 3
             self.trayendo = False
 
     def _cuadra(self, apunte: str) -> bool | None:
@@ -374,12 +378,16 @@ class Guia:
     def _peritar(self, apunte: str, mandato: int) -> None:
         try:
             if self.perito and self.perito.rota:
-                shutil.rmtree(self.perito.dir, ignore_errors=True)
+                de_paso.quitar(self.perito.dir)
                 self.perito = None
             if not self.perito:
-                d = Path(tempfile.mkdtemp(prefix="perito-", dir=self.trabajo))
-                rl.bajar_carrera(self.mesas.urls(), d, self.conf["id"])
-                self.perito = Perito(d, cu.Cuenta.nueva(), "", self.mesas.urls())
+                d = de_paso.carpeta("perito-", self.trabajo)
+                try:
+                    rl.bajar_carrera(self.mesas.urls(), d, self.conf["id"])
+                    self.perito = Perito(d, cu.Cuenta.nueva(), "", self.mesas.urls())
+                except BaseException:  # se vuelve a intentar con otra: esta no se queda ocupando
+                    de_paso.quitar(d)
+                    raise
                 self.dice("perito", "una mesa dice que un paso no cuadra: rehago la carrera para comprobarlo")
             m = self.perito
             while apunte not in m.malos and (apunte not in m.cad.sitios or m.por_mirar) and self.cad.mandato == mandato and not self.cad.fin and not m.parar.is_set() and not m.rota:
@@ -399,7 +407,7 @@ class Guia:
             t = time.monotonic()
             while self.peritando and time.monotonic() - t < 10:
                 time.sleep(0.1)
-            shutil.rmtree(m.dir, ignore_errors=True)
+            de_paso.quitar(m.dir)
 
     # --- Votar ---
 
@@ -445,6 +453,7 @@ class LineaCuenta(eq.Linea):
         self.carpeta = self.trabajo or "."
         self.estado, self.espero, self.parar = Estado(), False, threading.Event()  # la señal de parar es la del equipo, en cuanto lo hay
         self.guia, self.conf, self.vales, self.solos = None, None, {}, set()  # los repartos que tengo a medias; pasos en los que ya me he cogido huecos por mi cuenta
+        self.sin_trabajo = None  # desde cuándo la mesa no me lo da
 
     def empezar(self, conf: dict, avisar) -> None:
         if not conf.get("relevo"):
@@ -455,6 +464,13 @@ class LineaCuenta(eq.Linea):
         self.carrera, self.conf = conf["id"], conf
         self.guia = Guia(conf, self.cuenta, self.urls, self.trabajo and self.trabajo / "mesas.json", avisar, self.fio, self.desde, self.trabajo)
         self.guia.mirar(True)
+
+    def _me_da(self, si: bool) -> bool:
+        """Apunta si la mesa me ha dado trabajo, o si me ha dicho que espere: las dos cosas son contestar. Si no, pasado un momento lo dice: quien me ha lanzado decide si conviene irse a otra carrera."""
+        self.sin_trabajo = None if si else self.sin_trabajo or time.monotonic()
+        if no := self.sin_trabajo is not None and time.monotonic() - self.sin_trabajo > SIN_TRABAJO:
+            self.estado.fase("esperando", "mesa")
+        return not no
 
     def _donde(self, metodo: str) -> list[str]:
         if not self.guia:
@@ -536,8 +552,12 @@ class LineaCuenta(eq.Linea):
                         g.no_valen += 1
             if no:  # una dice que no lo tiene y las demás no contestan: insistir un cuarto de hora no haría que apareciera
                 raise no
+            if limpia == "/huecos":
+                self._me_da(False)
+                if self.parar.is_set():  # no tengo nada entre manos: no hay que esperar a que conteste
+                    raise eq.Rechazado(503, "me piden parar")
             if time.monotonic() > fin:
-                raise SystemExit(f"sin mesa desde hace {aguanta:.0f} s ({fallo})")
+                raise SystemExit(f"la mesa de esta carrera no contesta desde hace {f'{aguanta / 60:.0f} minutos' if aguanta >= 120 else f'{aguanta:.0f} segundos'} ({fallo})")
             time.sleep(pausa)
             pausa = min(1.0, pausa * 2)
 
@@ -551,7 +571,7 @@ class LineaCuenta(eq.Linea):
         g, q, t = self.guia, dict(parse_qsl(ruta.partition("?")[2])), time.monotonic()
         desde = int(q.get("desde", -1))
         if "espera" in q and g.cad.paso <= desde and not g.cad.fin:
-            if self.espero:
+            if self.espero and (self.sin_trabajo is None or self._me_da(False)):
                 self.estado.fase("esperando", f"a que se cierre el paso {desde}")
             try:  # menos de lo que se le aguanta a una mesa sin contestar
                 self.pedir("GET", f"/paso?desde={desde}&espera={min(float(q['espera']), max(1.0, g.r['calla'])):.1f}", b"", espera)
@@ -578,11 +598,13 @@ class LineaCuenta(eq.Linea):
             self.guia.dice("final", "la carrera está acabando: ya no se reparte trabajo, solo se comprueba lo hecho")
             return self._nada()
         if g.cad.manda in g.tramposas:
+            self._me_da(False)
             raise eq.Rechazado(503, "la que manda hace trampas: espero a que se elija otra")
         try:
             r = self._reparto(json.loads(self.pedir("POST", "/huecos", json.dumps({"cuantos": cuantos}).encode(), insiste=max(2.0, g.r["calla"]) if g.con_historia() else None)))
             g.en_cola = False
         except (eq.Rechazado, SystemExit) as e:
+            self._me_da(isinstance(e, eq.Rechazado) and e.codigo == 429)
             if r := self._propios(cuantos):
                 return r
             if isinstance(e, eq.Rechazado) and e.codigo == 429:  # a los nuevos se les hace sitio poco a poco. Con pasos de un cuarto de hora, no se pregunta cada segundo: mil a la vez tumbarían a la mesa
@@ -592,9 +614,11 @@ class LineaCuenta(eq.Linea):
             if isinstance(e, eq.Rechazado) or not g.con_historia() or time.monotonic() - g.alguna > max(self.paciencia, 3 * g.r["espera_larga"]):
                 raise
             raise eq.Rechazado(503, f"no llego a la que manda: {e}") from None
-        if cuantos and not (r["huecos"] or r["fin"] or r.get("esperando") or r["quedan"] == 0) and g.me_deja_sin(r["paso"]):
-            return self._propios(cuantos) or r
-        return r
+        sin = cuantos and not (r["huecos"] or r["fin"] or r.get("esperando") or r["quedan"] == 0) and g.me_deja_sin(r["paso"])
+        self._me_da(not sin)
+        if r.get("esperando"):
+            self.estado.fase("esperando", "equipos")
+        return sin and self._propios(cuantos) or r
 
     def _reparto(self, r: dict) -> dict:
         """Lo que contesta la mesa, mirado entero. Sin el reparto bien firmado, lo que haga con esos huecos no le valdría a ninguna otra."""
@@ -900,6 +924,12 @@ class EquipoCuenta(eq.Equipo):
         """Segundos que lleva de más un aporte que la mesa dice que tiene sin salir en ningún apunte: contesta, pero no cierra pasos."""
         viejo = min((y["desde"] for y in list(self.mios.values()) if self._lo_tiene(y)), default=0.0)
         return max(0.0, time.monotonic() - viejo - 3 * self.conf["ajustes"]["segundos"]) if viejo else 0.0
+
+    def _otra_linea(self) -> LineaCuenta:
+        """La de lo que va por detrás no dice que espera: en cada paso pisaba lo que estaba haciendo la tarjeta, o que la mesa no le da trabajo."""
+        linea = super()._otra_linea()
+        linea.espero = False
+        return linea
 
     def _repasar_mios(self) -> list[tuple[str, dict]]:
         """Qué hay que volver a mandar: lo que no está en la cadena y ya no lo tiene la que manda."""

@@ -11,7 +11,7 @@
 //     otra», y sus frases nunca se enseñan: de aquí solo salen motivos, y la página pone las palabras.
 import { aB64, aHex, alAzar, aTexto, deB64, deTexto, sha256Hex } from "./bytes.ts";
 import { cerrar, type Exportador, Flujo } from "./cifrado.ts";
-import { comoFallo, dormir, Fallo, limite } from "./pedir.ts";
+import { alFinal, apuntar, comoFallo, dormir, Fallo, limite } from "./pedir.ts";
 import { eventos } from "./sse.ts";
 import type { Contestador, Entrada, Mensaje } from "./tipos.ts";
 
@@ -59,7 +59,8 @@ export type Estado =
 
 /** Tiempos en milisegundos. Las pruebas los acortan. */
 export const tiempos = {
-  enviar: 12_000, // que la puerta acepte la pregunta
+  enviar: 12_000, // que la puerta acepte la pregunta, como mucho
+  aceptar: 5_000, // lo mismo, sin contar lo que tarda en subir: una pregunta corta no espera doce segundos a una puerta colgada
   silencio: 6_000, // sin nada, ni «: sigo», la puerta está caída
   sinTrozo: 12_000, // viva pero sin trozos nuevos: se mira también en otra puerta
   ritmo: 500, // la paciencia que da cada trozo nuevo: si llegan mucho más despacio, la puerta los está reteniendo
@@ -92,6 +93,7 @@ export class NoContesta extends Error {
 
 /** Una respuesta nunca es más larga, y alguna ficha no escribe nada (la que cierra la respuesta). */
 const MAX_FICHAS = 1024;
+const MAX_TEXTO = 64 * 1024; // letras de una respuesta entera: la más larga no llega ni a la décima parte
 const MARGEN_FICHAS = 4;
 
 /** Números que se prueban con un mismo equipo si alguien ocupa el de la pregunta: uno más que las puertas de otra gente en las que espera. */
@@ -188,7 +190,7 @@ async function preparar(p: Peticion, equipo: Contestador, tope: number, avisos: 
  * llena, dice también cuánto pide esperar.
  */
 async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSignal): Promise<Entrega> {
-  const l = limite(tiempos.enviar, para);
+  const l = limite(Math.min(tiempos.enviar, tiempos.aceptar + c.cuerpo.length / 4), para); // 4 KB por segundo: un móvil con muy mala cobertura
   c.primera ||= puerta;
   try {
     const r = await fetch(`${puerta}/v1/preguntas`, {
@@ -199,6 +201,7 @@ async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSig
       cache: "no-store",
       signal: l.signal,
     });
+    apuntar(puerta, true);
     if (r.ok) {
       r.body?.cancel().catch(() => {});
       c.pagada ||= c.gratis !== null;
@@ -220,6 +223,7 @@ async function entregar(puerta: string, c: Curso, avisos: Avisos, para: AbortSig
     return { s, espera: Math.min(Math.max(f.segundos ?? 5, 1), 60) * 1000 };
   } catch (e) {
     if (para.aborted) throw e;
+    if (l.vencido) apuntar(puerta, false);
     return { s: "caida", espera: 0 };
   } finally {
     l.soltar();
@@ -297,6 +301,7 @@ async function escuchar(puerta: string, c: Curso, varias: boolean, avisos: Aviso
     return otraVez ? await escuchar(puerta, c, varias, avisos, para, true) : "caida"; // se cerró sin terminar
   } catch (e) {
     if (para.aborted || e instanceof NoContesta) throw e;
+    if (l.vencido) apuntar(puerta, false);
     return "caida";
   } finally {
     l.soltar();
@@ -315,6 +320,7 @@ function recibir(claro: Uint8Array, ultimo: boolean, c: Curso, avisos: Avisos): 
   }
   if (Number.isInteger(t.fichas) && t.fichas > 0) c.fichas = t.fichas;
   if (typeof t.t === "string" && t.t) {
+    if (c.texto.length + t.t.length > MAX_TEXTO) throw new NoContesta("respuesta_rota", c.texto); // con eso solo se quiere atascar esta página
     c.texto += t.t;
     avisos.estado({ tipo: "escribiendo" });
     avisos.texto(c.texto);
@@ -389,7 +395,7 @@ export async function preguntar(
   /** Una pregunta a un equipo, por todas las puertas. null = ese equipo no contesta. otro: si hace falta, se puede cambiar de número. */
   async function intentar(c: Curso, por: string[], otro: boolean): Promise<Resultado | "otro_numero" | null> {
     const atras = [...sospechosas].filter(([, ms]) => Date.now() - ms < SOSPECHA).map(([u]) => u);
-    const orden = (deTodos ? await ordenar(c.id, por) : [...por]).sort((a, b) => atras.indexOf(a) - atras.indexOf(b)); // -1 si no está
+    const orden = alFinal((deTodos ? await ordenar(c.id, por) : [...por]).sort((a, b) => atras.indexOf(a) - atras.indexOf(b))); // -1 si no está
     const cambia = () => otro && !c.texto && !c.flujo; // no se ha leído nada
     const n = orden.length;
     const ult = new Map<string, { s: Salida; espera: number }>(); // lo último de cada puerta desde el último avance
